@@ -27,7 +27,7 @@ if ! sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev
   sudo cp /etc/caddy/Caddyfile.bak-learning /etc/caddy/Caddyfile
   exit 1
 fi
-sudo systemctl reload caddy
+sudo systemctl restart caddy   # admin is off in this Caddyfile, so reload cannot work
 sleep 2
 echo -n "unauthenticated: "; curl -s -o /dev/null -w "%{http_code}\n" "https://$D:8443/"
 echo -n "with login:      "; curl -s -o /dev/null -w "%{http_code}\n" -u "anurag:$(cat ~/.pl_learning_password)" "https://$D:8443/api/library"
