@@ -1,0 +1,21 @@
+# cpp06 pronunciation rules, applied before src/common/words.py
+EXTRA = [
+    (r"\bmove_if_noexcept\b", "move if no except"),
+    (r"\bnoexcept\b", "no except"),
+    (r"\bNoExcept\b", "no except"),
+    (r"\bnodiscard\b", "no discard"),
+    (r"\bnothrow\b", "no throw"),
+    (r"\bmemcpy\b", "mem copy"),
+    (r"\btcc\b", "T C C"),
+    (r"move dot h\b", "move dot H"),
+    (r"\bc\+\+(\d\d)\b", r"C plus plus \1"),
+    (r"\bG\+\+", "G plus plus"),
+    (r"\bWithDtor\b", "With D tor"),
+    (r"\bStr\b", "S T R"),
+    (r"\bctor\b", "constructor"),
+    (r"\bprvalue\b", "P R value"),
+    (r"\brvalues?\b", lambda m: "R value" + ("s" if m.group(0).endswith("s") else "")),
+    (r"\blvalues?\b", lambda m: "L value" + ("s" if m.group(0).endswith("s") else "")),
+    (r"\bstatic_assert\b", "static assert"),
+    (r"\b2 b 0\b", "two B zero"),
+]
