@@ -107,11 +107,30 @@ function viewToday() {
   return `<div class="kicker">Week ${d.week} · ${DAY_NAMES[d.day] || d.day}${d.date ? ` · ${d.date}` : ""}</div>
     <h1>Today's videos</h1>
     <p class="sub">${esc(d.week_title)}${allReady ? "" : " · some of today's videos are not rendered yet"}</p>
-    ${stats}
+    ${stats}${syncLine()}
     <h2>Watch today</h2>
     <div class="cards">${d.items.map((x) => card(x.id)).join("")}</div>
     ${next ? `<h2>Coming up · Week ${next.week} ${DAY_NAMES[next.day] || next.day}</h2>
       <div class="cards">${next.items.map((x) => card(x.id)).join("")}</div>` : ""}`;
+}
+
+// one line about the nightly pipeline (VPS writes at 04:00, the PC renders at login)
+function syncLine() {
+  const s = L.sync;
+  if (!s) return "";
+  const when = new Date((s.updated || s.started) * 1000).toLocaleString();
+  let txt;
+  if (s.state === "rendering" || s.current) txt = `Rendering new videos: <b>${esc(s.current || "")}</b> (${s.rendered.length + 1} of ${s.pending.length})`;
+  else if (s.state === "syncing") txt = "Fetching tonight's videos from the VPS…";
+  else if (s.state === "error") txt = `Sync error: ${esc((s.notes || []).slice(-1)[0] || "")}`;
+  else {
+    const bits = [];
+    if (s.merged.length) bits.push(`${s.merged.length} commit(s) from the VPS`);
+    if (s.rendered.length) bits.push(`rendered ${s.rendered.map(esc).join(", ")}`);
+    if (s.failed.length) bits.push(`<span style="color:var(--red)">failed ${s.failed.map(esc).join(", ")}</span>`);
+    txt = bits.length ? bits.join(" · ") : esc((s.notes || []).slice(-1)[0] || "up to date");
+  }
+  return `<p class="sub" style="margin:4px 0 0;font-size:13.5px">Nightly sync · ${txt} · <span style="color:var(--faint)">${esc(when)}</span></p>`;
 }
 
 function viewTopic(t) {

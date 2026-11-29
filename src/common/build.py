@@ -150,6 +150,44 @@ def build_video(name, ql=False):
     print(f"OK {out.relative_to(ROOT)}")
 
 
+# -s skips frame drawing (only layout + timing are computed): ~2x faster, same findings
+LINT_FLAGS = os.environ.get("LINT_FLAGS", "-ql -s --dry_run").split()
+
+
+def lint_video(name):
+    """No-render check for machines that cannot render (the VPS): runs TTS, then
+    every scene with LAYOUT_LINT=1 in Manim dry-run mode. Reports OVERRUN,
+    exceptions and layout problems (off-frame, subtitle zone, overlapping text).
+    Writes temp/<topic>/<video>/lint.txt; exit code 1 if anything was found."""
+    vdir = videos().get(name) or sys.exit(f"unknown video {name}")
+    bdir = build_dir(vdir)
+    (bdir / "logs").mkdir(exist_ok=True)
+    env = env_for(vdir, bdir)
+    env["LAYOUT_LINT"] = "1"
+    run([sys.executable, COMMON / "transcript.py", vdir])
+    run([venv_py("video"), COMMON / "tts.py", vdir], env=env)
+    found = []
+    for sid, f, cls in scene_classes(vdir):
+        log = bdir / "logs" / f"lint_{cls}.log"
+        cmd = [venv_py("manim"), "-m", "manim", "render", *LINT_FLAGS, "--disable_caching",
+               "--media_dir", scene_media(bdir, cls), f.name, cls]
+        with open(log, "w", encoding="utf-8") as lf:
+            rc = subprocess.run([str(c) for c in cmd], cwd=vdir, env=env, stdout=lf,
+                                stderr=subprocess.STDOUT).returncode
+        text = log.read_text(encoding="utf-8", errors="replace")
+        bad = [l.strip() for l in text.splitlines() if re.search(r"^LAYOUT |OVERRUN|Traceback|\w+Error:", l)]
+        if rc and not bad:
+            bad = [f"exit {rc}, see {log}"]
+        print(f"{cls:<18} {'ok' if not bad else str(len(bad)) + ' issue(s)'}", flush=True)
+        found += [f"{cls}: {b}" for b in bad]
+    (bdir / "lint.txt").write_text("\n".join(found) + ("\n" if found else ""), encoding="utf-8")
+    for b in found:
+        print("  " + b)
+    print(f"lint {name}: {'CLEAN' if not found else str(len(found)) + ' issue(s)'}")
+    if found:
+        sys.exit(1)
+
+
 def help_():
     by_topic = {}
     for name, v in videos().items():
@@ -169,6 +207,8 @@ def main(argv):
         help_()
     elif cmd == "video":
         build_video(argv[1], "--ql" in argv)
+    elif cmd == "lint":
+        lint_video(argv[1])
     elif cmd == "topic":
         for name, v in videos().items():
             if v.parent.name == argv[1]:

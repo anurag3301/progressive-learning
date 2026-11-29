@@ -1,0 +1,29 @@
+{
+  "permissions": {
+    "allow": [
+      "Read", "Edit", "Write", "Glob", "Grep", "WebSearch", "WebFetch",
+      "Bash(git status:*)", "Bash(git add:*)", "Bash(git commit:*)", "Bash(git diff:*)",
+      "Bash(git log:*)", "Bash(git show:*)",
+      "Bash(python3:*)", "Bash(python:*)",
+      "Bash(~/.venvs/video/bin/python:*)", "Bash(~/.venvs/manim/bin/python:*)",
+      "Bash(sh run.sh)", "Bash(sh run2.sh)", "Bash(bash run.sh)", "Bash(bash run2.sh)",
+      "Bash(gcc:*)", "Bash(g++:*)", "Bash(cc:*)", "Bash(c++:*)", "Bash(clang:*)", "Bash(clang++:*)",
+      "Bash(rustc:*)", "Bash(cargo:*)", "Bash(make:*)", "Bash(./*)",
+      "Bash(strace:*)", "Bash(ltrace:*)", "Bash(gdb:*)", "Bash(valgrind:*)",
+      "Bash(objdump:*)", "Bash(nm:*)", "Bash(readelf:*)", "Bash(c++filt:*)", "Bash(pahole:*)",
+      "Bash(ldd:*)", "Bash(openssl:*)", "Bash(xxd:*)", "Bash(od:*)", "Bash(file:*)",
+      "Bash(ls:*)", "Bash(cat:*)", "Bash(head:*)", "Bash(tail:*)", "Bash(wc:*)", "Bash(grep:*)",
+      "Bash(find:*)", "Bash(mkdir:*)", "Bash(rm:*)", "Bash(cp:*)", "Bash(mv:*)", "Bash(cd:*)",
+      "Bash(echo:*)", "Bash(printf:*)", "Bash(sed:*)", "Bash(awk:*)", "Bash(sort:*)", "Bash(uniq:*)",
+      "Bash(diff:*)", "Bash(time:*)", "Bash(timeout:*)", "Bash(env:*)", "Bash(ulimit:*)",
+      "Bash(uname:*)", "Bash(nproc)", "Bash(free:*)", "Bash(date:*)", "Bash(true)", "Bash(test:*)"
+    ],
+    "deny": [
+      "Bash(sudo:*)", "Bash(su:*)", "Bash(apt:*)", "Bash(apt-get:*)", "Bash(pip:*)",
+      "Bash(git push:*)", "Bash(git checkout:*)", "Bash(git reset:*)", "Bash(git rebase:*)",
+      "Bash(git merge:*)", "Bash(git branch:*)", "Bash(git tag:*)", "Bash(git config:*)",
+      "Bash(curl:*)", "Bash(wget:*)", "Bash(ssh:*)", "Bash(scp:*)", "Bash(nc:*)",
+      "Bash(systemctl:*)", "Bash(crontab:*)", "Bash(chmod:*)", "Bash(chown:*)"
+    ]
+  }
+}

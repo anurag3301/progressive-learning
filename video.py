@@ -33,6 +33,8 @@ def main(argv):
     cmd, rest = argv[0], argv[1:]
     if cmd in ("all", "transcript", "clean"):
         return build.main([cmd])
+    if cmd == "lint":
+        return build.main(["lint", rest[0]])
     if cmd == "preview":
         return build.main(["video", rest[0], "--ql"])
     if cmd == "sheet":
