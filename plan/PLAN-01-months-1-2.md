@@ -23,24 +23,24 @@ tools 4, networking 4.
 - [x] `linux01_syscalls`: **What a syscall really is.** The user/kernel boundary, libc wrappers, `errno`. Demo: `strace` on hello-world, then calling `syscall(SYS_write, ...)` directly.
 
 **Tue**
-- [ ] `cpp02_object_lifetime`: **Object lifetime and storage duration.** Automatic, static, thread and dynamic storage. When constructors and destructors run. Demo: a type that logs its ctor/dtor, placed in each storage class.
+- [x] `cpp02_object_lifetime`: **Object lifetime and storage duration.** Automatic, static, thread and dynamic storage. When constructors and destructors run. Demo: a type that logs its ctor/dtor, placed in each storage class.
 - [ ] `arch01_cpu_execution`: **How a CPU runs your code.** Fetch, decode, execute; pipelines; branch prediction. Demo: the sorted-vs-unsorted array branch benchmark.
 
 **Wed**
-- [ ] `cpp03_value_categories`: **lvalues, prvalues, xvalues.** Why they exist and how they decide overload resolution. Demo: overloads on `T&`, `const T&` and `T&&`.
+- [x] `cpp03_value_categories`: **lvalues, prvalues, xvalues.** Why they exist and how they decide overload resolution. Demo: overloads on `T&`, `const T&` and `T&&`.
 - [ ] `rust01_why_rust`: **Rust ownership for C++ programmers.** Move by default, drop as RAII, the borrow checker's main rule. Demo: the same file-handle example in C++ and in Rust.
 
 **Thu**
-- [ ] `cpp04_references_const`: **References and const correctness.** Reference binding rules, dangling references, const member functions, `mutable`. Demo: a dangling reference that ASan catches.
+- [x] `cpp04_references_const`: **References and const correctness.** Reference binding rules, dangling references, const member functions, `mutable`. Demo: a dangling reference that ASan catches.
 - [ ] `crypto01_security_goals`: **What crypto actually protects.** Confidentiality, integrity, authenticity; threat models; Kerckhoffs's principle. Demo: tampering with an "encrypted" file that has no integrity check.
 
 **Fri**
-- [ ] `cpp05_raii_rule_of_five`: **RAII and the rule of 0/3/5.** What the compiler generates, when to write your own special members, and why most types should write none. Demo: an fd wrapper written three ways.
+- [x] `cpp05_raii_rule_of_five`: **RAII and the rule of 0/3/5.** What the compiler generates, when to write your own special members, and why most types should write none. Demo: an fd wrapper written three ways.
 - [ ] `tools01_gdb_essentials`: **GDB essentials.** Breakpoints, `bt`, `frame`, watchpoints, inspecting STL types, core dumps. Demo: debug a crash from a core file.
 
 ## Week 2 (7-11 Dec): move semantics and owning types
 **Mon**
-- [ ] `cpp06_move_semantics`: **Copy vs move.** Move constructors and assignment, moved-from state, why `noexcept` changes `std::vector` growth. Demo: count copies and moves during `vector` reallocation.
+- [x] `cpp06_move_semantics`: **Copy vs move.** Move constructors and assignment, moved-from state, why `noexcept` changes `std::vector` growth. Demo: count copies and moves during `vector` reallocation.
 - [ ] `linux02_file_descriptors`: **File descriptors.** The per-process fd table, open file descriptions, `dup`, `O_CLOEXEC`, partial reads and writes. Demo: two fds sharing one file offset.
 
 **Tue**

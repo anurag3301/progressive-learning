@@ -33,10 +33,25 @@ def main():
         sys.exit(f"missing voice model {VOICE} (see SKILL.md setup)")
     voice = None
     out, total, made = {}, 0.0, 0
+    # optional per-video pronunciation rules (words_extra.py: EXTRA = [(regex, repl)]),
+    # applied before the shared WORDS so videos never need to edit src/common/words.py
+    extra = []
+    ef = vdir / "words_extra.py"
+    if ef.exists():
+        ns = {}
+        exec(ef.read_text(encoding="utf-8"), ns)
+        extra = ns.get("EXTRA", [])
+
+    def say(text):
+        import re
+        for pat, rep in extra:
+            text = re.sub(pat, rep, text)
+        return speakable(text)
+
     for sid, sents in load_script(vdir):
         out[sid] = []
         for i, s in enumerate(sents):
-            spoken = speakable(s)
+            spoken = say(s)
             wav = adir / (hashlib.md5(spoken.encode()).hexdigest() + ".wav")
             if not wav.exists():
                 if voice is None:

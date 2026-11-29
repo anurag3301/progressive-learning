@@ -1,0 +1,20 @@
+"""cpp05 pronunciation fixes, applied before the shared WORDS."""
+EXTRA = [
+    (r"G\+\+", "G plus plus"),
+    (r"-Wdeprecated-copy-dtor", "dash W deprecated copy D tor"),
+    (r"\bHasDtor\b", "Has D tor"),
+    (r"\bHasMove\b", "Has Move"),
+    (r"\bHasUnique\b", "Has Unique"),
+    (r"\bUniqueFd\b", "Unique F D"),
+    (r"\bFdCloser\b", "F D Closer"),
+    (r"\b[Ff]d\b", "F D"),
+    (r"\bnoexcept\b", "no except"),
+    (r"\bEBADF\b", "E bad F"),
+    (r"\bdup\b", "dupe"),
+    (r"\bnullptr\b", "null pointer"),
+    (r"\brvalue\b", "R value"),
+    (r"\bC\+\+ 06\b", "C plus plus oh six"),
+    (r"\bC\+\+11\b", "C plus plus eleven"),
+    (r"\bC\+\+20\b", "C plus plus twenty"),
+    (r"\bC 20\b", "C twenty"),
+]
