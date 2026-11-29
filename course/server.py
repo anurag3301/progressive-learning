@@ -275,7 +275,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if urlparse(self.path).path != "/api/progress":
             return self.send_error(404)
-        if self.headers.get("Origin") not in (None, f"http://{self.headers.get('Host')}"):
+        host = self.headers.get("Host")             # Caddy passes the public Host through
+        if self.headers.get("Origin") not in (None, f"http://{host}", f"https://{host}"):
             return self.send_error(403)             # only the page itself may write
         try:
             n = int(self.headers.get("Content-Length", "0"))

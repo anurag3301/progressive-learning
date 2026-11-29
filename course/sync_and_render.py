@@ -164,6 +164,20 @@ def publish():
         status["notes"].append(f"push {remote}: {'ok' if r.returncode == 0 else r.stderr.strip()[:200]}")
 
 
+def upload():
+    """Copy new/changed mp4s, posters and transcripts to the VPS course site."""
+    if DRY:
+        return
+    save(state="uploading")
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import publish as pub
+        sent = pub.main()
+        status["notes"].append(f"uploaded {len(sent)} file(s) to learning.anurag3301.dev")
+    except Exception as e:  # noqa: BLE001  (offline VPS must not break the local render)
+        status["notes"].append(f"upload to VPS failed: {e}")
+
+
 def main():
     STATE.mkdir(parents=True, exist_ok=True)
     if sys.stdout is None or sys.stderr is None:          # started hidden by pyw
@@ -176,6 +190,7 @@ def main():
         sync()
         render_all()
         publish()
+        upload()
         save(state="done", finished=int(time.time()))
         log(f"done: merged {len(status['merged'])}, rendered {status['rendered']}, failed {status['failed']}")
     except Exception as e:  # noqa: BLE001  (never crash silently at login)
