@@ -1,0 +1,21 @@
+# arch01 pronunciation rules, applied before src/common/words.py
+EXTRA = [
+    (r"\blscpu\b", "L S C P U"),
+    (r"\bVPS\b", "V P S"),
+    (r"\bXeon\b", "Zeon"),
+    (r"\bE5-2680 v4\b", "E five, twenty-six eighty, V four"),
+    (r"\bx86-64\b", "x86 64"),
+    (r"\brip\b", "R I P"),
+    (r"\bL1\b", "L one"),
+    (r"\bL2\b", "L two"),
+    (r"\bL3\b", "L three"),
+    (r"\bSIMD\b", "sim D"),
+    (r"\bsum1\b", "sum one"),
+    (r"\bsum4\b", "sum four"),
+    (r"\bsum_big\b", "sum big"),
+    (r"\bcachegrind\b", "cache grind"),
+    (r"\bValgrind's\b", "Val grind's"),
+    (r"\bif-conversion\b", "if conversion"),
+    (r"\bout-of-order\b", "out of order"),
+    (r"\bmicro-ops?\b", lambda m: "micro op" + ("s" if m.group(0).endswith("s") else "")),
+]
