@@ -1,0 +1,92 @@
+"""linux01: What a syscall really is. All output is real (demo/run.sh on WSL2
+Ubuntu 24.04, kernel 6.18-microsoft, gcc 13.3, strace 6.8, x86-64)."""
+
+SCENES = [
+    ("intro", [
+        "Your program cannot read a file, print a line, or even exit, without asking the kernel.",
+        "Today we look at the door it uses to ask: the system call.",
+        "We will trace real programs with strace, call the kernel directly, handle errors, and measure what a syscall costs.",
+        "Everything runs on Ubuntu 24.04 under WSL 2, with GCC 13 and strace 6.8.",
+    ]),
+    ("privilege", [
+        "Modern CPUs run code at different privilege levels.",
+        "Your program runs in user mode. It cannot touch hardware, the memory of other processes, or the page tables.",
+        "The kernel runs in kernel mode, where everything is allowed.",
+        "On x86 these are called ring 3 and ring 0. On ARM they are the exception levels EL0 and EL1.",
+        "The only way across the boundary is a controlled entry point, which the kernel set up itself.",
+    ]),
+    ("mechanism", [
+        "On x86-64 Linux, a system call works like this.",
+        "The program puts the syscall number in the rax register. For example, write is number 1.",
+        "The arguments go in rdi, rsi, rdx, r10, r8 and r9.",
+        "Then it executes the syscall instruction, and the CPU jumps to the kernel's entry code.",
+        "The kernel looks up the number in its system call table, runs the handler, and puts the result back in rax.",
+        "On 64-bit ARM the idea is the same: the number goes in x8, and the instruction is svc zero.",
+    ]),
+    ("wrappers", [
+        "You rarely write that instruction yourself. The C library does it for you.",
+        "Functions like write, read and open in glibc are thin wrappers around the syscall instruction.",
+        "printf is not a syscall at all. It formats text into a buffer, and eventually calls write.",
+        "The kernel reports an error as a small negative number, like minus two.",
+        "The wrapper turns that into a return value of minus one, and stores the positive code in errno.",
+    ]),
+    ("trace", [
+        "strace shows every system call a program makes. Here it is on a tiny hello world in C.",
+        "It starts with execve, which loads our program.",
+        "Then the dynamic loader opens the C library and maps it into memory with mmap.",
+        "Next comes setup for threads and security, like arch_prctl, set_robust_list and mprotect.",
+        "Only near the end is the one call we actually wrote: write, to file descriptor one, seventeen bytes.",
+        "Then exit_group ends the process.",
+    ]),
+    ("count", [
+        "strace dash c counts the calls instead of printing them.",
+        "Our single line of output needed 34 system calls in total.",
+        "Almost all of them are the cost of starting a dynamically linked program.",
+        "One even failed: access on ld.so.preload, because that file does not exist. That is completely normal.",
+    ]),
+    ("direct", [
+        "We can also skip the wrappers. This program writes in two other ways.",
+        "First with the generic syscall function from glibc, passing SYS_write and the arguments.",
+        "Then with inline assembly: load the registers by hand, and execute the syscall instruction.",
+        "We must tell the compiler that rcx and r11 get overwritten, because the syscall instruction uses them to save the return address and flags.",
+        "Both lines appear, and strace sees two ordinary write calls. The kernel cannot tell the difference.",
+        "You will not need hand-written syscalls in normal code, but this is really all a wrapper does.",
+    ]),
+    ("errors", [
+        "Now let's open a file that does not exist, in three ways.",
+        "The libc open function returns minus one, and sets errno to 2. That is ENOENT, no such file or directory.",
+        "The generic syscall helper also returns minus one, and sets errno.",
+        "The raw instruction returns minus two directly. That is the kernel's real answer: minus ENOENT.",
+        "And look at strace: libc's open actually called openat. The library is free to use a newer syscall.",
+        "So always check return values. A failed syscall is not an exception. It is just a number.",
+    ]),
+    ("buffering", [
+        "Here is a loop that prints three lines with printf, with the output redirected to a file.",
+        "strace shows just one write, with all three lines inside it.",
+        "stdio collected them in a buffer, because the output was a file and not a terminal.",
+        "If we call fflush after each line, we get three separate writes.",
+        "Fewer syscalls means less overhead. That is the whole point of buffering.",
+    ]),
+    ("cost", [
+        "So how expensive is a system call? Here is a small benchmark, with a million calls each.",
+        "A plain function call takes one to two nanoseconds.",
+        "getppid, one of the simplest syscalls there is, takes about 145 nanoseconds here.",
+        "That is roughly a hundred times a function call, because of the mode switch, and the security mitigations on entry and exit.",
+        "These numbers come from WSL 2, which runs Linux in a virtual machine. On bare metal they will differ, so always measure on your own system.",
+        "And never benchmark under strace. With tracing on, the same getppid took about 95 microseconds.",
+    ]),
+    ("vdso", [
+        "The same benchmark also called clock_gettime a million times, at about 20 nanoseconds each.",
+        "But strace counted only the getppid calls. Not a single clock_gettime.",
+        "That is because clock_gettime does not enter the kernel at all. It runs in the vDSO.",
+        "The vDSO is a tiny library that the kernel maps into every process. It reads the time from shared memory, in user mode.",
+        "You can see it in /proc/self/maps, and it was in the ldd output of the C++ track too: linux-vdso.so.1.",
+    ]),
+    ("recap", [
+        "Recap. User code cannot touch the hardware. It asks the kernel, through system calls.",
+        "A syscall is a number in a register, arguments in registers, and one special instruction.",
+        "The C library wraps them, turns negative results into minus one plus errno, and buffers output to save calls.",
+        "Each call costs real time, so batching matters. And some calls, like clock_gettime, skip the kernel completely through the vDSO.",
+        "Next in the Linux track: file descriptors, and what that number one in write really means.",
+    ]),
+]
