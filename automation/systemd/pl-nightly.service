@@ -1,0 +1,11 @@
+[Unit]
+Description=Progressive Learning: nightly AI video writing (no rendering)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/progressive-learning
+ExecStart=/bin/bash %h/progressive-learning/automation/nightly.sh
+Nice=10
+TimeoutStartSec=5h

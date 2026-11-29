@@ -144,8 +144,12 @@ def library():
         if any(not prog.get(it["id"], {}).get("watched") for it in d["items"]):
             today = i
             break
+    try:
+        sync = json.loads((ROOT / "temp" / "course" / "sync.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        sync = None
     return {"videos": vids, "planned": planned, "days": days, "topics": topic_list,
-            "progress": prog, "today": today, "generated": int(time.time())}
+            "progress": prog, "today": today, "sync": sync, "generated": int(time.time())}
 
 
 # ---------------------------------------------------------------- posters

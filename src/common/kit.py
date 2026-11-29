@@ -3,12 +3,13 @@
 Frame is +-7.1 x +-4. Keep content within y 3.3 .. -2.6; the subtitle bar
 lives below -2.6. No LaTeX: use Text only (T()), never Tex/MathTex.
 """
+import os
 import textwrap
 from pathlib import Path
 
 from manim import (
-    DOWN, LEFT, RIGHT, UP, Arrow, Code, Rectangle, RoundedRectangle, Scene,
-    SurroundingRectangle, Text, VGroup, config,
+    DOWN, LEFT, RIGHT, UP, Arrow, Code, MarkupText, Paragraph, Rectangle,
+    RoundedRectangle, Scene, SurroundingRectangle, Text, VGroup, config,
 )
 
 from paths import durations
@@ -178,3 +179,65 @@ class Sec(Scene):
             print(f"OVERRUN {self.SID}[{k}] animations {used:.2f}s > audio {target:.2f}s")
         elif target - used > 0.01:
             self.wait(target - used)
+        if LINT:
+            self._lint(k)
+
+    # ---- layout lint (LAYOUT_LINT=1, used by `python video.py lint <id>`) ----
+    def _lint(self, k):
+        """After sentence k, report what a human would catch on a contact sheet:
+        text off-frame, content in the subtitle band, and overlapping text."""
+        texts, seen = [], set()
+        for top in self.mobjects:
+            if top is self._sub:
+                continue
+            fam = top.get_family()
+            if top.get_bottom()[1] < CONTENT_BOTTOM - 0.05 and _visible(top):
+                self._lint_msg(k, "SUBTITLE-ZONE", top, f"bottom y={top.get_bottom()[1]:.2f}")
+            for m in fam:
+                if id(m) in seen or not isinstance(m, _TEXT_TYPES) or not _visible(m):
+                    continue
+                for sub in m.get_family():
+                    seen.add(id(sub))
+                # a Paragraph (also every Code panel) is checked line by line, so a
+                # label beside a short code line is not an "overlap" with the block
+                parts = list(m.submobjects) if isinstance(m, Paragraph) else [m]
+                for p in parts:
+                    if p.width < 1e-3 or not _visible(p):
+                        continue
+                    l, r = p.get_left()[0], p.get_right()[0]
+                    b, t = p.get_bottom()[1], p.get_top()[1]
+                    if l < -FRAME_X or r > FRAME_X or t > FRAME_Y:
+                        self._lint_msg(k, "OFF-FRAME", m, f"x {l:.2f}..{r:.2f} top {t:.2f}")
+                    texts.append((p if p is m else m, l, r, b, t))
+        for i in range(len(texts)):
+            a, al, ar, ab, at = texts[i]
+            for j in range(i + 1, len(texts)):
+                c, cl, cr, cb, ct = texts[j]
+                w = min(ar, cr) - max(al, cl)
+                h = min(at, ct) - max(ab, cb)
+                if w <= 0 or h <= 0:
+                    continue
+                small = min((ar - al) * (at - ab), (cr - cl) * (ct - cb))
+                if small > 0 and w * h > 0.25 * small:
+                    self._lint_msg(k, "TEXT-OVERLAP", a, f"with '{_snip(c)}'")
+
+    def _lint_msg(self, k, kind, m, detail):
+        print(f"LAYOUT {self.SID}[{k}] {kind}: '{_snip(m)}' {detail}", flush=True)
+
+
+LINT = os.environ.get("LAYOUT_LINT") == "1"
+FRAME_X, FRAME_Y, CONTENT_BOTTOM = 7.11, 4.0, -2.6
+_TEXT_TYPES = (Text, MarkupText, Paragraph)
+
+
+def _visible(m):
+    try:
+        return max(m.get_fill_opacity(), m.get_stroke_opacity()) > 0.05
+    except Exception:  # noqa: BLE001
+        return True
+
+
+def _snip(m):
+    s = getattr(m, "text", None) or getattr(m, "original_text", None) or type(m).__name__
+    s = " ".join(str(s).split())
+    return s[:40] + ("..." if len(s) > 40 else "")

@@ -1,0 +1,190 @@
+"""PC half of the nightly pipeline: run at login (course/start_server.vbs starts it).
+
+1. git fetch the VPS remote ("vps") and merge its vps/nightly branch into main
+   (skipped if you have uncommitted changes to tracked files, so it never clobbers work)
+2. render every video that has sources (src/<topic>/<id>/scenes.py) but no
+   <topic>/<id>.mp4 yet, at below-normal CPU priority so the PC stays usable
+3. tick rendered videos in plan/PLAN-*.md, commit that, push main to origin and to vps
+
+  python course/sync_and_render.py            # what login runs
+  python course/sync_and_render.py --dry-run  # only report what it would do
+Status for the course page: temp/course/sync.json. Log: temp/course/sync.log.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+STATE = ROOT / "temp" / "course"
+STATUS = STATE / "sync.json"
+LOCK = STATE / "sync.lock"
+REMOTE, BRANCH = "vps", "vps/nightly"
+WIN = os.name == "nt"
+NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+LOW = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
+DRY = "--dry-run" in sys.argv
+status = {"started": int(time.time()), "state": "starting", "merged": [], "pending": [],
+          "rendered": [], "failed": [], "current": None, "notes": []}
+
+
+def save(**kw):
+    status.update(kw)
+    status["updated"] = int(time.time())
+    STATUS.write_text(json.dumps(status, indent=1), encoding="utf-8")
+
+
+def log(msg):
+    line = f"{time.strftime('%Y-%m-%d %H:%M:%S')} {msg}"
+    print(line, flush=True)
+
+
+def git(*args, check=False, timeout=120):
+    r = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True,
+                       timeout=timeout, creationflags=NOWIN)
+    if check and r.returncode:
+        raise RuntimeError(f"git {' '.join(args)}: {r.stderr.strip()}")
+    return r
+
+
+def lock():
+    if LOCK.exists():
+        try:
+            pid = int(LOCK.read_text())
+            if WIN:
+                alive = str(pid) in subprocess.run(["tasklist", "/FI", f"PID eq {pid}"], capture_output=True,
+                                                   text=True, creationflags=NOWIN).stdout
+            else:
+                os.kill(pid, 0)
+                alive = True
+            if alive:
+                return False
+        except (ValueError, OSError):
+            pass
+    LOCK.write_text(str(os.getpid()))
+    return True
+
+
+def plan_order():
+    ids = []
+    for pf in sorted((ROOT / "plan").glob("PLAN-*.md")):
+        ids += re.findall(r"^- \[[ xX]\] `([^`]+)`", pf.read_text(encoding="utf-8"), re.M)
+    return ids
+
+
+def pending_videos():
+    order = {v: i for i, v in enumerate(plan_order())}
+    out = []
+    for s in (ROOT / "src").glob("*/*/scenes.py"):
+        vdir = s.parent
+        topic, vid = vdir.parent.name, vdir.name
+        if topic == "common" or vid.startswith("_") or not (vdir / "script.py").exists():
+            continue
+        if not (ROOT / topic / f"{vid}.mp4").exists():
+            out.append(vid)
+    return sorted(out, key=lambda v: (order.get(v, 10**6), v))
+
+
+def tick(vid):
+    for pf in (ROOT / "plan").glob("PLAN-*.md"):
+        t = pf.read_text(encoding="utf-8")
+        n = t.replace(f"- [ ] `{vid}`", f"- [x] `{vid}`")
+        if n != t:
+            pf.write_text(n, encoding="utf-8")
+            return True
+    return False
+
+
+def sync():
+    if git("remote").stdout.split().count(REMOTE) == 0:
+        status["notes"].append("no 'vps' remote configured; skipping fetch")
+        return
+    if git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip() != "main":
+        status["notes"].append("not on main; skipping merge")
+        return
+    r = git("fetch", "--quiet", REMOTE, timeout=60)
+    if r.returncode:
+        status["notes"].append(f"fetch failed: {r.stderr.strip()[:200]}")
+        return
+    new = git("log", "--format=%s", f"main..{REMOTE}/{BRANCH}").stdout.strip().splitlines()
+    if not new:
+        status["notes"].append("nothing new from the VPS")
+        return
+    if git("status", "--porcelain", "--untracked-files=no").stdout.strip():
+        status["notes"].append("uncommitted changes to tracked files; merge skipped (commit, then re-run)")
+        return
+    if DRY:
+        status["notes"].append(f"would merge {len(new)} commit(s)")
+        status["merged"] = new
+        return
+    r = git("merge", "--no-edit", f"{REMOTE}/{BRANCH}")
+    if r.returncode:
+        git("merge", "--abort")
+        status["notes"].append(f"merge failed and was aborted: {r.stdout.strip()[:200]}")
+        return
+    status["merged"] = new
+    log(f"merged {len(new)} commit(s) from {REMOTE}/{BRANCH}")
+
+
+def render_all():
+    todo = pending_videos()
+    save(pending=todo, state="rendering" if todo and not DRY else "idle")
+    jobs = str(max(2, (os.cpu_count() or 4) // 2))
+    for vid in todo:
+        if DRY:
+            continue
+        save(current=vid)
+        logf = STATE / f"render_{vid}.log"
+        log(f"render {vid} (JOBS={jobs})")
+        with open(logf, "w", encoding="utf-8") as lf:
+            rc = subprocess.run([sys.executable, str(ROOT / "video.py"), vid], cwd=ROOT,
+                                env={**os.environ, "JOBS": jobs, "PYTHONIOENCODING": "utf-8"},
+                                stdout=lf, stderr=subprocess.STDOUT,
+                                creationflags=NOWIN | LOW).returncode
+        if rc == 0:
+            status["rendered"].append(vid)
+            tick(vid)
+        else:
+            status["failed"].append(vid)
+            log(f"render {vid} FAILED, see {logf}")
+        save(current=None)
+
+
+def publish():
+    if DRY or not status["rendered"]:
+        return
+    git("add", "plan")
+    if git("diff", "--cached", "--quiet").returncode:
+        git("commit", "-q", "-m", f"render {time.strftime('%Y-%m-%d')}: " + ", ".join(status["rendered"]))
+    for remote in ("origin", REMOTE):
+        r = git("push", "--quiet", remote, "main", timeout=120)
+        status["notes"].append(f"push {remote}: {'ok' if r.returncode == 0 else r.stderr.strip()[:200]}")
+
+
+def main():
+    STATE.mkdir(parents=True, exist_ok=True)
+    if sys.stdout is None or sys.stderr is None:          # started hidden by pyw
+        sys.stdout = sys.stderr = open(STATE / "sync.log", "a", encoding="utf-8", buffering=1)
+    if not lock():
+        log("another sync is running; exiting")
+        return
+    try:
+        save(state="syncing")
+        sync()
+        render_all()
+        publish()
+        save(state="done", finished=int(time.time()))
+        log(f"done: merged {len(status['merged'])}, rendered {status['rendered']}, failed {status['failed']}")
+    except Exception as e:  # noqa: BLE001  (never crash silently at login)
+        status["notes"].append(f"error: {e}")
+        save(state="error")
+        log(f"error: {e}")
+    finally:
+        LOCK.unlink(missing_ok=True)
+
+
+if __name__ == "__main__":
+    main()

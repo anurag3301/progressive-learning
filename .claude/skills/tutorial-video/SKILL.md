@@ -202,6 +202,23 @@ else's diagram.
    image is, for every CC BY / BY-SA image.
 6. Mention each web image and its license in the report to the user.
 
+## Nightly pipeline: VPS writes, PC renders (automation/)
+- **VPS** (anurag@anurag3301.dev, 2 vCPU / 653 MB + 2.5 GB swap, repo at ~/progressive-learning):
+  systemd user timer `pl-nightly.timer` runs `automation/nightly.sh` at 04:00 IST. It merges
+  main into branch `vps/nightly`, then runs `claude -p` with `automation/nightly_prompt.md`
+  and the scoped permissions in `automation/nightly_settings.json` (no push, no sudo, no
+  network tools). The VPS writes demos/script/scenes for the next 2 videos (PL_VIDEOS to
+  change), runs demos on real Linux, runs TTS, and checks layout with
+  `python3 video.py lint <id>` (Manim dry run, no frames: OVERRUN, SUBTITLE-ZONE, OFF-FRAME,
+  TEXT-OVERLAP after every sentence), then commits one commit per video. It never renders.
+  Logs: ~/progressive-learning/temp/nightly/<date>.log; tag `vps-<date>` marks each night.
+- **PC**: at login `course/start_server.vbs` also starts `course/sync_and_render.py`: fetch
+  remote `vps`, merge `vps/nightly` into main (skipped if tracked files are dirty), render
+  every video that has scenes.py but no mp4 (below-normal priority), tick the plan, commit,
+  push main to origin and vps. Status shows on the course page (temp/course/sync.json).
+- In an interactive session, `python video.py lint <id>` is a cheap first check before the
+  preview/sheet rounds; it costs no tokens to run.
+
 ## Course page (course/)
 - `course/server.py` (stdlib only) serves http://127.0.0.1:8377/ and is started hidden at
   Windows login. Everything lives in the repo: `course/start_server.vbs` runs `pyw course/server.py`
