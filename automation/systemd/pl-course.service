@@ -1,0 +1,13 @@
+[Unit]
+Description=Progressive Learning course page (localhost only; public via Caddy at learning.anurag3301.dev:8443)
+After=network.target
+
+[Service]
+WorkingDirectory=%h/progressive-learning
+ExecStart=/usr/bin/python3 %h/progressive-learning/course/server.py --host 127.0.0.1 --port 8377
+Restart=always
+RestartSec=3
+Nice=5
+
+[Install]
+WantedBy=default.target
