@@ -218,7 +218,8 @@ else's diagram.
   rendering automatically after a 10 s countdown (Start now / Not now; parallel jobs; low
   priority; PL_RENDER_DELAY=-1 restores ask-first). While rendering: overall + per-video
   progress bars and a Stop button (kills the whole process tree). After: tick the plan,
-  commit, push main to origin and vps, upload to learning.anurag3301.dev (course/publish.py).
+  commit, push main to origin and vps, upload to the VPS (course/publish.py), where anurag3301.dev/learn serves them
+  (learn/ blueprint in the anurag3301.dev repo; key-based progress sync).
   Resume: build.py reuses any 1080p scene render newer than scenes.py, script.py,
   durations.json and kit.py, so stopped/failed videos continue where they left off at the
   next login. Children run with CREATE_NO_WINDOW when PL_HIDDEN=1 (no terminal windows).

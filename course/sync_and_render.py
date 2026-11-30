@@ -173,7 +173,7 @@ def upload():
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import publish as pub
         sent = pub.main()
-        status["notes"].append(f"uploaded {len(sent)} file(s) to learning.anurag3301.dev")
+        status["notes"].append(f"uploaded {len(sent)} file(s) to anurag3301.dev/learn")
     except Exception as e:  # noqa: BLE001  (offline VPS must not break the local render)
         status["notes"].append(f"upload to VPS failed: {e}")
 

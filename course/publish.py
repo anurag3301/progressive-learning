@@ -3,8 +3,8 @@
   python course/publish.py            # upload whatever is missing or changed
   python course/publish.py --dry-run  # only list what would be uploaded
 
-The VPS serves https://learning.anurag3301.dev:8443 from ~/progressive-learning there
-(course/server.py behind Caddy). mp4s are gitignored, so they travel by scp, not git.
+On the VPS, https://anurag3301.dev/learn/ (the learn/ blueprint of the anurag3301.dev
+repo) serves them from ~/progressive-learning. mp4s are gitignored, so they travel by scp, not git.
 Posters are made here with ffmpeg (the VPS has none) into temp/course/posters/ and
 uploaded to the same path, where the server picks them up as a ready cache.
 Called by sync_and_render.py after rendering; safe to run any time.
