@@ -65,7 +65,8 @@ def discover_videos():
                 continue
             out[vid] = {
                 "id": vid, "topic": d.name, "title": read_title(d.name, vid),
-                "src": f"/media/{d.name}/{f.name}", "poster": f"/poster/{d.name}/{vid}.jpg",
+                # relative URLs: the page is served at / here and at /learn/ on the website
+                "src": f"media/{d.name}/{f.name}", "poster": f"poster/{d.name}/{vid}.jpg",
                 "size": f.stat().st_size, "mtime": int(f.stat().st_mtime),
                 "transcript": (ROOT / "src" / d.name / vid / "transcript.md").exists(),
             }
@@ -251,6 +252,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_file(f) if f else self.send_error(404)
         if path == "/api/library":
             return self.send_json(library())
+        if path == "/api/whoami":          # local server: no key needed, progress is server-side
+            return self.send_json({"auth_required": False, "authed": True})
+        if path == "/api/progress":
+            return self.send_json(load_progress())
         m = re.match(r"^/media/([A-Za-z0-9_\-]+)/([A-Za-z0-9_\-]+\.mp4)$", path)
         if m and m.group(1) not in SKIP_DIRS:
             f = self.safe(ROOT, m.group(1), m.group(2))

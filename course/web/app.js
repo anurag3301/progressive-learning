@@ -13,15 +13,92 @@ const md = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
 const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
 const fmtTime = (s) => { s = Math.round(s || 0); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 
+// All URLs are relative, so the same page works at / (local course server) and at
+// /learn/ (anurag3301.dev). Progress lives on the server when this browser holds the
+// key cookie (or the server needs no key, like the local one); otherwise in localStorage.
+let AUTH = { auth_required: false, authed: true };
+const LS_PROGRESS = "pl-progress-v1", LS_NO_PROMPT = "pl-no-key-prompt", SS_ASKED = "pl-key-asked";
+const localProgress = () => { try { return JSON.parse(localStorage.getItem(LS_PROGRESS) || "{}"); } catch { return {}; } };
+const getJSON = (url) => fetch(url, { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject(r.status)));
+const postJSON = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+
 async function load() {
-  const r = await fetch("/api/library", { cache: "no-store" });
-  L = await r.json();
+  const [lib, who] = await Promise.all([
+    getJSON("api/library"),
+    getJSON("api/whoami").catch(() => ({ auth_required: false, authed: true })),   // older local server
+  ]);
+  L = lib;
+  AUTH = who;
+  if (AUTH.authed) L.progress = await getJSON("api/progress").catch(() => L.progress || {});
+  else L.progress = localProgress();
+  L.today = computeToday();
+}
+
+// "today" = first plan day that still has an unwatched video (uses this viewer's progress)
+function computeToday() {
+  for (let i = 0; i < L.days.length; i++)
+    if (L.days[i].items.some((x) => !(L.progress[x.id] || {}).watched)) return i;
+  return null;
 }
 
 async function saveProgress(id, patch) {
-  const r = await fetch("/api/progress", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ id, ...patch }) });
-  if (r.ok) { const j = await r.json(); L.progress[id] = j.record; }
+  if (AUTH.authed) {
+    const r = await postJSON("api/progress", { id, ...patch });
+    if (r.ok) { L.progress[id] = (await r.json()).record; L.today = computeToday(); return; }
+    if (r.status !== 401) return;
+    AUTH.authed = false;                                // key revoked/expired: keep going locally
+  }
+  const all = localProgress();
+  const rec = { ...(all[id] || {}), ...patch, updated: Math.floor(Date.now() / 1000) };
+  if ("watched" in patch) rec.watched_at = patch.watched ? rec.updated : null;
+  all[id] = rec;
+  localStorage.setItem(LS_PROGRESS, JSON.stringify(all));
+  L.progress[id] = rec;
+  L.today = computeToday();
+}
+
+// ------------------------------------------------------------------ key prompt
+function keyPrompt(force = false) {
+  if (!AUTH.auth_required || AUTH.authed) return;
+  if (!force && (localStorage.getItem(LS_NO_PROMPT) === "1" || sessionStorage.getItem(SS_ASKED) === "1")) return;
+  sessionStorage.setItem(SS_ASKED, "1");
+  const m = document.createElement("div");
+  m.className = "modal";
+  m.innerHTML = `<form class="modal-box" autocomplete="off">
+      <div class="kicker">Progress sync</div>
+      <h2 style="margin:6px 0 8px">Enter your key</h2>
+      <p class="sub" style="margin:0 0 16px">With the key, watched videos and resume points are saved on the server and
+        follow you to every device. Without it you can still watch everything; progress stays in this browser.</p>
+      <input type="password" id="key-in" placeholder="key" spellcheck="false" autocapitalize="off">
+      <div id="key-err" class="key-err"></div>
+      <label class="nokey"><input type="checkbox" id="key-never"> Don't ask again on this browser</label>
+      <div class="actions" style="margin:16px 0 0">
+        <button type="button" class="btn" id="key-skip">Continue without</button>
+        <span class="spacer"></span>
+        <button type="submit" class="btn primary">Use key</button>
+      </div></form>`;
+  document.body.appendChild(m);
+  const close = () => { if (m.querySelector("#key-never").checked) localStorage.setItem(LS_NO_PROMPT, "1"); m.remove(); };
+  m.querySelector("#key-in").focus();
+  m.querySelector("#key-skip").onclick = close;
+  m.querySelector("form").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const r = await postJSON("api/login", { key: m.querySelector("#key-in").value.trim() });
+    if (!r.ok) { m.querySelector("#key-err").textContent = r.status === 401 ? "That key was not accepted." : `Error ${r.status}`; return; }
+    const local = localProgress();                       // carry this browser's progress over
+    if (Object.keys(local).length) {
+      const mr = await postJSON("api/progress/merge", { progress: local });
+      if (mr.ok) localStorage.removeItem(LS_PROGRESS);
+    }
+    m.remove();
+    route();
+  };
+}
+
+async function signOut() {
+  await postJSON("api/logout");
+  localStorage.removeItem(LS_NO_PROMPT);
+  route();
 }
 
 // ------------------------------------------------------------------ model helpers
@@ -83,8 +160,14 @@ function renderSide(route) {
   }).join("");
   document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("on", route.startsWith(a.dataset.nav)));
   const ids = planIds(), done = ids.filter((id) => (L.progress[id] || {}).watched).length;
+  const sync = !AUTH.auth_required ? ""
+    : AUTH.authed ? `<div class="syncnote">Progress synced to the server · <a href="javascript:void 0" id="signout">sign out</a></div>`
+    : `<div class="syncnote">Progress saved in this browser only · <a href="javascript:void 0" id="usekey">enter key</a></div>`;
   document.getElementById("overall").innerHTML =
-    `<div style="margin-bottom:8px">${done} of ${ids.length} planned videos watched</div><div class="bar"><i style="width:${pct(done, ids.length)}%"></i></div>`;
+    `<div style="margin-bottom:8px">${done} of ${ids.length} planned videos watched</div><div class="bar"><i style="width:${pct(done, ids.length)}%"></i></div>${sync}`;
+  const so = document.getElementById("signout"), uk = document.getElementById("usekey");
+  if (so) so.onclick = signOut;
+  if (uk) uk.onclick = () => keyPrompt(true);
 }
 
 // ------------------------------------------------------------------ views
@@ -247,8 +330,15 @@ function wireWatch(id) {
     const p = i.rec.position || 0;
     if (!i.watched && p > 5 && p < v.duration - 10) { v.currentTime = p; saved.textContent = `Resumed at ${fmtTime(p)}`; }
   }, { once: true });
-  const push = (extra = {}) => saveProgress(id, { position: v.currentTime, duration: v.duration || 0, ...extra })
-    .then(() => { saved.textContent = `Progress saved · ${fmtTime(v.currentTime)}`; });
+  // `dead` stops late events (the pause fired by teardown arrives after the video was
+  // unloaded, with currentTime 0) from overwriting the real resume point
+  let dead = false;
+  const push = (extra = {}) => {
+    if (dead || !(v.duration > 0)) return Promise.resolve();
+    const pos = v.currentTime;
+    return saveProgress(id, { position: pos, duration: v.duration, ...extra })
+      .then(() => { saved.textContent = `Progress saved · ${fmtTime(pos)}`; });
+  };
   v.addEventListener("timeupdate", () => {
     const now = Date.now();
     if (now - lastSave > 5000) { lastSave = now; push(); }
@@ -265,8 +355,12 @@ function wireWatch(id) {
     setBtn();
   });
   const tx = document.getElementById("tx");
-  if (tx) fetch(`/api/transcript/${i.topic}/${id}`).then((r) => r.text()).then((t) => { tx.innerHTML = renderTranscript(t); });
-  player = () => { if (!v.paused && v.currentTime > 0) push(); v.pause(); v.removeAttribute("src"); v.load(); };
+  if (tx) fetch(`api/transcript/${i.topic}/${id}`).then((r) => r.text()).then((t) => { tx.innerHTML = renderTranscript(t); });
+  player = () => {
+    if (!v.paused && v.currentTime > 0) push();   // save where we were, synchronously
+    dead = true;
+    v.pause(); v.removeAttribute("src"); v.load();
+  };
 }
 
 // ------------------------------------------------------------------ router
@@ -274,8 +368,9 @@ async function route() {
   if (player) { player(); player = null; }
   const r = (location.hash || "#/today").slice(2);
   try { await load(); } catch (e) {
-    $app.innerHTML = `<h1>Server not reachable</h1><p class="sub">Start it with: python course/server.py</p>`; return;
+    $app.innerHTML = `<h1>Course data not reachable</h1><p class="sub">The server did not answer (${esc(e)}). Try again in a moment.</p>`; return;
   }
+  keyPrompt();
   renderSide(r);
   const [view, arg] = r.split("/").map(decodeURIComponent);
   if (view === "topic") $app.innerHTML = viewTopic(arg);
