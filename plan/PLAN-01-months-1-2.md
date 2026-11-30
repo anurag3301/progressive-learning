@@ -24,7 +24,7 @@ tools 4, networking 4.
 
 **Tue**
 - [x] `cpp02_object_lifetime`: **Object lifetime and storage duration.** Automatic, static, thread and dynamic storage. When constructors and destructors run. Demo: a type that logs its ctor/dtor, placed in each storage class.
-- [ ] `arch01_cpu_execution`: **How a CPU runs your code.** Fetch, decode, execute; pipelines; branch prediction. Demo: the sorted-vs-unsorted array branch benchmark.
+- [x] `arch01_cpu_execution`: **How a CPU runs your code.** Fetch, decode, execute; pipelines; branch prediction. Demo: the sorted-vs-unsorted array branch benchmark.
 
 **Wed**
 - [x] `cpp03_value_categories`: **lvalues, prvalues, xvalues.** Why they exist and how they decide overload resolution. Demo: overloads on `T&`, `const T&` and `T&&`.
