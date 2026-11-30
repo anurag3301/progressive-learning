@@ -7,7 +7,7 @@
 4. while rendering: overall + per-video progress bars, a Stop button that kills the
    whole process tree. Finished scenes are reused next time (build.py resume), so a
    stopped or failed video simply shows up again at the next login.
-5. ticks the plan, commits, pushes, and uploads to learning.anurag3301.dev
+5. ticks the plan, commits, pushes, and uploads to anurag3301.dev/learn
 
   pyw course/render_window.py          # what login runs
   python course/render_window.py --no-sync   # skip the fetch/merge (testing)
@@ -228,7 +228,7 @@ class App:
         if sync.status["rendered"]:
             self.phase = "committing and pushing…"
             sync.publish()
-            self.phase = "uploading to learning.anurag3301.dev…"
+            self.phase = "uploading to anurag3301.dev/learn…"
             sync.upload()
         stopped = any(v.state == "stopped" for v in self.videos) or (
             self.stop.is_set() and any(v.state == "pending" for v in self.videos))

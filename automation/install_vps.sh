@@ -12,8 +12,8 @@ cd "$(dirname "$0")/.."
     ~/.venvs/video/bin/python -m piper.download_voices en_US-lessac-medium --data-dir src/common/voice
 
 mkdir -p ~/.config/systemd/user
-cp automation/systemd/pl-nightly.service automation/systemd/pl-nightly.timer \
-   automation/systemd/pl-course.service ~/.config/systemd/user/
+cp automation/systemd/pl-nightly.service automation/systemd/pl-nightly.timer ~/.config/systemd/user/
 systemctl --user daemon-reload
-systemctl --user enable --now pl-nightly.timer pl-course.service
+systemctl --user enable --now pl-nightly.timer
+# the course page is served by the main website (anurag3301.dev/learn, learn/ blueprint)
 systemctl --user list-timers pl-nightly.timer --no-pager
