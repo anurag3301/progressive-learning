@@ -87,7 +87,7 @@ class App:
         sub = f"{len(videos)} video(s) need rendering"
         if merged:
             sub += f" · {len(merged)} new commit(s) merged from the VPS"
-        self.sub = tk.Label(root, text=sub + ". Rendering uses a lot of CPU; nothing starts until you say so.",
+        self.sub = tk.Label(root, text=sub + ". Rendering uses a lot of CPU (low priority keeps the PC usable).",
                             bg=BG, fg=DIM, font=f, wraplength=670, justify="left")
         self.sub.pack(anchor="w", padx=22, pady=(2, 12))
 
@@ -131,8 +131,25 @@ class App:
         self.low_box.pack(side="left")
         self.btns = tk.Frame(bar, bg=BG)
         self.btns.pack(side="right")
-        self.set_buttons([("Not now", self.on_close, False), ("Render now", self.start, True)])
+        self.set_buttons([("Not now", self.on_close, False), ("Start now", self.start, True)])
         sync.save(state="waiting", pending=[v.id for v in videos], current=None)
+        # autostart: render begins on its own after a short countdown (Not now cancels,
+        # Stop interrupts later); PL_RENDER_DELAY=0 starts at once, -1 waits for a click
+        self.countdown = int(os.environ.get("PL_RENDER_DELAY", "10"))
+        self.base_sub = self.sub.cget("text")
+        if self.countdown >= 0:
+            self.count_tick()
+
+    def count_tick(self):
+        if self.started:                                       # Start now was clicked
+            return
+        if self.countdown <= 0:
+            self.start()
+            return
+        self.sub.configure(text=f"{self.base_sub}\nStarting automatically in {self.countdown} s: "
+                                "click Not now to skip, or Stop any time once it runs.", fg=FG)
+        self.countdown -= 1
+        self.root.after(1000, self.count_tick)
 
     def button(self, parent, text, cmd, primary):
         return tk.Button(parent, text=text, command=cmd, font=("Segoe UI Semibold", 10), relief="flat", padx=16, pady=6,
@@ -147,6 +164,9 @@ class App:
 
     # ---------------------------------------------------------- actions
     def start(self):
+        if self.started:
+            return
+        self.sub.configure(text=self.base_sub, fg=DIM)
         self.jobs_box.configure(state="disabled")
         self.low_box.configure(state="disabled")
         self.prog.pack(fill="x", padx=22, pady=(12, 0), before=self.btns.master)

@@ -214,8 +214,9 @@ else's diagram.
   Logs: ~/progressive-learning/temp/nightly/<date>.log; tag `vps-<date>` marks each night.
 - **PC**: at login `course/start_server.vbs` also starts `course/render_window.py` (tkinter,
   no console): fetch remote `vps`, merge `vps/nightly` into main (skipped if tracked files
-  are dirty). If videos need rendering it shows a window listing them and asks first
-  (Render now / Not now; parallel jobs; low priority). While rendering: overall + per-video
+  are dirty). If videos need rendering it shows a window listing them and starts
+  rendering automatically after a 10 s countdown (Start now / Not now; parallel jobs; low
+  priority; PL_RENDER_DELAY=-1 restores ask-first). While rendering: overall + per-video
   progress bars and a Stop button (kills the whole process tree). After: tick the plan,
   commit, push main to origin and vps, upload to learning.anurag3301.dev (course/publish.py).
   Resume: build.py reuses any 1080p scene render newer than scenes.py, script.py,
