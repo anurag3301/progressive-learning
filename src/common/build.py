@@ -23,7 +23,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from paths import COMMON, ROOT, build_dir, load_script, out_mp4  # noqa: E402
 
 WIN = os.name == "nt"
-sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # Windows consoles default to cp1252
+if sys.stdout is not None and hasattr(sys.stdout, "reconfigure"):   # None under pythonw
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # Windows consoles default to cp1252
 VENVS = Path.home() / ".venvs"
 
 
@@ -70,9 +71,31 @@ def scene_classes(vdir):
     return [(sid, *found[sid]) for sid in order]
 
 
+# PL_HIDDEN=1 (set by the login render window): never open console windows for child
+# processes, and send their output to our own stdout (the window's log file).
+HIDDEN = WIN and os.environ.get("PL_HIDDEN") == "1"
+
+
+def quiet(kw=None):
+    kw = dict(kw or {})
+    if HIDDEN:
+        kw["creationflags"] = kw.get("creationflags", 0) | subprocess.CREATE_NO_WINDOW
+        if "stdout" not in kw and "capture_output" not in kw and hasattr(sys.stdout, "fileno"):
+            kw["stdout"], kw["stderr"] = sys.stdout, subprocess.STDOUT
+    return kw
+
+
 def run(cmd, **kw):
     print("+", " ".join(str(c) for c in cmd), flush=True)
-    subprocess.run([str(c) for c in cmd], check=True, **kw)
+    subprocess.run([str(c) for c in cmd], check=True, **quiet(kw))
+
+
+def fresh(out, inputs):
+    """True if `out` exists and is newer than every existing input (resume support)."""
+    if not out.exists() or out.stat().st_size == 0:
+        return False
+    t = out.stat().st_mtime
+    return all(t > p.stat().st_mtime for p in inputs if p.exists())
 
 
 def scene_media(bdir, cls):
@@ -90,12 +113,18 @@ def render_scene(vdir, bdir, env, f, cls, ql):
     # on the same cached SVG files (ParseError: no element found)
     cmd = [venv_py("manim"), "-m", "manim", "render", *q, "--disable_caching",
            "--media_dir", scene_media(bdir, cls), f.name, cls]
+    mp4 = scene_mp4(bdir, f, cls, "480p15" if ql else "1080p24")
+    # resume: a final scene render newer than everything it depends on is reused, so an
+    # interrupted build only re-renders the scenes it had not finished
+    if not ql and fresh(mp4, [f, vdir / "script.py", bdir / "durations.json", COMMON / "kit.py"]):
+        print(f"reuse {cls} (already rendered)", flush=True)
+        return cls, mp4, []
     with open(log, "w", encoding="utf-8") as lf:
         rc = subprocess.run([str(c) for c in cmd], cwd=vdir, env=env, stdout=lf,
-                            stderr=subprocess.STDOUT).returncode
+                            stderr=subprocess.STDOUT,
+                            creationflags=subprocess.CREATE_NO_WINDOW if HIDDEN else 0).returncode
     text = log.read_text(encoding="utf-8", errors="replace")
     bad = [l for l in text.splitlines() if re.search(r"OVERRUN|Traceback|\w+Error:", l)]
-    mp4 = scene_mp4(bdir, f, cls, "480p15" if ql else "1080p24")
     if rc or bad or not mp4.exists():
         return cls, None, (bad[:8] or [f"exit {rc}, see {log}"])
     return cls, mp4, []
@@ -104,7 +133,8 @@ def render_scene(vdir, bdir, env, f, cls, ql):
 def probe(mp4):
     r = subprocess.run(["ffprobe", "-v", "error", "-show_entries",
                         "stream=codec_type,codec_name,width,height:format=duration",
-                        "-of", "default=nw=1", str(mp4)], capture_output=True, text=True, check=True)
+                        "-of", "default=nw=1", str(mp4)], capture_output=True, text=True, check=True,
+                       creationflags=subprocess.CREATE_NO_WINDOW if HIDDEN else 0)
     return r.stdout
 
 

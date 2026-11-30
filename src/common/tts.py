@@ -64,7 +64,10 @@ def main():
             out[sid].append({"file": str(wav), "dur": round(dur, 3), "text": s})
             total += dur
             print(f"{sid}[{i}] {dur:5.2f}s  {s[:70]}")
-    (bdir / "durations.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
+    dj, text = bdir / "durations.json", json.dumps(out, indent=1)
+    # rewrite only on change: its mtime tells the build which scene renders are stale
+    if not dj.exists() or dj.read_text(encoding="utf-8") != text:
+        dj.write_text(text, encoding="utf-8")
     print(f"total narration {total/60:.1f} min, {made} new wavs")
 
 

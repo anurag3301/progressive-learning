@@ -207,15 +207,21 @@ else's diagram.
   systemd user timer `pl-nightly.timer` runs `automation/nightly.sh` at 04:00 IST. It merges
   main into branch `vps/nightly`, then runs `claude -p` with `automation/nightly_prompt.md`
   and the scoped permissions in `automation/nightly_settings.json` (no push, no sudo, no
-  network tools). The VPS writes demos/script/scenes for the next 2 videos (PL_VIDEOS to
-  change), runs demos on real Linux, runs TTS, and checks layout with
+  network tools). The VPS writes demos/script/scenes for the next 3 videos (PL_VIDEOS to
+  change), strictly in plan day order (day by day, slot A then B; gaps first, never by topic), runs demos on real Linux, runs TTS, and checks layout with
   `python3 video.py lint <id>` (Manim dry run, no frames: OVERRUN, SUBTITLE-ZONE, OFF-FRAME,
   TEXT-OVERLAP after every sentence), then commits one commit per video. It never renders.
   Logs: ~/progressive-learning/temp/nightly/<date>.log; tag `vps-<date>` marks each night.
-- **PC**: at login `course/start_server.vbs` also starts `course/sync_and_render.py`: fetch
-  remote `vps`, merge `vps/nightly` into main (skipped if tracked files are dirty), render
-  every video that has scenes.py but no mp4 (below-normal priority), tick the plan, commit,
-  push main to origin and vps. Status shows on the course page (temp/course/sync.json).
+- **PC**: at login `course/start_server.vbs` also starts `course/render_window.py` (tkinter,
+  no console): fetch remote `vps`, merge `vps/nightly` into main (skipped if tracked files
+  are dirty). If videos need rendering it shows a window listing them and asks first
+  (Render now / Not now; parallel jobs; low priority). While rendering: overall + per-video
+  progress bars and a Stop button (kills the whole process tree). After: tick the plan,
+  commit, push main to origin and vps, upload to learning.anurag3301.dev (course/publish.py).
+  Resume: build.py reuses any 1080p scene render newer than scenes.py, script.py,
+  durations.json and kit.py, so stopped/failed videos continue where they left off at the
+  next login. Children run with CREATE_NO_WINDOW when PL_HIDDEN=1 (no terminal windows).
+  `course/sync_and_render.py` is the same pipeline without a window (CLI).
 - In an interactive session, `python video.py lint <id>` is a cheap first check before the
   preview/sheet rounds; it costs no tokens to run.
 

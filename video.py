@@ -20,7 +20,10 @@ VENV_PY = Path.home() / ".venvs" / "manim" / ("Scripts/python.exe" if os.name ==
 if Path(sys.executable).resolve() != VENV_PY.resolve():
     if not VENV_PY.exists():
         sys.exit(f"missing {VENV_PY}; see .claude/skills/tutorial-video/SKILL.md (Setup)")
-    sys.exit(subprocess.run([str(VENV_PY), __file__, *sys.argv[1:]]).returncode)
+    kw = {}
+    if os.name == "nt" and os.environ.get("PL_HIDDEN") == "1":   # login render window: no consoles
+        kw = {"creationflags": subprocess.CREATE_NO_WINDOW, "stdout": sys.stdout, "stderr": subprocess.STDOUT}
+    sys.exit(subprocess.run([str(VENV_PY), __file__, *sys.argv[1:]], **kw).returncode)
 
 sys.path.insert(0, str(ROOT / "src" / "common"))
 import build  # noqa: E402
