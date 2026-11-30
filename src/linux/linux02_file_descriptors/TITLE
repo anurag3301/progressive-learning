@@ -1,0 +1,1 @@
+Linux 02: File descriptors (fd table, open file descriptions, dup, fork, O_CLOEXEC, partial reads and writes)
