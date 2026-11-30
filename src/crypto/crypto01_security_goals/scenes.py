@@ -495,7 +495,7 @@ class Hash(Sec):
         b = hl(VGroup(*tm.lines[4:6]), GREEN)
         self.L(2, show(tm, 1, 6), Create(b))
         self.L(3, show(tm, 6, 7), swap(b, hl(tm.lines[6], RED)))
-        self.L(4, show(tm, 7, 9), swap(b, hl(tm.lines[8], RED)))
+        self.L(4, [show(tm, 7, 9), swap(b, hl(tm.lines[8], RED))])   # parallel: sentence is 1.56 s
         self.L(5, FadeOut(b), FadeIn(n, shift=UP * 0.2))
 
 
