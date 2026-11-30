@@ -9,12 +9,16 @@ render video; the user's PC renders at login. You prepare everything else.
 - One finished example end to end: src/cpp/cpp06_move_semantics/{script.py,scenes.py,demo/run.sh,words_extra.py}
 - src/common/kit.py (T, title, box, chip, arrow(how=), cells, code(lines, language=), term, hl, Sec.L)
 
-## Which videos
-Walk the plan files in order and take the first {{N}} video ids whose
-src/<topic>/<id>/scenes.py does not exist yet (<topic> is the id prefix before the
-digits: cpp, linux, arch, rust, crypto, tools, net). If a folder exists from an
-earlier night but is unfinished (no commit for it on this branch), finish it first;
-it counts toward {{N}}. Make the videos one after the other.
+## Which videos (strict day order)
+The plan is a sequence of days; each day has two videos (slot A = C++, slot B = the
+day's other track). Walk plan/PLAN-*.md top to bottom, day by day, and within a day
+A then B, and take the first {{N}} video ids whose src/<topic>/<id>/scenes.py does not
+exist yet (<topic> is the id prefix before the digits: cpp, linux, arch, rust, crypto,
+tools, net). This fills gaps in earlier days before starting later days, so the topics
+stay balanced. Never skip ahead to a later day while an earlier day has an unmade video,
+and never pick videos by topic. If a folder exists from an earlier night but is
+unfinished (no commit for it on this branch), finish it first; it counts toward {{N}}.
+Make the videos one after the other.
 
 ## Per video
 1. Research from primary sources (cppreference, man pages, kernel/libstdc++ source, RFCs);

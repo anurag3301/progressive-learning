@@ -122,6 +122,9 @@ function syncLine() {
   let txt;
   if (s.state === "rendering" || s.current) txt = `Rendering new videos: <b>${esc(s.current || "")}</b> (${s.rendered.length + 1} of ${s.pending.length})`;
   else if (s.state === "syncing") txt = "Fetching tonight's videos from the VPS…";
+  else if (s.state === "waiting") txt = `${s.pending.length} new video(s) waiting: click <b>Render now</b> in the render window`;
+  else if (s.state === "postponed") txt = `${s.pending.length} video(s) not rendered yet (postponed; offered again at next login)`;
+  else if (s.state === "stopped") txt = `rendering stopped; ${s.rendered.length} done, the rest resume at next login`;
   else if (s.state === "error") txt = `Sync error: ${esc((s.notes || []).slice(-1)[0] || "")}`;
   else {
     const bits = [];
