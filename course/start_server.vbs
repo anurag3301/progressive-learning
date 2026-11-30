@@ -7,4 +7,4 @@ here = fso.GetParentFolderName(WScript.ScriptFullName)
 sh.CurrentDirectory = fso.GetParentFolderName(here)
 sh.Run "pyw.exe """ & here & "\server.py""", 0, False
 ' fetch the VPS's nightly work; if videos need rendering, show a window that asks first
-sh.Run "pyw.exe """ & here & "ender_window.py""", 0, False
+sh.Run "pyw.exe """ & here & "\render_window.py""", 0, False
