@@ -32,7 +32,7 @@ tools 4, networking 4.
 
 **Thu**
 - [x] `cpp04_references_const`: **References and const correctness.** Reference binding rules, dangling references, const member functions, `mutable`. Demo: a dangling reference that ASan catches.
-- [ ] `crypto01_security_goals`: **What crypto actually protects.** Confidentiality, integrity, authenticity; threat models; Kerckhoffs's principle. Demo: tampering with an "encrypted" file that has no integrity check.
+- [x] `crypto01_security_goals`: **What crypto actually protects.** Confidentiality, integrity, authenticity; threat models; Kerckhoffs's principle. Demo: tampering with an "encrypted" file that has no integrity check.
 
 **Fri**
 - [x] `cpp05_raii_rule_of_five`: **RAII and the rule of 0/3/5.** What the compiler generates, when to write your own special members, and why most types should write none. Demo: an fd wrapper written three ways.
