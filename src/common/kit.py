@@ -166,6 +166,7 @@ class Sec(Scene):
             self.remove(self._sub)
             self.add(sub)
         self._sub = sub
+        planned = sum(_step_time(st) for st in steps)
         for st in steps:
             if isinstance(st, (int, float)):
                 self.wait(st)
@@ -175,8 +176,10 @@ class Sec(Scene):
                 self.play(st)
         used = self.renderer.time - start
         target = s["dur"] + self.PAD
-        if used > target + 0.05:
-            print(f"OVERRUN {self.SID}[{k}] animations {used:.2f}s > audio {target:.2f}s")
+        # in skip/dry-run mode (the VPS lint) the clock does not advance, so also check
+        # the time the animations ask for; a full render then cannot overrun either
+        if max(used, planned) > target + 0.05:
+            print(f"OVERRUN {self.SID}[{k}] animations {max(used, planned):.2f}s > audio {target:.2f}s")
         elif target - used > 0.01:
             self.wait(target - used)
         if LINT:
@@ -223,6 +226,23 @@ class Sec(Scene):
 
     def _lint_msg(self, k, kind, m, detail):
         print(f"LAYOUT {self.SID}[{k}] {kind}: '{_snip(m)}' {detail}", flush=True)
+
+
+def _anim_time(a):
+    """Duration Manim will give one animation (or an .animate builder)."""
+    rt = getattr(a, "run_time", None)
+    if rt is None:                                    # mob.animate... builder
+        rt = getattr(a, "anim_args", {}).get("run_time", 1.0)     # Manim's default run_time
+    return float(rt)
+
+
+def _step_time(st):
+    """Seconds one L() step takes: number = wait, list = parallel (longest), else one play."""
+    if isinstance(st, (int, float)):
+        return float(st)
+    if isinstance(st, (list, tuple)):
+        return max((_anim_time(a) for a in st), default=0.0)
+    return _anim_time(st)
 
 
 LINT = os.environ.get("LAYOUT_LINT") == "1"
