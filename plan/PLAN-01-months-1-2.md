@@ -28,7 +28,7 @@ tools 4, networking 4.
 
 **Wed**
 - [x] `cpp03_value_categories`: **lvalues, prvalues, xvalues.** Why they exist and how they decide overload resolution. Demo: overloads on `T&`, `const T&` and `T&&`.
-- [ ] `rust01_why_rust`: **Rust ownership for C++ programmers.** Move by default, drop as RAII, the borrow checker's main rule. Demo: the same file-handle example in C++ and in Rust.
+- [x] `rust01_why_rust`: **Rust ownership for C++ programmers.** Move by default, drop as RAII, the borrow checker's main rule. Demo: the same file-handle example in C++ and in Rust.
 
 **Thu**
 - [x] `cpp04_references_const`: **References and const correctness.** Reference binding rules, dangling references, const member functions, `mutable`. Demo: a dangling reference that ASan catches.
