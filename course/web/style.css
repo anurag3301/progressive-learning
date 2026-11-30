@@ -126,3 +126,14 @@ a.pill:hover { outline: 1px solid #3a4150; }
 code { font-family: "Cascadia Code", "DejaVu Sans Mono", Consolas, monospace; font-size: .9em;
   background: var(--panel2); border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; color: #d7dbe4; }
 .pill code, .card .t code { word-break: break-all; }
+
+/* key prompt (anurag3301.dev/learn) */
+.modal { position: fixed; inset: 0; background: rgba(5, 7, 10, .72); display: grid; place-items: center; z-index: 50; padding: 20px; }
+.modal-box { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 26px 28px; width: min(470px, 100%); box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+.modal-box input[type=password] { width: 100%; padding: 11px 13px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2);
+  color: var(--fg); font: inherit; font-family: "Cascadia Code", Consolas, monospace; letter-spacing: .04em; }
+.modal-box input[type=password]:focus { outline: 2px solid var(--blue); border-color: transparent; }
+.key-err { color: var(--red); font-size: 13px; min-height: 18px; margin-top: 6px; }
+.nokey { display: flex; gap: 8px; align-items: center; color: var(--dim); font-size: 13px; margin-top: 4px; cursor: pointer; }
+.syncnote { margin-top: 10px; font-size: 12px; color: var(--faint); line-height: 1.5; }
+.syncnote a { color: var(--blue); }

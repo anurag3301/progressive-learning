@@ -50,6 +50,7 @@ Make the videos one after the other.
 - Only create or edit files inside src/<topic>/<id>/ for your videos (plus scratch in temp/).
   Never edit src/common/*, plan/*, .claude/*, course/*, automation/*, video.py, .gitignore,
   or other videos. Never render (no `video.py <id>`, no `preview`, no `sheet`).
+- Commit messages carry no Co-Authored-By or other AI attribution trailer (user rule).
 - Git: only `git add` / `git commit` on the current branch (vps/nightly). No push, no
   checkout, no reset, no rebase. No sudo, no package installs.
 - Memory is tight (653 MB + swap): run one heavy command at a time; JOBS=1 is set.
