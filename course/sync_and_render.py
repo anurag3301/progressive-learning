@@ -120,7 +120,12 @@ def sync():
         status["notes"].append(f"would merge {len(new)} commit(s)")
         status["merged"] = new
         return
-    r = git("merge", "--no-edit", f"{REMOTE}/{BRANCH}")
+    # vps/nightly is built on top of main, so this is normally a fast-forward: no merge
+    # commit, nothing to sign, no passphrase dialog at login. Only a real divergence
+    # needs a (signed) merge commit.
+    r = git("merge", "--ff-only", f"{REMOTE}/{BRANCH}")
+    if r.returncode:
+        r = git("merge", "--no-edit", f"{REMOTE}/{BRANCH}", timeout=900)
     if r.returncode:
         git("merge", "--abort")
         status["notes"].append(f"merge failed and was aborted: {r.stdout.strip()[:200]}")
@@ -153,15 +158,37 @@ def render_all():
         save(current=None)
 
 
-def publish():
-    if DRY or not status["rendered"]:
-        return
+def commit_plan(rendered):
+    """Commit the plan ticks for `rendered`. Commits are GPG-signed (commit.gpgsign), so
+    this can wait on Gpg4win's passphrase dialog: generous timeout. Returns (ok, message)."""
     git("add", "plan")
-    if git("diff", "--cached", "--quiet").returncode:
-        git("commit", "-q", "-m", f"render {time.strftime('%Y-%m-%d')}: " + ", ".join(status["rendered"]))
+    if not git("diff", "--cached", "--quiet").returncode:
+        return True, "nothing to commit"
+    r = git("commit", "-q", "-m", f"render {time.strftime('%Y-%m-%d')}: " + ", ".join(rendered), timeout=900)
+    if r.returncode:
+        return False, (r.stderr or r.stdout).strip()[:300] or f"git commit exit {r.returncode}"
+    return True, git("log", "-1", "--format=%h %s").stdout.strip()
+
+
+def push_all():
+    """Push main to GitHub and to the VPS. Returns (ok, message)."""
+    msgs, ok = [], True
     for remote in ("origin", REMOTE):
         r = git("push", "--quiet", remote, "main", timeout=120)
-        status["notes"].append(f"push {remote}: {'ok' if r.returncode == 0 else r.stderr.strip()[:200]}")
+        ok &= r.returncode == 0
+        msgs.append(f"{remote}: {'ok' if r.returncode == 0 else r.stderr.strip()[:150]}")
+    status["notes"].append("push " + "; ".join(msgs))
+    return ok, "; ".join(msgs)
+
+
+def publish():
+    """Headless (CLI) variant: commit and push without asking."""
+    if DRY or not status["rendered"]:
+        return
+    ok, msg = commit_plan(status["rendered"])
+    status["notes"].append(f"commit: {msg}")
+    if ok:
+        push_all()
 
 
 def upload():

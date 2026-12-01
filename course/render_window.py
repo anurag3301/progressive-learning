@@ -226,8 +226,8 @@ class App:
         sync.save(current=None)
         self.proc = None
         if sync.status["rendered"]:
-            self.phase = "committing and pushing…"
-            sync.publish()
+            # upload first (no signing needed): the videos go live right away; the plan-tick
+            # commit is signed, so it waits for the user's "Commit & push" click
             self.phase = "uploading to anurag3301.dev/learn…"
             sync.upload()
         stopped = any(v.state == "stopped" for v in self.videos) or (
@@ -265,13 +265,42 @@ class App:
             ok = sum(v.state == "done" for v in self.videos)
             left = sum(v.state != "done" for v in self.videos)
             msg = f"Finished: {ok} rendered" + (f", {left} left for next time" if left else "") + "."
-            self.sub.configure(text=msg + (" Uploaded to the course site." if ok else ""), fg=FG)
-            self.set_buttons([("Open course page", lambda: webbrowser.open("http://127.0.0.1:8377/"), False),
-                              ("Close", self.root.destroy, True)])
+            if ok:
+                msg += " Uploaded to the course site. Commit the plan ticks (signed) and push?"
+            self.sub.configure(text=msg, fg=FG)
+            if ok:
+                self.set_buttons([("Skip", self.root.destroy, False), ("Commit & push", self.commit, True)])
+            else:
+                self.set_buttons([("Close", self.root.destroy, True)])
             if "--exit-when-done" in sys.argv:                 # test mode
                 self.root.after(1500, self.root.destroy)
             return
         self.root.after(1000, self.tick)
+
+    # ---------------------------------------------------------- commit (on click)
+    def commit(self):
+        """Signed commit of the plan ticks, then push. git runs gpg, and Gpg4win's agent
+        shows its own passphrase window; this window just waits for the result."""
+        self.set_buttons([])
+        self.cur_lbl.configure(text="Committing: enter your GPG passphrase in the dialog if it asks…", fg=YELLOW)
+
+        def run():
+            ok, msg = sync.commit_plan(sync.status["rendered"])
+            if ok:
+                pok, pmsg = sync.push_all()
+                self.root.after(0, lambda: self.committed(pok, f"{msg} · pushed ({pmsg})" if pok else f"{msg} · push failed: {pmsg}"))
+            else:
+                self.root.after(0, lambda: self.committed(False, f"commit failed: {msg}"))
+        threading.Thread(target=run, daemon=True).start()
+
+    def committed(self, ok, msg):
+        self.cur_lbl.configure(text=msg, fg=GREEN if ok else RED)
+        sync.save(state="done" if ok else "commit-failed")
+        if ok:
+            self.set_buttons([("Open course page", lambda: webbrowser.open("https://anurag3301.dev/learn/"), False),
+                              ("Close", self.root.destroy, True)])
+        else:
+            self.set_buttons([("Close", self.root.destroy, False), ("Retry commit", self.commit, True)])
 
 
 def main():
