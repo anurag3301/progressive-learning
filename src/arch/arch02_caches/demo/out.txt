@@ -1,0 +1,136 @@
++ gcc --version
++ head -1
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
++ lscpu
++ grep -E Model name|L1d|L2|L3
+Model name:                              Intel(R) Core(TM) Ultra 7 265H
+L1d cache:                               480 KiB (12 instances)
+L2 cache:                                28 MiB (9 instances)
+L3 cache:                                24 MiB (1 instance)
++ set +x
+L1 Data: 48K, 12 ways, 64 sets, 64-byte lines
+L1 Instruction: 64K, 16 ways, 64 sets, 64-byte lines
+L2 Unified: 3072K, 12 ways, 4096 sets, 64-byte lines
+L3 Unified: 24576K, 12 ways, 32768 sets, 64-byte lines
++ getconf LEVEL1_DCACHE_LINESIZE
+64
++ gcc -O2 -Wall rowcol.c -o rowcol
++ taskset -c 0 ./rowcol 256 1024 4096 8192
+     N    matrix      rows ms      cols ms   cols ns/el   ratio
+   256    256 KiB        0.013        0.034         0.52    2.6x
+  1024   4096 KiB        0.218        4.147         3.95   19.1x
+  4096  65536 KiB       14.494      163.065         9.72   11.3x
+  8192 262144 KiB       52.968     2716.984        40.49   51.3x
++ taskset -c 0 ./rowcol 1000 1024 1025
+     N    matrix      rows ms      cols ms   cols ns/el   ratio
+  1000   3906 KiB        0.445        0.776         0.78    1.7x
+  1024   4096 KiB        0.472        4.798         4.58   10.2x
+  1025   4104 KiB        0.466        0.790         0.75    1.7x
++ gcc -O2 -Wall cgmat.c -o cgmat
++ objdump -d --no-addresses --disassemble=sum_cols cgmat
++ grep -E movslq|add +\$0x1000
+	48 63 08             	movslq (%rax),%rcx
+	48 05 00 10 00 00    	add    $0x1000,%rax
++ gcc -O2 -fopt-info-loop-optimized cgmat.c -o cgmat_o2
++ grep -c interchanged
+0
++ gcc -O3 -fopt-info-loop-optimized+  cgmat.c -o cgmat_o3
+grep interchanged
+cgmat.c:18:23: optimized: loops interchanged in loop nest
++ valgrind --tool=cachegrind --cache-sim=yes --D1=49152,12,64 --LL=25165824,12,64 --cachegrind-out-file=cg.rows ./cgmat rows
++ grep -E D refs|D1  misses
+==44987== D refs:          570,368  (295,919 rd   + 274,449 wr)
+==44987== D1  misses:      132,730  ( 66,790 rd   +  65,940 wr)
++ + grep -E sum_(rows|cols)$cg_annotate
+ --show=Dr,D1mr cg.rows
+  262,145 (88.6%)        65,538 (98.1%)           sum_rows
++ + valgrind --tool=cachegrind --cache-sim=yesgrep --D1=49152,12,64 -E --LL=25165824,12,64 D refs|D1  misses --cachegrind-out-file=cg.cols
+ ./cgmat cols
+==44991== D refs:        1,356,800  (1,082,351 rd   + 274,449 wr)
+==44991== D1  misses:    1,115,769  (1,049,829 rd   +  65,940 wr)
++ cg_annotate --show=Dr,D1mr cg.cols
++ grep -E sum_(rows|cols)$
+  1,048,577 (96.9%)        1,048,577 (99.9%)           sum_cols
++ gcc -O2 -Wall stride.c -o stride
++ taskset -c 0 ./stride
+ stride    bytes   accesses    best ms  ns/access
+      1        4   16777216       7.49       0.45
+      2        8    8388608       4.64       0.55
+      4       16    4194304       3.12       0.74
+      8       32    2097152       2.74       1.31
+     16       64    1048576       2.28       2.18
+     32      128     524288       1.96       3.73
+     64      256     262144       1.73       6.58
+    128      512     131072       1.52      11.58
+    256     1024      65536       1.08      16.43
+check 1
++ gcc -O2 -Wall chase.c -o chase
++ taskset -c 0 ./chase
+working set   ns / load   (4 KiB pages)
+       4 KiB       1.75
+       8 KiB       1.75
+      16 KiB       1.75
+      32 KiB       1.75
+      48 KiB       1.76
+      64 KiB       3.92
+     128 KiB       3.95
+     256 KiB       6.23
+     512 KiB       7.46
+    1024 KiB       8.97
+    2048 KiB      11.18
+    3072 KiB      16.93
+    4096 KiB      23.15
+    8192 KiB      31.31
+   16384 KiB      42.77
+   24576 KiB     151.09
+   32768 KiB     279.43
+   65536 KiB     391.42
+  131072 KiB     447.52
+  262144 KiB     444.14
+  524288 KiB     455.47
++ taskset -c 0 ./chase huge
+working set   ns / load   (2 MiB pages)
+       4 KiB       1.75
+       8 KiB       1.75
+      16 KiB       1.75
+      32 KiB       1.75
+      48 KiB       1.75
+      64 KiB       3.92
+     128 KiB       3.93
+     256 KiB       6.68
+     512 KiB       7.42
+    1024 KiB       8.95
+    2048 KiB       7.44
+    3072 KiB      13.15
+    4096 KiB      22.49
+    8192 KiB      26.45
+   16384 KiB      28.74
+   24576 KiB      58.92
+   32768 KiB     248.19
+   65536 KiB     335.36
+  131072 KiB     380.45
+  262144 KiB     385.52
+  524288 KiB     401.41
++ gcc -O2 -Wall conflict.c -o conflict
++ taskset -c 0 ./conflict
+  lines   stride 4096 (ns)   stride 4160 (ns)
+      4               1.75               1.75
+      8               1.75               1.75
+     12               1.84               1.75
+     13               3.93               1.75
+     16               3.86               1.61
+     24               3.69               1.75
+     32               1.81               1.75
+     64               4.68               1.75
++ gcc -O2 -Wall seqrand.c -o seqrand
++ taskset -c 0 ./seqrand
+order           best ms
+sequential         11.3
+random            227.0
++ gcc -O2 -Wall aos.c -o aos
++ taskset -c 0 ./aos
+sizeof(struct particle) = 64
+(sink 4.1943e+06)
+AoS:   17.37 ms   (reads 256 MiB of lines)
+SoA:    3.84 ms   (reads  16 MiB)
++ rm -f rowcol cgmat cgmat_o2 cgmat_o3 stride chase conflict seqrand aos cg.rows cg.cols
