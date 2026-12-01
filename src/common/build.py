@@ -51,6 +51,9 @@ def env_for(vdir, bdir):
     e["PYTHONPATH"] = os.pathsep.join(paths + [e.get("PYTHONPATH", "")])
     e["BUILD_DIR"] = str(bdir)
     e["PYTHONIOENCODING"] = "utf-8"
+    # on a native crash (seen: 0xC0000005 inside python312.dll), dump the Python stack of
+    # every thread into the scene log, so the faulting library call can be identified
+    e["PYTHONFAULTHANDLER"] = "1"
     return e
 
 
@@ -106,6 +109,11 @@ def scene_mp4(bdir, f, cls, quality):
     return scene_media(bdir, cls) / "videos" / f.stem / quality / f"{cls}.mp4"
 
 
+def native_crash(rc):
+    """Process died from a crash, not a Python error (which exits 1)."""
+    return rc < 0 or rc > 255          # POSIX signal, or a Windows NTSTATUS like 0xC0000005
+
+
 def render_scene(vdir, bdir, env, f, cls, ql):
     q = ["-ql"] if ql else ["-r", "1920,1080", "--fps", "24"]
     log = bdir / "logs" / f"{cls}.log"
@@ -119,12 +127,19 @@ def render_scene(vdir, bdir, env, f, cls, ql):
     if not ql and fresh(mp4, [f, vdir / "script.py", bdir / "durations.json", COMMON / "kit.py"]):
         print(f"reuse {cls} (already rendered)", flush=True)
         return cls, mp4, []
-    with open(log, "w", encoding="utf-8") as lf:
-        rc = subprocess.run([str(c) for c in cmd], cwd=vdir, env=env, stdout=lf,
-                            stderr=subprocess.STDOUT,
-                            creationflags=subprocess.CREATE_NO_WINDOW if HIDDEN else 0).returncode
-    text = log.read_text(encoding="utf-8", errors="replace")
-    bad = [l for l in text.splitlines() if re.search(r"OVERRUN|Traceback|\w+Error:", l)]
+    # Under heavy parallel load a manim process occasionally dies with a native crash
+    # (Windows 0xC0000005 access violation in cairo/pango, or a signal on Linux) while
+    # the same scene renders fine on a second try. Retry those; never retry real errors.
+    for attempt in range(1, 4):
+        with open(log, "w", encoding="utf-8") as lf:
+            rc = subprocess.run([str(c) for c in cmd], cwd=vdir, env=env, stdout=lf,
+                                stderr=subprocess.STDOUT,
+                                creationflags=subprocess.CREATE_NO_WINDOW if HIDDEN else 0).returncode
+        text = log.read_text(encoding="utf-8", errors="replace")
+        bad = [l for l in text.splitlines() if re.search(r"OVERRUN|Traceback|\w+Error:", l)]
+        if rc == 0 or bad or not native_crash(rc):
+            break
+        print(f"{cls}: native crash (exit {rc}), retry {attempt}/2", flush=True)
     if rc or bad or not mp4.exists():
         return cls, None, (bad[:8] or [f"exit {rc}, see {log}"])
     return cls, mp4, []

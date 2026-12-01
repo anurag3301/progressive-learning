@@ -36,15 +36,15 @@ tools 4, networking 4.
 
 **Fri**
 - [x] `cpp05_raii_rule_of_five`: **RAII and the rule of 0/3/5.** What the compiler generates, when to write your own special members, and why most types should write none. Demo: an fd wrapper written three ways.
-- [ ] `tools01_gdb_essentials`: **GDB essentials.** Breakpoints, `bt`, `frame`, watchpoints, inspecting STL types, core dumps. Demo: debug a crash from a core file.
+- [x] `tools01_gdb_essentials`: **GDB essentials.** Breakpoints, `bt`, `frame`, watchpoints, inspecting STL types, core dumps. Demo: debug a crash from a core file.
 
 ## Week 2 (7-11 Dec): move semantics and owning types
 **Mon**
 - [x] `cpp06_move_semantics`: **Copy vs move.** Move constructors and assignment, moved-from state, why `noexcept` changes `std::vector` growth. Demo: count copies and moves during `vector` reallocation.
-- [ ] `linux02_file_descriptors`: **File descriptors.** The per-process fd table, open file descriptions, `dup`, `O_CLOEXEC`, partial reads and writes. Demo: two fds sharing one file offset.
+- [x] `linux02_file_descriptors`: **File descriptors.** The per-process fd table, open file descriptions, `dup`, `O_CLOEXEC`, partial reads and writes. Demo: two fds sharing one file offset.
 
 **Tue**
-- [ ] `cpp07_perfect_forwarding`: **Forwarding references and `std::forward`.** Reference collapsing and `emplace_back`. Demo: a `make_logged<T>(args...)` factory.
+- [x] `cpp07_perfect_forwarding`: **Forwarding references and `std::forward`.** Reference collapsing and `emplace_back`. Demo: a `make_logged<T>(args...)` factory.
 - [ ] `arch02_caches`: **Caches and the memory hierarchy.** Cache lines, associativity, latency numbers. Demo: row-major vs column-major traversal, timed.
 
 **Wed**
