@@ -208,15 +208,29 @@ Each area has three levels:
 - Code review.
 - Writing design docs.
 
-### 9. Data structures and algorithms (systems flavour)
-- Arrays versus linked structures under real caches.
-- Hash tables (open addressing).
-- Ring buffers.
-- Trees (B-tree, red-black, radix).
-- Allocators (arena, pool, slab).
-- Lock-free queues.
-- Bloom filters.
-- Complexity versus constant factors.
+### 9. Data structures and algorithms (systems flavour; track `dsa`, in Rust)
+Every structure is implemented in Rust, and the videos animate the real algorithm: the Rust
+demo prints a trace of every compare, swap, write and pointer move, and the scenes replay it.
+- **Foundation:**
+  - Complexity versus constant factors (caches, allocation).
+  - Dynamic arrays and amortized growth.
+  - Linked lists (and why ownership makes them hard).
+  - Stacks, queues and ring buffers.
+  - Hash tables (open addressing, probing, resizing).
+  - Sorting: insertion, merge, quick, heap; stability.
+  - Binary heaps and priority queues.
+- **Working:**
+  - Binary search trees, AVL and red-black trees.
+  - B-trees (why databases and filesystems use them).
+  - Tries and radix trees.
+  - Graphs: BFS, DFS, topological sort, Dijkstra, union-find.
+  - Dynamic programming.
+  - String search (KMP, Rabin-Karp).
+- **Expert:**
+  - Allocators (arena, pool, slab).
+  - Lock-free queues and their memory ordering.
+  - Bloom filters and other probabilistic structures.
+  - Cache-oblivious layouts, LRU caches, skip lists.
 
 ## Roadmap beyond the first two months
 
@@ -225,9 +239,9 @@ what I learned.
 
 | Block | Focus |
 |---|---|
-| Months 1-2 | C++ core and object model, move semantics, templates, concurrency basics. Linux APIs, architecture, Rust basics, crypto foundations, tooling. |
-| Months 3-4 | C++ coroutines, ranges, allocators and PMR. io_uring, namespaces and cgroups, seccomp. Rust lifetimes in depth and FFI. TLS and PKI in practice. perf and eBPF in depth. |
-| Months 5-6 | Kernel modules and char drivers (from my BSP base), kernel memory and scheduling. Rust async and embedded Rust. Secure boot, TPM and TrustZone. Network stack internals. |
+| Months 1-2 | C++ core and object model, move semantics, templates, concurrency basics. Linux APIs, architecture, Rust basics, crypto foundations, tooling. DSA foundations in Rust (arrays to heaps). |
+| Months 3-4 | C++ coroutines, ranges, allocators and PMR. io_uring, namespaces and cgroups, seccomp. Rust lifetimes in depth and FFI. TLS and PKI in practice. perf and eBPF in depth. DSA: trees (BST, AVL, red-black, B-tree), tries, graphs, union-find. |
+| Months 5-6 | Kernel modules and char drivers (from my BSP base), kernel memory and scheduling. Rust async and embedded Rust. Secure boot, TPM and TrustZone. Network stack internals. DSA: dynamic programming, string search, allocators. |
 | Months 7-8 | Performance engineering: SIMD, cache coherence, lock-free structures. Fuzzing and exploit mitigations. Capstone: a small production-grade C++ service (epoll or io_uring, TLS, tests, fuzzing, perf report). |
 | After that | Compilers and linkers in depth (an LLVM pass), distributed-systems basics, reading major codebases (systemd, the kernel, abseil, tokio). |
 
@@ -236,13 +250,18 @@ what I learned.
 - **Schedule:** 2 videos per working day, 5 days a week, so 10 a week.
 - **Length:** 10 to 15 minutes each, never under 10. That is about 16-22 scenes.
   (The first two videos, cpp01 and linux01, came before this rule and are about 6 minutes.)
-- **Video A, every day:** C++, the main track.
+- **The plan is a queue, not a calendar.** The course page lays it out per viewer from
+  today: two unfinished videos per weekday; past days show what was finished then.
+- **Video A:** C++ (the main track) Monday to Thursday; on Friday, data structures and
+  algorithms (`dsa`).
 - **Video B, by weekday:**
   - Mon: Linux systems programming.
   - Tue: architecture and OS internals.
   - Wed: Rust.
   - Thu: crypto and security.
   - Fri: tooling and debugging, alternating with networking.
+- **DSA videos** are implemented in Rust and animated from the implementation's own trace
+  (see the tutorial-video skill, "DSA track").
 - **Content of each video:**
   - One concept.
   - One running example used end to end.
@@ -252,7 +271,7 @@ what I learned.
   - A recap, and a pointer to the next video.
 - **Naming:** each video id is `<track><NN>_<slug>`, for example `cpp01_build_pipeline`.
   It is unique and doubles as the `python video.py` target. Each track is a topic
-  directory: `cpp`, `linux`, `arch`, `rust`, `crypto`, `tools`, `net`.
+  directory: `cpp`, `linux`, `arch`, `rust`, `crypto`, `dsa`, `tools`, `net`.
 
 ## Reference shelf (primary sources first)
 
@@ -286,3 +305,7 @@ what I learned.
 - **Networking:**
   - *TCP/IP Illustrated, Vol. 1* (Stevens).
   - Beej's Guide to Network Programming.
+- **Data structures and algorithms:**
+  - *Introduction to Algorithms* (Cormen et al.).
+  - *Algorithms* (Sedgewick and Wayne) and *The Algorithm Design Manual* (Skiena).
+  - The Rust standard library source (`alloc::vec`, `alloc::collections`, `core::slice::sort`).

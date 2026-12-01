@@ -14,7 +14,7 @@ The plan is a sequence of days; each day has two videos (slot A = C++, slot B = 
 day's other track). Walk plan/PLAN-*.md top to bottom, day by day, and within a day
 A then B, and take the first {{N}} video ids whose src/<topic>/<id>/scenes.py does not
 exist yet (<topic> is the id prefix before the digits: cpp, linux, arch, rust, crypto,
-tools, net). This fills gaps in earlier days before starting later days, so the topics
+dsa, tools, net). This fills gaps in earlier days before starting later days, so the topics
 stay balanced. Never skip ahead to a later day while an earlier day has an unmade video,
 and never pick videos by topic. If a folder exists from an earlier night but is
 unfinished (no commit for it on this branch), finish it first; it counts toward {{N}}.
@@ -29,6 +29,9 @@ Make the videos one after the other.
    valgrind 3.22, strace 6.8, ltrace, rustc/cargo 1.75, python 3.12. No perf, no hyperfine,
    no ffmpeg. Say "measured on a small VPS" for any timing. Copy output verbatim into scenes;
    mark shortened output "# shortened"; label hand-written code. Delete build outputs.
+   DSA videos (dsa*): the implementation is Rust (std only) and the main visuals replay
+   its own trace with src/dsa/_common/algo.py; follow the skill's "DSA track" section
+   exactly (Tracer calls, committed demo/out/*.txt, arr.replay fitted to each sentence).
 3. script.py: 10-15 minutes. Run TTS and read the total it prints:
    `~/.venvs/video/bin/python src/common/tts.py src/<topic>/<id>`
    Under 9.5 min: add depth (examples, edge cases, a second demo, common mistakes) and

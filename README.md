@@ -1,6 +1,6 @@
 # progressive-learning
 
-Narrated tutorial videos on systems programming (C++, Rust, Linux, crypto, embedded),
+Narrated tutorial videos on systems programming (C++, Rust, Linux, crypto, data structures and algorithms, embedded),
 built from source: `script.py` narration -> Piper TTS -> Manim scenes -> ffmpeg, 1080p.
 
 ```

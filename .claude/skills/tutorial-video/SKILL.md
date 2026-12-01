@@ -1,6 +1,6 @@
 ---
 name: tutorial-video
-description: Build narrated tutorial videos (always 1080p mp4) about systems programming topics (C++, Rust, Linux, crypto, embedded) or a codebase, natively on Windows. Pipeline is script.py -> Piper TTS -> Manim scenes -> ffmpeg, driven by one Python entry point, video.py. Use when asked to make a video, explainer or tutorial (or "today's videos" from the plan in plan/), from docs and real source code; can pull licensed images from the web.
+description: Build narrated tutorial videos (always 1080p mp4) about systems programming topics (C++, Rust, Linux, crypto, data structures and algorithms, embedded) or a codebase, natively on Windows. Pipeline is script.py -> Piper TTS -> Manim scenes -> ffmpeg, driven by one Python entry point, video.py. Use when asked to make a video, explainer or tutorial (or "today's videos" from the plan in plan/), from docs and real source code; can pull licensed images from the web.
 ---
 
 # Tutorial video pipeline (Windows native)
@@ -15,8 +15,9 @@ Reference video: `src/cpp/cpp_raii_demo/` (4 scenes, ~40 s). Copy its structure.
 
 ## The plan (what to make next)
 - `plan/SCOPE.md`: the long-term map and the video format rules (2 videos per working day,
-  each 10-15 min; slot A = C++, slot B by weekday; id = `<track><NN>_<slug>`, track = topic dir).
-- `plan/PLAN-01-months-1-2.md`: the current plan, 80 videos with ids, scope and demo per video.
+  each 10-15 min; slot A = C++ Mon-Thu and DSA on Friday, slot B by weekday;
+  id = `<track><NN>_<slug>`, track = topic dir: cpp, linux, arch, rust, crypto, dsa, tools, net).
+- `plan/PLAN-01-months-1-2.md`: the current plan, 100 videos with ids, scope and demo per video.
 - "Make today's videos": take the **first day with unchecked boxes** (order, not date),
   build both videos, and tick each box only after its mp4 rendered and passed ffprobe
   (`[x]`). The user ticks "watched" themselves if they want; say playback was not reviewed.
@@ -148,6 +149,46 @@ scenes in parallel. (The OpenGL renderer could use the GPU but is less mature; n
   pointer to the next video.
 - Be honest about limits: only stills/sheets were reviewed, not playback; pronunciation
   and pacing are unverified unless the user watched it.
+
+## DSA track (`dsa`): implemented in Rust, animated from its own trace
+The algorithm videos must be the most animated ones on the channel: the viewer watches
+the real algorithm run, step by step, not a hand-drawn approximation.
+- **Sources are Rust.** `src/dsa/<id>/demo/*.rs` implements the structure or algorithm
+  from scratch (no crates; std only), compiled in `run.sh` with
+  `rustc -O --edition 2021 x.rs -o x && ./x > out/x.txt`. Show the Rust code in scenes
+  (`code(..., language="rust")`). Compare with `std` (Vec, VecDeque, HashMap, BinaryHeap,
+  `slice::sort`/`sort_unstable`) and verify claims about std against the installed
+  version's source or docs (rustc 1.75 on the VPS and WSL); say which version.
+- **Traces.** The demo includes `src/dsa/_common/trace.rs`
+  (`#[path = "../../_common/trace.rs"] mod trace;`) and calls `Tracer` at every step:
+  `cmp(i, j)`, `look(i)`, `swap(i, j)`, `set(i, v)`, `ptr("lo", i)`, `mark(i, "done"|"pivot"|"active")`,
+  `note("text")`. Each prints `TRACE {json}`; `NO_TRACE=1` silences it for timing runs.
+  Commit the captured `demo/out/*.txt` (small, and it is the source of the animation).
+  Use inputs of 6-16 elements for animated runs; time large inputs separately.
+- **Animation kit** `src/dsa/_common/algo.py` (on PYTHONPATH for dsa videos):
+  - `Array(values, style="bars"|"cells", width=, height=, index=True, tree=False)`: bars
+    (height = value) or cells; `tree=True` adds the implicit binary-tree view of the same
+    slots (heaps), kept in sync on every op.
+  - `load_trace(path)`, `chunks(ops, n)` (split over n sentences by on-screen weight),
+    `count(ops, "swap")` (quote real counts in the narration).
+  - `arr.replay(ops, seconds)` returns ONE animation lasting exactly `seconds`, so it
+    fits `self.L(k, arr.replay(part, dur - 0.3))`. Use the sentence's duration from
+    `self._sents[k]["dur"]`. Single ops are available too: `arr.swap(i, j)`, `arr.cmp(i, j)`,
+    `arr.set(i, v)`, `arr.mark(i, "done")`, `arr.ptr("lo", i)`, `arr.note("partition")`.
+  - Colours carry meaning everywhere: yellow = compare, red = swap, purple = write/pivot,
+    green = final position. Say so once per video.
+  - Every animation reads state when it starts, so long successions stay consistent.
+    Add the Array to the scene (FadeIn) before replaying; keep its slot count fixed
+    (show a resize as a new Array plus a copy animation).
+  - Extend algo.py for new structures (linked nodes, hash buckets, trees, graphs) in the
+    same style: state-reading animations, groups bound to the view (`group=self`) so Manim
+    does not redraw parts on top of their labels, and a smoke render before use. Never set
+    `.depth` on a mobject (it is Manim's z-extent property and squashes it to nothing).
+- **Shape of a DSA video:** the problem and a naive approach; the invariant in one line;
+  the Rust code in pieces; the animated trace (at least a third of the video, spread over
+  several sentences with `chunks`); the cost (count ops from the trace, then a timing at
+  scale vs std, "measured on ..."); where it shows up in real systems (kernel, allocators,
+  databases, std); a recap.
 
 ## Demos: real output from WSL (Linux content runs on Linux)
 - Every video with code has `src/<topic>/<video>/demo/`: the sources plus `run.sh` (and
