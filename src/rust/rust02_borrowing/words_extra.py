@@ -1,0 +1,20 @@
+# rust02 pronunciation rules, applied before src/common/words.py
+EXTRA = [
+    (r"\brustc\b", "rust C"),
+    (r"\bE0502\b", "E zero five zero two"),
+    (r"\bE0499\b", "E zero four nine nine"),
+    (r"\bE0597\b", "E zero five nine seven"),
+    (r"\bE0106\b", "E zero one zero six"),
+    (r"\bBorrowMutError\b", "Borrow Mut Error"),
+    (r"\bRefCell\b", "Ref Cell"),
+    (r"\bRc\b", "R C"),
+    (r"\bXOR\b", "X O R"),
+    (r"\bm1\b", "M one"),
+    (r"\bm2\b", "M two"),
+    (r"\bs1\b", "S one"),
+    (r"\bs2\b", "S two"),
+    (r"\btick a\b", "tick A"),
+    (r"\ba of i\b", "A of I"),
+    (r"\bG\+\+", "G plus plus"),
+    (r"\bdata pointer\b", "data pointer"),
+]
