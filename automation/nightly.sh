@@ -10,6 +10,9 @@ set -uo pipefail
 if [ -z "${PL_NIGHTLY_COPY:-}" ]; then
     cp "$0" /tmp/pl-nightly.sh && PL_NIGHTLY_COPY=1 exec bash /tmp/pl-nightly.sh "$@"
 fi
+# one writer at a time: a queued run (automation/pl_queue.sh) waits for the nightly and vice versa
+exec 9>/tmp/pl-writer.lock
+flock 9
 REPO="$HOME/progressive-learning"
 CLAUDE="$HOME/.local/bin/claude"
 N="${PL_VIDEOS:-3}"
