@@ -1,0 +1,161 @@
++ g++ --version
++ head -1
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
++ CXX=g++ -std=c++20 -O2 -Wall -Wextra
++ g++ -std=c++20 -O2 -Wall -Wextra leak.cpp -o leak
++ ./leak
+work(false):
+  Res built
+  Res destroyed
+work(true):
+  Res built
+  caught: boom
++ g++ -std=c++20 -O2 -Wall -Wextra -DFIXED leak.cpp -o leak_fixed
++ ./leak_fixed
+work(false):
+  Res built
+  Res destroyed
+work(true):
+  Res built
+  Res destroyed
+  caught: boom
++ g++ -std=c++20 -O2 -Wall -Wextra transfer.cpp -o transfer
++ ./transfer
+  Res(1) built at 0x6474d92fc2b0
+a.get()=0x6474d92fc2b0
+after move: a.get()=(nil)  b.get()=0x6474d92fc2b0
+  peek sees Res(1)
+  sink owns Res(1)
+  Res(1) destroyed
+after sink: b is null
+  Res(2) built at 0x6474d92fc2b0
+  Res(3) built at 0x6474d92fd2e0
+  Res(2) destroyed
+reset:
+  Res(3) destroyed
+  Res(4) built at 0x6474d92fd2e0
+after release: e is null, raw->id=4
+  Res(4) destroyed
+end of main
++ g++ -std=c++20 -O2 -Wall -Wextra -DTRY_COPY transfer.cpp -o transfer_err
++ grep -E error|note
++ head -4
+transfer.cpp:33:30: error: use of deleted function ‘std::unique_ptr<_Tp, _Dp>::unique_ptr(const std::unique_ptr<_Tp, _Dp>&) [with _Tp = Res; _Dp = std::default_delete<Res>]’
+/usr/include/c++/13/bits/unique_ptr.h:522:7: note: declared here
++ g++ -std=c++20 -O2 -Wall -Wextra sizes.cpp -o sizes
++ ./sizes
+int*                                            8
+Empty                                           1
+std::unique_ptr<int>                            8
+std::unique_ptr<int, Empty>                     8
+std::unique_ptr<int, decltype(stateless)>       8
+std::unique_ptr<int, WithState>                16
+std::unique_ptr<int, void (*)(int*)>           16
+std::unique_ptr<int, decltype(cap1)>           16
+std::unique_ptr<int, decltype(cap2)>           24
+std::unique_ptr<int, std::function<void(int*)>> 40
+std::unique_ptr<int, FinalEmpty>               16
+std::unique_ptr<int[]>                          8
+std::pair<int*, Empty>                         16
+std::tuple<int*, Empty>                         8
+PairEmpty                                      16
+NoUniq                                          8
+std::shared_ptr<int>                           16
++ g++ -std=c++20 -O0 -g inspect.cpp -o inspect
++ + gdb -q -batch -exgrep set debuginfod enabled off ^\$ -ex
+ break 10 -ex run -ex disable pretty-printer -ex p up -ex p ud -ex p uf ./inspect
+$1 = {_M_t = {<std::__uniq_ptr_impl<int, std::default_delete<int> >> = {_M_t = {<std::_Tuple_impl<0, int*, std::default_delete<int> >> = {<std::_Tuple_impl<1, std::default_delete<int> >> = {<std::_Head_base<1, std::default_delete<int>, true>> = {_M_head_impl = {<No data fields>}}, <No data fields>}, <std::_Head_base<0, int*, false>> = {_M_head_impl = 0x55555556b2b0}, <No data fields>}, <No data fields>}}, <No data fields>}}
+$2 = {_M_t = {<std::__uniq_ptr_impl<int, Del>> = {_M_t = {<std::_Tuple_impl<0, int*, Del>> = {<std::_Tuple_impl<1, Del>> = {<std::_Head_base<1, Del, true>> = {_M_head_impl = {<No data fields>}}, <No data fields>}, <std::_Head_base<0, int*, false>> = {_M_head_impl = 0x55555556b2d0}, <No data fields>}, <No data fields>}}, <No data fields>}}
+$3 = {_M_t = {<std::__uniq_ptr_impl<int, void (*)(int*)>> = {_M_t = {<std::_Tuple_impl<0, int*, void (*)(int*)>> = {<std::_Tuple_impl<1, void (*)(int*)>> = {<std::_Head_base<1, void (*)(int*), false>> = {_M_head_impl = 0x5555555551d3 <_FUN(int*)>}, <No data fields>}, <std::_Head_base<0, int*, false>> = {_M_head_impl = 0x55555556b2f0}, <No data fields>}, <No data fields>}}, <No data fields>}}
++ g++ -std=c++20 -O2 -Wall -Wextra deleters.cpp -o deleters
++ ./deleters
+function pointer:
+  function deleter(1)
+lambda:
+  lambda deleter(2)
+stateful functor:
+  get_deleter().tag = from main
+  functor deleter [from main](3)
+empty unique_ptr, deleter not called:
+reset(new) calls the deleter on the old pointer:
+  functor deleter [A](4)
+  reset returned
+  functor deleter [A](5)
+done
++ g++ -std=c++20 -O2 -Wall -Wextra file.cpp -o file
++ ./file
+bytes in /etc/hostname: 14
+f is empty, g is open
+missing is empty
+leaving main:
+  FileCloser: fclose
++ strace -e trace=openat,close ./file
++ sed -n /hostname/,$p
+openat(AT_FDCWD, "/etc/hostname", O_RDONLY) = 3
+openat(AT_FDCWD, "/no/such/file", O_RDONLY) = -1 ENOENT (No such file or directory)
+close(3)                                = 0
++++ exited with 0 +++
++ g++ -std=c++20 -O2 -Wall -Wextra hier.cpp -o hier
++ ./hier
+unique_ptr<Base> holding a Derived:
+  d is null, b is set
+  ~Base
+array form:
+  arr[0]=0 arr[2]=7
++ g++ -std=c++20 -O2 -Wall -Wextra -DVIRTUAL hier.cpp -o hier_virtual
++ ./hier_virtual
+unique_ptr<Base> holding a Derived:
+  d is null, b is set
+  ~Derived
+  ~Base
+array form:
+  arr[0]=0 arr[2]=7
++ g++ -std=c++20 -O1 -g -fsanitize=address -DDOUBLE mistakes.cpp -o mistakes
++ ./mistakes
++ grep -E ERROR|SUMMARY
+==114143==ERROR: AddressSanitizer: attempting double-free on 0x502000000010 in thread T0:
+SUMMARY: AddressSanitizer: double-free ../../../../src/libsanitizer/asan/asan_new_delete.cpp:164 in operator delete(void*, unsigned long)
++ g++ -std=c++20 -O1 -g -fsanitize=address -DMISMATCH mistakes.cpp -o mistakes
++ ./mistakes
++ grep -E ERROR|SUMMARY
+==114150==ERROR: AddressSanitizer: alloc-dealloc-mismatch (operator new [] vs operator delete) on 0x502000000010
+SUMMARY: AddressSanitizer: alloc-dealloc-mismatch ../../../../src/libsanitizer/asan/asan_new_delete.cpp:164 in operator delete(void*, unsigned long)
++ g++ -std=c++20 -O1 -g -fsanitize=address -DGETDELETE mistakes.cpp -o mistakes
++ + ./mistakes
+grep -E ERROR|SUMMARY
+==114163==ERROR: AddressSanitizer: attempting double-free on 0x502000000010 in thread T0:
+SUMMARY: AddressSanitizer: double-free ../../../../src/libsanitizer/asan/asan_new_delete.cpp:164 in operator delete(void*, unsigned long)
++ + g++ -std=c++20 -DEXPLICITgrep mistakes.cpp+  -E -o error mistakes_err
+head
+ -2
+mistakes.cpp:25:30: error: conversion from ‘int*’ to non-scalar type ‘std::unique_ptr<int>’ requested
++ + g++ -std=c++20 -DINCOMPLETEgrep mistakes.cpp -E -o error|required from here mistakes_err
+
+mistakes.cpp:29:8:   required from here
+/usr/include/c++/13/bits/unique_ptr.h:97:23: error: invalid application of ‘sizeof’ to incomplete type ‘Impl’
++ g++ -std=c++20 -O2 -fcf-protection=none -fno-stack-protector -fno-asynchronous-unwind-tables -S+  -o - abi.cpp+ 
+sed -ngrep /^_Z8call_rawPi:/,/^\t\.size\t_Z8call_rawPi/p;/^_Z7call_upSt10unique_ptrIiSt14default_deleteIiEE:/,/^\tret/p -E
+ ^_Z|^\s+(jmp|pushq|subq|movq|movl|leaq|call|testq|je|addq|popq|ret)
+_Z8call_rawPi:
+	jmp	_Z8take_rawPi@PLT
+_Z7call_upSt10unique_ptrIiSt14default_deleteIiEE:
+	pushq	%rbx
+	subq	$16, %rsp
+	movq	(%rdi), %rax
+	movq	$0, (%rdi)
+	leaq	8(%rsp), %rdi
+	movq	%rax, 8(%rsp)
+	call	_Z7take_upSt10unique_ptrIiSt14default_deleteIiEE@PLT
+	movq	8(%rsp), %rdi
+	testq	%rdi, %rdi
+	je	.L3
+	movl	$4, %esi
+	call	_ZdlPvm@PLT
+	addq	$16, %rsp
+	popq	%rbx
+	ret
++ rm -f leak leak_fixed transfer transfer_err sizes inspect deleters file hier hier_virtual mistakes mistakes_err
+
+real	0m9.754s
+user	0m8.336s
+sys	0m1.614s
