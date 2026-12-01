@@ -2,7 +2,7 @@
 // Progressive Learning course page. Routes: #/today  #/plan  #/topic/<t>  #/watch/<id>
 const $app = document.getElementById("app");
 const TOPIC_COLORS = { cpp: "var(--blue)", linux: "var(--yellow)", arch: "var(--purple)",
-  rust: "#ff9e64", crypto: "var(--red)", tools: "var(--green)", net: "#7dcfff" };
+  rust: "#ff9e64", crypto: "var(--red)", dsa: "#ff7eb6", tools: "var(--green)", net: "#7dcfff" };
 let L = null;          // library from /api/library
 let player = null;     // active <video> cleanup
 
@@ -224,6 +224,7 @@ const TOPIC_DESC = {
   arch: "How the machine runs your code: pipelines, caches, virtual memory, the scheduler, ELF and linking.",
   rust: "Rust for C++ programmers: ownership, borrowing, traits, smart pointers, concurrency and FFI.",
   crypto: "What crypto really protects: hashes, ciphers, MACs and AEAD, randomness, public keys and TLS.",
+  dsa: "Data structures and algorithms written from scratch in Rust, animated step by step from the real code's own trace.",
   tools: "The debugging and performance toolbox: GDB, perf, memory checkers and tracing.",
   net: "Networking from a programmer's view: sockets, TCP in depth, UDP and DNS, non-blocking servers.",
 };

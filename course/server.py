@@ -34,7 +34,7 @@ SKIP_DIRS = {"src", "temp", "plan", "course", ".git", ".claude", "node_modules"}
 ID_RE = re.compile(r"^[A-Za-z0-9_\-]+$")
 TOPIC_NAMES = {
     "cpp": "C++", "linux": "Linux systems programming", "arch": "Architecture & OS",
-    "rust": "Rust", "crypto": "Crypto & security", "tools": "Tooling & debugging",
+    "rust": "Rust", "crypto": "Crypto & security", "dsa": "Data structures & algorithms", "tools": "Tooling & debugging",
     "net": "Networking",
 }
 _lock = threading.Lock()
