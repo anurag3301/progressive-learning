@@ -3,7 +3,6 @@
 const $app = document.getElementById("app");
 const TOPIC_COLORS = { cpp: "var(--blue)", linux: "var(--yellow)", arch: "var(--purple)",
   rust: "#ff9e64", crypto: "var(--red)", tools: "var(--green)", net: "#7dcfff" };
-const DAY_NAMES = { Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday", Fri: "Friday", Sat: "Saturday", Sun: "Sunday" };
 let L = null;          // library from /api/library
 let player = null;     // active <video> cleanup
 
@@ -31,6 +30,9 @@ async function load() {
   AUTH = who;
   if (AUTH.authed) L.progress = await getJSON("api/progress").catch(() => L.progress || {});
   else L.progress = localProgress();
+  // the plan is one queue in plan order; dates are never fixed, they follow your progress
+  L.queue = L.days.flatMap((d) => d.items.map((x) => x.id));
+  L.qIndex = Object.fromEntries(L.queue.map((id, i) => [id, i]));
   L.today = computeToday();
 }
 
@@ -115,7 +117,7 @@ function info(id) {
     rendered: !!v,
     watched: !!rec.watched,
     progress: rec.watched ? 100 : dur ? Math.min(99, pct(rec.position || 0, dur)) : 0,
-    when: day ? `Week ${day.week} · ${day.day}` : "",
+    when: L.qIndex[id] !== undefined ? `#${L.qIndex[id] + 1} in queue` : "",
   };
 }
 
@@ -127,7 +129,7 @@ function statusChip(i) {
 }
 
 function thumb(i, cls = "") {
-  if (!i.rendered) return `<div class="thumb ${cls}"><div class="none">Planned for ${esc(i.when || "later")}</div></div>`;
+  if (!i.rendered) return `<div class="thumb ${cls}"><div class="none">Not rendered yet${i.when ? `<br>${esc(i.when)}` : ""}</div></div>`;
   const bar = i.progress > 0 && !i.watched ? `<div class="pbar"><i style="width:${i.progress}%"></i></div>` : "";
   return `<div class="thumb ${cls}" style="background-image:url('${i.v.poster}')"><div class="play">▶</div>${bar}</div>`;
 }
@@ -146,7 +148,52 @@ function card(id) {
 }
 
 const topicName = (t) => (L.topics.find((x) => x.id === t) || {}).name || t;
-const planIds = () => L.days.flatMap((d) => d.items.map((x) => x.id));
+const planIds = () => L.queue;
+const isWatched = (id) => !!(L.progress[id] || {}).watched;
+const nextUp = (n) => L.queue.filter((id) => !isWatched(id)).slice(0, n);
+
+// ------------------------------------------------------------------ queue -> calendar
+// Your plan is a queue. From today on, each weekday gets the next 2 unfinished videos.
+// Days before today show what you finished that day. A video finished ahead of the
+// queue stays at its queue position (so a day can show 2 unfinished + 1 finished).
+const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const isWeekend = (d) => d.getDay() === 0 || d.getDay() === 6;
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const doneDay = (rec) => { const t = rec.watched_at || rec.updated; return t ? ymd(new Date(t * 1000)) : null; };
+
+function schedule() {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const monday = addDays(today, -((today.getDay() + 6) % 7));
+  const byDay = new Map();
+  const slot = (d) => { const k = ymd(d); if (!byDay.has(k)) byDay.set(k, []); return byDay.get(k); };
+  const q = L.queue, first = q.findIndex((id) => !isWatched(id));
+  // finished in order (before the first unfinished): on the day you finished them
+  q.forEach((id, i) => {
+    if (!isWatched(id) || (first !== -1 && i > first)) return;
+    const k = doneDay(L.progress[id]);
+    if (k && k >= ymd(monday)) slot(new Date(`${k}T00:00`)).push({ id, done: true });
+  });
+  // the rest of the queue from today: 2 unfinished per weekday, early finishes stay in place
+  let d = new Date(today), count = 0;
+  while (isWeekend(d)) d = addDays(d, 1);
+  if (first !== -1) for (let i = first; i < q.length; i++) {
+    if (isWatched(q[i])) { slot(d).push({ id: q[i], done: true, early: true }); continue; }
+    if (count === 2) { do d = addDays(d, 1); while (isWeekend(d)); count = 0; }
+    count++;
+    slot(d).push({ id: q[i], done: false });
+  }
+  let last = today;
+  for (const k of byDay.keys()) { const x = new Date(`${k}T00:00`); if (x > last) last = x; }
+  const weeks = [];
+  for (let m = new Date(monday); m <= last; m = addDays(m, 7)) {
+    weeks.push({ monday: m, days: [0, 1, 2, 3, 4, 5, 6].map((n) => {
+      const date = addDays(m, n), k = ymd(date);
+      return { date, key: k, items: byDay.get(k) || [], today: k === ymd(today), past: date < today, weekend: isWeekend(date) };
+    }) });
+  }
+  return weeks;
+}
 
 // ------------------------------------------------------------------ sidebar
 function renderSide(route) {
@@ -171,30 +218,51 @@ function renderSide(route) {
 }
 
 // ------------------------------------------------------------------ views
+const TOPIC_DESC = {
+  cpp: "Modern C++ from the object model up: lifetimes, value categories, RAII, move semantics, templates and concurrency.",
+  linux: "Linux systems programming: syscalls, file descriptors, processes, signals, IPC, mmap and epoll.",
+  arch: "How the machine runs your code: pipelines, caches, virtual memory, the scheduler, ELF and linking.",
+  rust: "Rust for C++ programmers: ownership, borrowing, traits, smart pointers, concurrency and FFI.",
+  crypto: "What crypto really protects: hashes, ciphers, MACs and AEAD, randomness, public keys and TLS.",
+  tools: "The debugging and performance toolbox: GDB, perf, memory checkers and tracing.",
+  net: "Networking from a programmer's view: sockets, TCP in depth, UDP and DNS, non-blocking servers.",
+};
+
+function topicCard(t) {
+  const ready = t.videos.filter((id) => L.videos[id]);
+  const done = ready.filter(isWatched).length;
+  const pick = t.videos.find((id) => L.videos[id] && !isWatched(id)) || ready[0];
+  const img = pick ? `style="background-image:url('${L.videos[pick].poster}')"` : "";
+  return `<a class="card topic-card" href="#/topic/${t.id}">
+    <div class="thumb" ${img}>${pick ? "" : `<div class="none">No videos rendered yet</div>`}
+      <span class="tdot" style="background:${TOPIC_COLORS[t.id] || "var(--dim)"}"></span></div>
+    <div class="body">
+      <div class="t">${esc(t.name)}</div>
+      <div class="d">${esc(TOPIC_DESC[t.id] || "")}</div>
+      <div class="meta"><span class="chip ${done && done === ready.length ? "ok" : ""}">${done}/${ready.length} watched</span>
+        ${t.videos.length > ready.length ? `<span class="chip soon">${t.videos.length - ready.length} more planned</span>` : ""}</div>
+      <div class="bar" style="margin-top:4px"><i style="width:${pct(done, t.videos.length)}%"></i></div>
+    </div></a>`;
+}
+
 function viewToday() {
-  const ids = planIds();
-  const watched = ids.filter((id) => (L.progress[id] || {}).watched).length;
+  const ids = L.queue;
+  const watched = ids.filter(isWatched).length;
   const rendered = Object.keys(L.videos).length;
+  const nx = nextUp(2);
   const stats = `<div class="stats">
-    <div class="stat"><b>${watched}<span style="font-size:15px;color:var(--dim)"> / ${ids.length}</span></b><span>plan videos watched</span><div class="bar"><i style="width:${pct(watched, ids.length)}%"></i></div></div>
-    <div class="stat"><b>${rendered}</b><span>videos rendered</span></div>
-    <div class="stat"><b>${L.today === null ? "—" : `Day ${L.today + 1}`}</b><span>of ${L.days.length} in the plan</span></div>
+    <div class="stat"><b>${watched}<span style="font-size:15px;color:var(--dim)"> / ${ids.length}</span></b><span>videos watched</span><div class="bar"><i style="width:${pct(watched, ids.length)}%"></i></div></div>
+    <div class="stat"><b>${ids.length - watched}</b><span>left in your queue</span></div>
+    <div class="stat"><b>${rendered}</b><span>videos rendered so far</span></div>
   </div>`;
-  if (L.today === null) {
-    return `<div class="kicker">Today</div><h1>All caught up</h1><p class="sub">Every planned video is watched.</p>${stats}
-      <div class="done-banner">Plan complete. Time to draft the next plan from SCOPE.md.</div>`;
-  }
-  const d = L.days[L.today];
-  const next = L.days[L.today + 1];
-  const allReady = d.items.every((x) => L.videos[x.id]);
-  return `<div class="kicker">Week ${d.week} · ${DAY_NAMES[d.day] || d.day}${d.date ? ` · ${d.date}` : ""}</div>
-    <h1>Today's videos</h1>
-    <p class="sub">${esc(d.week_title)}${allReady ? "" : " · some of today's videos are not rendered yet"}</p>
-    ${stats}${syncLine()}
-    <h2>Watch today</h2>
-    <div class="cards">${d.items.map((x) => card(x.id)).join("")}</div>
-    ${next ? `<h2>Coming up · Week ${next.week} ${DAY_NAMES[next.day] || next.day}</h2>
-      <div class="cards">${next.items.map((x) => card(x.id)).join("")}</div>` : ""}`;
+  const date = new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+  const head = nx.length
+    ? `<h1>Up next</h1><p class="sub">The next videos in your queue. Finish them and the queue moves on, whatever the day.</p>`
+    : `<h1>All caught up</h1><p class="sub">Every video in the plan is watched.</p>`;
+  return `<div class="kicker">${esc(date)}</div>${head}${stats}${syncLine()}
+    ${nx.length ? `<div class="cards" style="margin-top:22px">${nx.map(card).join("")}</div>` : ""}
+    <h2>Topics</h2>
+    <div class="cards">${L.topics.map(topicCard).join("")}</div>`;
 }
 
 // one line about the nightly pipeline (VPS writes at 04:00, the PC renders at login)
@@ -240,28 +308,26 @@ function viewTopic(t) {
     <div class="list">${rows}</div>`;
 }
 
+function planPill(x) {
+  const i = info(x.id), tag = i.rendered ? "a" : "div";
+  const tip = `${i.fullTitle}${i.desc ? " | " + i.desc : ""}${x.early ? " | finished ahead of the queue" : ""}`;
+  return `<${tag} class="pill ${i.rendered ? "" : "planned"} ${x.done ? "done" : ""}" ${i.rendered ? `href="#/watch/${encodeURIComponent(x.id)}"` : ""} title="${esc(tip)}">
+    <span class="check ${x.done ? "on" : ""}">✓</span><span>${md(i.title)}${x.early ? ' <em class="early">early</em>' : ""}</span></${tag}>`;
+}
+
 function viewPlan() {
-  const weeks = [];
-  L.days.forEach((d, idx) => {
-    let w = weeks.find((x) => x.plan === d.plan && x.week === d.week);
-    if (!w) weeks.push((w = { plan: d.plan, week: d.week, title: d.week_title, dates: d.dates, days: [] }));
-    w.days.push({ ...d, idx });
-  });
-  return `<div class="kicker">Plan</div><h1>The schedule</h1>
-    <p class="sub">Two videos per working day. "Today" is the first day with an unwatched video.</p>` +
-    weeks.map((w) => {
-      const ids = w.days.flatMap((d) => d.items.map((x) => x.id));
-      const done = ids.filter((id) => (L.progress[id] || {}).watched).length;
-      const now = w.days.some((d) => d.idx === L.today);
-      return `<div class="week ${now ? "now" : ""}"><div class="week-h"><b>Week ${w.week}</b><span>${esc(w.dates)} · ${esc(w.title)}</span>
-        <div class="bar"><i style="width:${pct(done, ids.length)}%"></i></div></div>
-        <div class="days">${w.days.map((d) => `<div class="day ${d.idx === L.today ? "today" : ""}">
-          <div class="dh"><span>${esc(d.day)}${d.date ? ` · ${d.date.slice(5)}` : ""}</span>${d.idx === L.today ? "<b style='color:var(--blue)'>today</b>" : ""}</div>
-          ${d.items.map((x) => { const i = info(x.id); const tag = i.rendered ? "a" : "div";
-            return `<${tag} class="pill ${i.rendered ? "" : "planned"}" ${i.rendered ? `href="#/watch/${encodeURIComponent(x.id)}"` : ""} title="${esc(x.desc)}">
-              <span class="check ${i.watched ? "on" : ""}">✓</span><span>${md(i.title)}</span></${tag}>`; }).join("")}
-        </div>`).join("")}</div></div>`;
-    }).join("");
+  const weeks = schedule();
+  const fmt = (d, o) => d.toLocaleDateString(undefined, o);
+  const label = (n, m) => n === 0 ? "This week" : n === 1 ? "Next week" : `Week of ${fmt(m, { day: "numeric", month: "short" })}`;
+  return `<div class="kicker">Plan</div><h1>Your schedule</h1>
+    <p class="sub">The plan is a queue. From today on, each weekday gets the next two unfinished videos; days before today
+      show what you finished then. Fall behind or race ahead and the dates simply move with you.</p>` +
+    weeks.map((w, n) => `<div class="week ${n === 0 ? "now" : ""}">
+      <div class="week-h"><b>${label(n, w.monday)}</b><span>${fmt(w.monday, { day: "numeric", month: "short" })} to ${fmt(addDays(w.monday, 6), { day: "numeric", month: "short" })}</span></div>
+      <div class="days">${w.days.map((d) => `<div class="day ${d.today ? "today" : ""} ${d.past ? "past" : ""} ${d.weekend ? "weekend" : ""}">
+        <div class="dh"><span>${WEEKDAY[d.date.getDay()]} · ${fmt(d.date, { day: "numeric", month: "short" })}</span>${d.today ? "<b style='color:var(--blue)'>today</b>" : ""}</div>
+        ${d.items.length ? d.items.map(planPill).join("") : `<div class="empty">${d.weekend && !d.past ? "rest" : d.past || d.today ? "nothing finished" : ""}</div>`}
+      </div>`).join("")}</div></div>`).join("");
 }
 
 function renderTranscript(md) {
@@ -281,7 +347,7 @@ function renderTranscript(md) {
 
 function viewWatch(id) {
   const i = info(id);
-  if (!i.rendered) return `<h1>Not rendered yet</h1><p class="sub">${esc(id)} is planned for ${esc(i.when)}.</p>`;
+  if (!i.rendered) return `<h1>Not rendered yet</h1><p class="sub">${esc(i.title)} is ${esc(i.when || "in the plan")} and not rendered yet.</p>`;
   const topic = L.topics.find((t) => t.id === i.topic);
   const list = topic ? topic.videos : [id];
   const pos = list.indexOf(id);
