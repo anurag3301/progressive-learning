@@ -49,7 +49,7 @@ def grid(rows, cols, w=0.4, color=DIM):
 
 
 def fillc(cell, color):
-    return cell.animate.set_fill(color, 1.0).set_stroke(color)
+    return cell.animate.set_fill(color, 0.35).set_stroke(color)   # translucent: labels stay readable
 
 
 # ---------------------------------------------------------------- latency chart (ladder, huge)
@@ -250,7 +250,7 @@ class CacheLine(Sec):
         ar = arrow(rd, rows[1][1], how="up", color=YELLOW)
         bl = hl(rows[1], GREEN, buff=0.04)
         self.L(2, FadeOut(note), FadeIn(rd), Create(bl), [c[0].animate.set_fill(GREEN, 0.35) for c in rows[1]])
-        self.L(3, rows[1][1][0].animate.set_fill(YELLOW, 0.7))
+        self.L(3, rows[1][1][0].animate.set_fill(YELLOW, 0.35))
         res = T("1 miss, then 15 hits", 24, GREEN).next_to(bl, DOWN, buff=0.6).set_x(rows[1].get_center()[0])
         res.shift(RIGHT * 2.2)
         res.set_y(-1.75)
