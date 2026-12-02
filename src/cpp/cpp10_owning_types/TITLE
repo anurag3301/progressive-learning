@@ -1,0 +1,1 @@
+C++ 10: Writing your own owning type (a move-only UniqueFd, release and reset, self-move, the strong exception guarantee, pipe2 and fork)
