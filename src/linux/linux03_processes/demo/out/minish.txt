@@ -1,0 +1,9 @@
+minish$ hello world
+[pid 1169 exited with 0]
+minish$ ls: cannot access '/nope': No such file or directory
+/etc
+[pid 1170 exited with 2]
+minish$ minish: nosuchcmd: No such file or directory
+[pid 1171 exited with 127]
+minish$ [pid 1172 killed by signal 15]
+minish$ 
