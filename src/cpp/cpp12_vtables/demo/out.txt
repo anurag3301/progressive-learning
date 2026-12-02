@@ -1,0 +1,257 @@
++ + g++ --versionhead -1
+
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
++ CXX=g++ -std=c++20 -O2 -Wall -Wextra
++ g++ -std=c++20 -O2 -Wall -Wextra sizes.cpp -o sizes
++ ./sizes
+Plain     4
+Virt1    16
+Virt5    16
+Shape    16
+Circle   24
+Square   24
+offset of id in Circle: 8
+offset of r  in Circle: 16
++ g++ -std=c++20 -O2 -Wall -Wextra shapes.cpp -o shapes
++ ./shapes
+circle id=1 area=12.57
+shape  id=2 area=9.00
+vptr(c) = 0x5ec0edc64d18 = vtable for Circle + 16
+vptr(q) = 0x5ec0edc64d48 = vtable for Square + 16
+vptr(c2) == vptr(c): yes
++ g++ -std=c++20 -O2 -fdump-lang-class -c shapes.cpp -o /dev/null
++ sed -n /^Vtable for Shape/,/^$/p;/^Vtable for Circle/,/^$/p;/^Vtable for Square/,/^$/p shapes.cpp.001l.class
+Vtable for Shape
+Shape::_ZTV5Shape: 6 entries
+0     (int (*)(...))0
+8     (int (*)(...))(& _ZTI5Shape)
+16    0
+24    0
+32    (int (*)(...))__cxa_pure_virtual
+40    (int (*)(...))Shape::name
+
+Vtable for Circle
+Circle::_ZTV6Circle: 6 entries
+0     (int (*)(...))0
+8     (int (*)(...))(& _ZTI6Circle)
+16    (int (*)(...))Circle::~Circle
+24    (int (*)(...))Circle::~Circle
+32    (int (*)(...))Circle::area
+40    (int (*)(...))Circle::name
+
+Vtable for Square
+Square::_ZTV6Square: 6 entries
+0     (int (*)(...))0
+8     (int (*)(...))(& _ZTI6Square)
+16    (int (*)(...))Square::~Square
+24    (int (*)(...))Square::~Square
+32    (int (*)(...))Square::area
+40    (int (*)(...))Shape::name
+
++ sed -n /^Class Circle/,/^$/p shapes.cpp.001l.class
+Class Circle
+   size=24 align=8
+   base size=24 base align=8
+Circle (0x0x797c6da6e208) 0
+    vptr=((& Circle::_ZTV6Circle) + 16)
+Shape (0x0x797c6da743c0) 0
+      primary-for Circle (0x0x797c6da6e208)
+
++ g++ -std=c++20 -O0 -g shapes.cpp -o shapes_g
++ + gdb -qgrep -vE -batch -ex ^\[(Thread|Inferior)|^Breakpoint 1 at|libthread_db
+ set debuginfod enabled off -ex break describe -ex run -ex p s -ex info vtbl s -ex p *(Circle*)&s -ex x/6ag *(void***)&s - 2 -ex continue -ex p s -ex info vtbl s ./shapes_g
+
+Breakpoint 1, describe (s=...) at shapes.cpp:12
+12	    std::printf("%-6s id=%d area=%.2f\n", s.name(), s.id, s.area());
+$1 = (const Shape &) @0x7fffffffd4c0: {_vptr.Shape = 0x555555557d00 <vtable for Circle+16>, id = 1}
+vtable for 'Shape' @ 0x555555557d00 (subobject @ 0x7fffffffd4c0):
+[0]: 0x5555555555ec <Circle::~Circle()>
+[1]: 0x55555555561a <Circle::~Circle()>
+[2]: 0x55555555553a <Circle::area() const>
+[3]: 0x55555555556a <Circle::name() const>
+$2 = {<Shape> = {_vptr.Shape = 0x555555557d00 <vtable for Circle+16>, id = 1}, r = 2}
+0x555555557cf0 <_ZTV6Circle>:	0x0	0x555555557d68 <_ZTI6Circle>
+0x555555557d00 <_ZTV6Circle+16>:	0x5555555555ec <_ZN6CircleD2Ev>	0x55555555561a <_ZN6CircleD0Ev>
+0x555555557d10 <_ZTV6Circle+32>:	0x55555555553a <_ZNK6Circle4areaEv>	0x55555555556a <_ZNK6Circle4nameEv>
+
+Breakpoint 1, describe (s=...) at shapes.cpp:12
+12	    std::printf("%-6s id=%d area=%.2f\n", s.name(), s.id, s.area());
+$3 = (const Shape &) @0x7fffffffd4e0: {_vptr.Shape = 0x555555557cd0 <vtable for Square+16>, id = 2}
+vtable for 'Shape' @ 0x555555557cd0 (subobject @ 0x7fffffffd4e0):
+[0]: 0x55555555564a <Square::~Square()>
+[1]: 0x555555555678 <Square::~Square()>
+[2]: 0x5555555555c8 <Square::area() const>
+[3]: 0x55555555548e <Shape::name() const>
++ pahole -C Shape ./shapes_g
+struct Shape {
+	void Shape(struct Shape *, const struct Shape  &);
+
+	int ()(void) * *           _vptr.Shape;          /*     0     8 */
+	int                        id;                   /*     8     4 */
+	void Shape(struct Shape *, int);
+
+	virtual void ~Shape(struct Shape *, int);
+
+	virtual double area(const struct Shape  *);
+
+	virtual const char  * name(const struct Shape  *);
+
+	/* vtable has 2 entries: {
+	   [2] = area((null)), 
+	   [3] = name((null)), 
+	} */
+	/* size: 16, cachelines: 1, members: 2 */
+	/* padding: 4 */
+	/* last cacheline: 16 bytes */
+};
+
++ + nm shapes_ggrep -E
+ _ZN6CircleD[01]Ev|_ZTV6Circle|_ZTI6Circle
+000000000000161a W _ZN6CircleD0Ev
+00000000000015ec W _ZN6CircleD1Ev
+0000000000003d68 V _ZTI6Circle
+0000000000003cf0 V _ZTV6Circle
++ g++ -std=c++20 -O2 -fcf-protection=none -fno-asynchronous-unwind-tables -c dispatch.cpp -o dispatch.o
++ + + objdump -dgrep -vsed -n -C --no-show-raw-insn ^$
+ /<call_/,$p
+ -M att dispatch.o
+0000000000000000 <call_shape(Shape const&)>:
+   0:	mov    (%rdi),%rax
+   3:	jmp    *0x10(%rax)
+   6:	cs nopw 0x0(%rax,%rax,1)
+0000000000000010 <call_circle(Circle const&)>:
+  10:	mov    (%rdi),%rax
+  13:	lea    0x0(%rip),%rdx        # 1a <call_circle(Circle const&)+0xa>
+  1a:	mov    0x10(%rax),%rax
+  1e:	cmp    %rdx,%rax
+  21:	jne    40 <call_circle(Circle const&)+0x30>
+  23:	movsd  0x10(%rdi),%xmm1
+  28:	movsd  0x0(%rip),%xmm0        # 30 <call_circle(Circle const&)+0x20>
+  30:	mulsd  %xmm1,%xmm0
+  34:	mulsd  %xmm1,%xmm0
+  38:	ret
+  39:	nopl   0x0(%rax)
+  40:	jmp    *%rax
+  42:	data16 cs nopw 0x0(%rax,%rax,1)
+  4d:	nopl   (%rax)
+0000000000000050 <call_disk(Disk const&)>:
+  50:	movsd  0x10(%rdi),%xmm1
+  55:	movsd  0x0(%rip),%xmm0        # 5d <call_disk(Disk const&)+0xd>
+  5d:	mulsd  %xmm1,%xmm0
+  61:	mulsd  %xmm1,%xmm0
+  65:	ret
+  66:	cs nopw 0x0(%rax,%rax,1)
+0000000000000070 <call_local()>:
+  70:	movsd  0x0(%rip),%xmm0        # 78 <call_local()+0x8>
+  78:	ret
+  79:	nopl   0x0(%rax)
+0000000000000080 <call_qualified(Circle const&)>:
+  80:	movsd  0x10(%rdi),%xmm1
+  85:	movsd  0x0(%rip),%xmm0        # 8d <call_qualified(Circle const&)+0xd>
+  8d:	mulsd  %xmm1,%xmm0
+  91:	mulsd  %xmm1,%xmm0
+  95:	ret
+Disassembly of section .text._ZNK6Circle4areaEv:
+0000000000000000 <Circle::area() const>:
+   0:	movsd  0x10(%rdi),%xmm1
+   5:	movsd  0x0(%rip),%xmm0        # d <Circle::area() const+0xd>
+   d:	mulsd  %xmm1,%xmm0
+  11:	mulsd  %xmm1,%xmm0
+  15:	ret
++ + objdump -drsed -n -C --no-show-raw-insn /<call_circle/,/<call_disk/p
+ dispatch.o
+0000000000000010 <call_circle(Circle const&)>:
+  10:	mov    (%rdi),%rax
+  13:	lea    0x0(%rip),%rdx        # 1a <call_circle(Circle const&)+0xa>
+			16: R_X86_64_PC32	Circle::area() const-0x4
+  1a:	mov    0x10(%rax),%rax
+  1e:	cmp    %rdx,%rax
+  21:	jne    40 <call_circle(Circle const&)+0x30>
+  23:	movsd  0x10(%rdi),%xmm1
+  28:	movsd  0x0(%rip),%xmm0        # 30 <call_circle(Circle const&)+0x20>
+			2c: R_X86_64_PC32	.LC0-0x4
+  30:	mulsd  %xmm1,%xmm0
+  34:	mulsd  %xmm1,%xmm0
+  38:	ret
+  39:	nopl   0x0(%rax)
+  40:	jmp    *%rax
+  42:	data16 cs nopw 0x0(%rax,%rax,1)
+  4d:	nopl   (%rax)
+
+0000000000000050 <call_disk(Disk const&)>:
++ g++ -std=c++20 -O2 -fdump-ipa-devirt -c dispatch.cpp -o /dev/null
++ head -10
++ grep -E Speculatively|devirtualiz dispatch.cpp.080i.devirt
+2 polymorphic calls, 0 devirtualized, 1 speculatively devirtualized, 0 cold
++ + g++ -O2grep devirt -Q --help=optimizers
+
+  -fdevirtualize              		[enabled]
+  -fdevirtualize-speculatively 		[enabled]
++ + clang++ --versionhead -1
+
+Ubuntu clang version 18.1.3 (1ubuntu1)
++ clang++ -std=c++20 -O2 -fcf-protection=none -c dispatch.cpp -o dispatch_clang.o
++ + + objdump -dgrep -vsed -n -C --no-show-raw-insn ^$
+ /<call_shape/,/<call_disk/p
+ -M att dispatch_clang.o
+0000000000000000 <call_shape(Shape const&)>:
+   0:	mov    (%rdi),%rax
+   3:	jmp    *0x10(%rax)
+   6:	cs nopw 0x0(%rax,%rax,1)
+0000000000000010 <call_circle(Circle const&)>:
+  10:	mov    (%rdi),%rax
+  13:	jmp    *0x10(%rax)
+  16:	cs nopw 0x0(%rax,%rax,1)
+0000000000000020 <call_disk(Disk const&)>:
++ g++ -std=c++20 -O2 -Wall -Wextra ctor.cpp -o ctor
++ ./ctor
+Base():     who() = Base
+Derived():  who() = Derived
+main:       who() = Derived
+~Derived(): who() = Derived
+~Base():    who() = Base
++ g++ -std=c++20 -O2 -Wall -Wextra -DPURE ctor.cpp -o ctor_pure
++ ./ctor_pure
+pure virtual method called
+terminate called without an active exception
+Aborted (core dumped)
++ echo exit status 134
+exit status 134
++ g++ -std=c++20 -O2 -Wall -Wextra multi.cpp -o multi
++ ./multi
+sizeof(Icon) = 40
+&ic = 0x7ffc848db2a0
+(Drawable*)&ic = 0x7ffc848db2a0
+(Named*)&ic = 0x7ffc848db2b0
+Icon::draw
+pn->label() = icon
++ g++ -std=c++20 -O2 -fdump-lang-class -c multi.cpp -o /dev/null
++ sed -n /^Vtable for Icon/,/^$/p multi.cpp.001l.class
+Vtable for Icon
+Icon::_ZTV4Icon: 7 entries
+0     (int (*)(...))0
+8     (int (*)(...))(& _ZTI4Icon)
+16    (int (*)(...))Icon::draw
+24    (int (*)(...))Icon::label
+32    (int (*)(...))-16
+40    (int (*)(...))(& _ZTI4Icon)
+48    (int (*)(...))Icon::_ZThn16_NK4Icon5labelEv
+
++ + nm -Cgrep -i multi
+ thunk
+0000000000001280 T non-virtual thunk to Icon::label() const
++ g++ -std=c++20 -O2 -Wall -Wextra bench.cpp -o bench
++ ./bench
+virtual, types sorted           3.00 ns/call  (sum 108558696)
+virtual, types mixed            4.75 ns/call  (sum 108558696)
+switch,  types sorted           1.59 ns/call  (sum 108558696)
+switch,  types mixed            3.74 ns/call  (sum 108558696)
++ ./bench
+virtual, types sorted           2.91 ns/call  (sum 108558696)
+virtual, types mixed            4.69 ns/call  (sum 108558696)
+switch,  types sorted           1.62 ns/call  (sum 108558696)
+switch,  types mixed            3.66 ns/call  (sum 108558696)
++ g++ -std=c++20 -O2 -Wall -Wextra -fdump-ipa-devirt -c bench.cpp -o /dev/null
++ grep -E polymorphic calls bench.cpp.080i.devirt
+5 polymorphic calls, 0 devirtualized, 0 speculatively devirtualized, 0 cold
++ rm -f sizes shapes shapes_g dispatch.o dispatch_clang.o ctor ctor_pure multi bench multi.cpp.001l.class shapes.cpp.001l.class bench.cpp.080i.devirt dispatch.cpp.080i.devirt *.ipa*
