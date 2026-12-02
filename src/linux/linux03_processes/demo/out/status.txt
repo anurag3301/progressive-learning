@@ -1,0 +1,4 @@
+exit(3)    status 0x0300: exited, code 3
+exit(258)  status 0x0200: exited, code 2
+NULL read  status 0x008b: signal 11 (Segmentation fault)
+SIGKILL    status 0x0009: signal 9 (Killed)
