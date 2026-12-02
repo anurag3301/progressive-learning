@@ -1,0 +1,72 @@
++ uname -r
+6.18.33.2-microsoft-standard-WSL2
++ grep -m1 address sizes /proc/cpuinfo
+address sizes	: 48 bits physical, 48 bits virtual
++ getconf PAGESIZE
+4096
++ cat /sys/kernel/mm/transparent_hugepage/enabled
+always [madvise] never
++ gcc -O2 -Wall vaddr.c -o vaddr
++ ./vaddr
+code    56cfad9be160  pml4 173  pdpt 318  pd 364  pt 446  off  352
+global  56cfad9c1010  pml4 173  pdpt 318  pd 364  pt 449  off   16
+heap    56cfb8f9d2a0  pml4 173  pdpt 318  pd 455  pt 413  off  672
+libc    783ade460100  pml4 240  pdpt 235  pd 242  pt  96  off  256
+stack   7ffe4007545c  pml4 255  pdpt 505  pd   0  pt 117  off 1116
+56cfad9bd000-56cfad9be000 r--p 00000000 08:30 37172                      /tmp/arch03/vaddr
+56cfad9be000-56cfad9bf000 r-xp 00001000 08:30 37172                      /tmp/arch03/vaddr
+56cfad9bf000-56cfad9c0000 r--p 00002000 08:30 37172                      /tmp/arch03/vaddr
+56cfad9c0000-56cfad9c1000 r--p 00002000 08:30 37172                      /tmp/arch03/vaddr
+56cfad9c1000-56cfad9c2000 rw-p 00003000 08:30 37172                      /tmp/arch03/vaddr
+56cfb8f9d000-56cfb8fbe000 rw-p 00000000 00:00 0                          [heap]
+783ade428000-783ade5b1000 r-xp 00028000 08:30 235039                     /usr/lib/x86_64-linux-gnu/libc.so.6
+783ade7ab000-783ade7ad000 r-xp 00000000 00:00 0                          [vdso]
+7ffe40056000-7ffe40078000 rw-p 00000000 00:00 0                          [stack]
++ gcc -O2 -Wall touch.c -o touch
++ ./touch
+start                  VSZ    2696 KiB  RSS   1352 KiB  minflt     +0
+mmap 256 MiB           VSZ  266888 KiB  RSS   1608 KiB  minflt     +0
+read every page        VSZ  266888 KiB  RSS   1608 KiB  minflt +65536
+write every page       VSZ  266888 KiB  RSS 263816 KiB  minflt +65538
+write again            VSZ  266888 KiB  RSS 263816 KiB  minflt     +0
+MADV_DONTNEED          VSZ  266888 KiB  RSS   1672 KiB  minflt     +0
+first write pass 140.5 ms, second pass 0.70 ms
++ ./touch huge
+start                  VSZ    2696 KiB  RSS   1348 KiB  minflt     +0
+mmap 256 MiB           VSZ  266888 KiB  RSS   1604 KiB  minflt     +0
+read every page        VSZ  266888 KiB  RSS   1604 KiB  minflt   +128
+write every page       VSZ  266888 KiB  RSS 263812 KiB  minflt   +130
+write again            VSZ  266888 KiB  RSS 263812 KiB  minflt     +0
+MADV_DONTNEED          VSZ  266888 KiB  RSS   1668 KiB  minflt     +0
+first write pass 50.1 ms, second pass 0.57 ms
++ gcc -O2 -Wall pagemap.c -o pagemap
++ ./pagemap
+page 0  7eb7bce04000  present 1  pfn 0
+page 1  7eb7bce05000  present 0  pfn 0
+page 2  7eb7bce06000  present 1  pfn 0
+page 3  7eb7bce07000  present 0  pfn 0
++ gcc -O2 -Wall major.c -o major
++ ./major
+cold (not in page cache) minor     0   major  4096
+warm (in page cache)     minor   256   major     0
++ /usr/bin/time -v ./touch
++ grep -E Maximum resident|page faults
+	Maximum resident set size (kbytes): 263648
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 131147
++ gcc -O2 -Wall tlb.c -o tlb
++ ./tlb
+  pages       span     4K ns     2M ns   THP KiB
+     16     64 KiB      0.89      0.89      2048
+     32    128 KiB      0.89      0.89      2048
+     64    256 KiB      0.89      0.89      2048
+    128    512 KiB      2.45      0.89      2048
+    256   1024 KiB      2.45      0.90      2048
+    512   2048 KiB      2.46      1.84      2048
+   1024   4096 KiB      4.47      4.12      4096
+   2048   8192 KiB     11.31      4.55      8192
+   4096  16384 KiB     16.11      7.46     16384
+   8192  32768 KiB     23.22     12.59     32768
+  16384  65536 KiB     22.38     19.28     65536
+  65536 262144 KiB     27.71     25.40    262144
++ rm -f vaddr touch pagemap major tlb

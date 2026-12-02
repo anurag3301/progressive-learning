@@ -1,0 +1,5 @@
+$ ./buffer          # stdout is a terminal
+hello from 1130
+$ ./buffer | cat    # stdout is a pipe
+hello from 1132
+hello from 1132
