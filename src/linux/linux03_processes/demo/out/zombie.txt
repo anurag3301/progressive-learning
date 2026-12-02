@@ -1,0 +1,9 @@
+child 1140 has exited, the parent has not waited:
+    PID    PPID STAT COMMAND
+   1138    1083 S+   zombie
+   1140    1138 Z+   zombie
+   1141    1138 S+   sh
+waitpid -> exit code 7. After the wait:
+    PID    PPID STAT COMMAND
+   1138    1083 S+   zombie
+   1143    1138 S+   sh

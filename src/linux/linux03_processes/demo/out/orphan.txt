@@ -1,0 +1,10 @@
+$ ./orphan | cat
+grandparent: pid=1145
+grandchild : ppid=1147 (the middle process)
+grandchild : 1147 is gone, ppid=1081 (Relay(1083))
+grandparent: waitpid(-1, WNOHANG) -> -1
+$ ./orphan sub | cat
+grandparent: pid=1152
+grandchild : ppid=1154 (the middle process)
+grandchild : 1154 is gone, ppid=1152 (orphan)
+grandparent: waitpid(-1, WNOHANG) -> 1155
