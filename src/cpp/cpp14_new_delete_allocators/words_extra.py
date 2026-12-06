@@ -1,0 +1,21 @@
+# cpp14 pronunciation rules, applied before src/common/words.py
+EXTRA = [
+    (r"\bG\+\+", "G plus plus"),
+    (r"\bC\+\+ (\d\d)\b", r"C plus plus \1"),
+    (r"\bVPS\b", "V P S"),
+    (r"\bbad_alloc\b", "bad alloc"),
+    (r"\bstd::nothrow\b", "standard no throw"),
+    (r"\bnothrow\b", "no throw"),
+    (r"\bstd::bad alloc\b", "standard bad alloc"),
+    (r"\bmalloc\b", "M alloc"),
+    (r"\bpmr\b", "P M R"),
+    (r"\bLogAlloc\b", "Log Alloc"),
+    (r"\bItanium\b", "Itanium"),
+    (r"\bABI\b", "A B I"),
+    (r"\bSTDCPP\b", "S T D C P P"),
+    (r"\balignas\b", "align as"),
+    (r"\bnew op dot cc\b", "new op dot C C"),
+    (r"\bulimit\b", "U limit"),
+    (r"\btebibytes\b", "tebi bytes"),
+    (r"\bnil\b", "nil"),
+]
