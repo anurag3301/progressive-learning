@@ -1,0 +1,21 @@
+# cpp13 pronunciation rules, applied before src/common/words.py
+EXTRA = [
+    (r"\bINT_MAX\b", "int max"),
+    (r"\bUINT_MAX\b", "unsigned int max"),
+    (r"\bG\+\+", "G plus plus"),
+    (r"\bC\+\+ (\d\d)\b", r"C plus plus \1"),
+    (r"\bCI\b", "C I"),
+    (r"\bVPS\b", "V P S"),
+    (r"\bUBSan\b", "U B san"),
+    (r"\bASan\b", "A san"),
+    (r"\bexists\b", "exists"),
+    (r"\bstatic assert\b", "static assert"),
+    (r"\bconstexpr\b", "const expr"),
+    (r"\bMakefile\b", "make file"),
+    (r"\bnon-void\b", "non void"),
+    (r"\btun\b", "tun"),
+    (r"\be b x\b", "E B X"),
+    (r"\be a x\b", "E A X"),
+    (r"\bx o r\b", "X O R"),
+    (r"\bdash f wrap v\b", "dash F wrap V"),
+]
