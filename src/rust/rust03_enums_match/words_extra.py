@@ -1,0 +1,21 @@
+# rust03 pronunciation rules, applied before src/common/words.py
+EXTRA = [
+    (r"\brustc\b", "rust C"),
+    (r"\bE0004\b", "E zero zero zero four"),
+    (r"\bG\+\+", "G plus plus"),
+    (r"\bC\+\+ (\d\d)\b", r"C plus plus \1"),
+    (r"\bVPS\b", "V P S"),
+    (r"\bu32\b", "U 32"),
+    (r"\bu16\b", "U 16"),
+    (r"\bf64\b", "F 64"),
+    (r"\bNonZeroU32\b", "non zero U 32"),
+    (r"\bnon_exhaustive\b", "non exhaustive"),
+    (r"\bstd::variant\b", "standard variant"),
+    (r"\bstd::visit\b", "standard visit"),
+    (r"\bderive Debug\b", "derive debug"),
+    (r"\bALGOL W\b", "Algol W"),
+    (r"\bcfg\b", "C F G"),
+    (r"\bsizeof\b", "size of"),
+    (r"\btodo\b", "to do"),
+    (r"\bunwrap or\b", "unwrap or"),
+]
