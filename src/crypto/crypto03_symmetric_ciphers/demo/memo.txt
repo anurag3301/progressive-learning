@@ -1,0 +1,2 @@
+To: bank, ref 7
+pay 100 EUR to alice
