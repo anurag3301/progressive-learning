@@ -1,0 +1,36 @@
+main 8
+main;__libc_free;__munmap 1
+main;count_errors 1
+main;count_unique_slow 748
+main;count_unique_slow;[libc.so.6] 982
+main;count_unique_slow;[logstats] 42
+main;count_unique_slow;void std::vector::_M_realloc_insert 1
+main;make_lines[abi:cxx11] 2
+main;make_lines[abi:cxx11];[logstats] 7
+main;make_lines[abi:cxx11];[logstats];operator new;malloc 1
+main;make_lines[abi:cxx11];[logstats];operator new;malloc;[libc.so.6] 5
+main;make_lines[abi:cxx11];__snprintf_chk;[libc.so.6] 1
+main;make_lines[abi:cxx11];__snprintf_chk;[libc.so.6];[libc.so.6] 12
+main;make_lines[abi:cxx11];__snprintf_chk;[libc.so.6];[libc.so.6];[libc.so.6] 11
+main;make_lines[abi:cxx11];__snprintf_chk;[libc.so.6];[libc.so.6];[libc.so.6];[libc.so.6] 1
+main;make_lines[abi:cxx11];void std::vector::_M_realloc_insert 4
+main;parse 6
+main;parse;[libc.so.6] 8
+main;parse;[libstdc++.so.6] 1
+main;parse;__libc_free;[libc.so.6] 2
+main;parse;operator new;malloc 4
+main;parse;std::basic_ios::init;std::basic_ios::_M_cache_locale 1
+main;parse;std::basic_ios::init;std::basic_ios::_M_cache_locale;[libstdc++.so.6] 3
+main;parse;std::basic_ios::init;std::ios_base::_M_init;std::locale::locale 1
+main;parse;std::basic_ios::init;std::ios_base::_M_init;std::locale::~locale 2
+main;parse;std::basic_istream& std::operator>> 6
+main;parse;std::basic_istream& std::operator>>;std::basic_istream::sentry::sentry 6
+main;parse;std::basic_istream& std::operator>>;std::basic_string::_M_append 1
+main;parse;std::basic_istream::operator>> 1
+main;parse;std::basic_istream::operator>>;std::basic_istream::sentry::sentry 1
+main;parse;std::basic_istream::operator>>;std::istreambuf_iterator std::num_get::_M_extract_int 8
+main;parse;std::ios_base::~ios_base;std::ios_base::_M_dispose_callbacks 1
+main;parse;std::locale::locale 1
+main;parse;std::locale::locale;[libstdc++.so.6] 1
+main;std::vector::~vector 3
+main;std::vector::~vector;__libc_free;[libc.so.6] 7

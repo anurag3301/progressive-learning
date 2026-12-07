@@ -1,0 +1,39 @@
+main 6
+main;__libc_free;__munmap 1
+main;count_errors 2
+main;count_unique_fast 14
+main;count_unique_fast;[libc.so.6] 2
+main;count_unique_fast;std::_Hash_bytes 3
+main;make_lines[abi:cxx11] 2
+main;make_lines[abi:cxx11];[libc.so.6] 1
+main;make_lines[abi:cxx11];[logstats] 4
+main;make_lines[abi:cxx11];[logstats];operator new 1
+main;make_lines[abi:cxx11];[logstats];operator new;malloc;[libc.so.6] 4
+main;make_lines[abi:cxx11];__snprintf_chk;[libc.so.6];[libc.so.6] 16
+main;make_lines[abi:cxx11];__snprintf_chk;[libc.so.6];[libc.so.6];[libc.so.6] 12
+main;make_lines[abi:cxx11];__snprintf_chk;[libc.so.6];[libc.so.6];[libc.so.6];[libc.so.6] 2
+main;make_lines[abi:cxx11];void std::vector::_M_realloc_insert 3
+main;make_lines[abi:cxx11];void std::vector::_M_realloc_insert;__libc_free;__munmap 1
+main;parse 8
+main;parse;[libc.so.6] 19
+main;parse;__libc_free 1
+main;parse;__libc_free;[libc.so.6] 1
+main;parse;operator new;malloc 1
+main;parse;std::basic_ios::init;std::basic_ios::_M_cache_locale 2
+main;parse;std::basic_ios::init;std::ios_base::_M_init;std::locale::locale;[libstdc++.so.6] 1
+main;parse;std::basic_istream& std::operator>> 5
+main;parse;std::basic_istream& std::operator>>;[libstdc++.so.6] 1
+main;parse;std::basic_istream& std::operator>>;std::basic_istream::sentry::sentry 4
+main;parse;std::basic_istream& std::operator>>;std::basic_string::_M_append 1
+main;parse;std::basic_istream& std::operator>>;std::basic_string::_M_append;[libstdc++.so.6] 1
+main;parse;std::basic_istream& std::operator>>;std::locale::~locale 1
+main;parse;std::basic_istream::operator>>;std::basic_istream::sentry::sentry 1
+main;parse;std::basic_istream::operator>>;std::istreambuf_iterator std::num_get::_M_extract_int 6
+main;parse;std::basic_stringbuf::_M_sync 1
+main;parse;std::ios_base::ios_base 2
+main;parse;std::ios_base::~ios_base 1
+main;parse;std::ios_base::~ios_base;[libstdc++.so.6] 1
+main;parse;std::locale::locale 2
+main;parse;std::locale::~locale 1
+main;std::vector::~vector 3
+main;std::vector::~vector;__libc_free;[libc.so.6] 11
