@@ -1,0 +1,4 @@
+sorted Vec, 1M keys:              68.5 ms
+HashSet, 1M inserts:             174.4 ms
+HashSet::with_capacity, 1M:      128.7 ms
+Vec: 8 MiB of keys; HashSet capacity after growing: 1835008
