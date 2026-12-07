@@ -1,0 +1,1 @@
+C++ 15: std::vector internals (three pointers, doubling growth, amortized O(1), iterator invalidation, reserve vs resize, shrink_to_fit, vector<bool>)
