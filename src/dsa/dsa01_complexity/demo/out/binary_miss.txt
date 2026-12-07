@@ -1,0 +1,30 @@
+values [3, 7, 12, 18, 21, 26, 31, 35, 42, 47, 53, 58, 64, 71, 77, 85], looking for 50
+TRACE {"op":"ptr","name":"mid","i":8}
+TRACE {"op":"cmp","i":8}
+TRACE {"op":"mark","i":0,"tag":"dim"}
+TRACE {"op":"mark","i":1,"tag":"dim"}
+TRACE {"op":"mark","i":2,"tag":"dim"}
+TRACE {"op":"mark","i":3,"tag":"dim"}
+TRACE {"op":"mark","i":4,"tag":"dim"}
+TRACE {"op":"mark","i":5,"tag":"dim"}
+TRACE {"op":"mark","i":6,"tag":"dim"}
+TRACE {"op":"mark","i":7,"tag":"dim"}
+TRACE {"op":"mark","i":8,"tag":"dim"}
+TRACE {"op":"ptr","name":"lo","i":9}
+TRACE {"op":"ptr","name":"mid","i":12}
+TRACE {"op":"cmp","i":12}
+TRACE {"op":"mark","i":12,"tag":"dim"}
+TRACE {"op":"mark","i":13,"tag":"dim"}
+TRACE {"op":"mark","i":14,"tag":"dim"}
+TRACE {"op":"mark","i":15,"tag":"dim"}
+TRACE {"op":"ptr","name":"last","i":11}
+TRACE {"op":"ptr","name":"mid","i":10}
+TRACE {"op":"cmp","i":10}
+TRACE {"op":"mark","i":10,"tag":"dim"}
+TRACE {"op":"mark","i":11,"tag":"dim"}
+TRACE {"op":"ptr","name":"last","i":9}
+TRACE {"op":"ptr","name":"mid","i":9}
+TRACE {"op":"cmp","i":9}
+TRACE {"op":"mark","i":9,"tag":"dim"}
+TRACE {"op":"ptr","name":"lo","i":10}
+binary search for 50: None after 4 comparisons
