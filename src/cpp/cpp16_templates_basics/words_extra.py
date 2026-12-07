@@ -1,0 +1,23 @@
+# cpp16 pronunciation rules, applied before src/common/words.py
+EXTRA = [
+    (r"\bunderscore Z 6 max_of I i E\b", "underscore Z, six, max of, I, i, E"),
+    (r"\bmax_of\b", "max of"),
+    (r"\buse_split\b", "use split"),
+    (r"\bmaxof dot h\b", "max of dot H"),
+    (r"\btu_a dot o\b", "T U A dot O"),
+    (r"\btu_b dot o\b", "T U B dot O"),
+    (r"\btu_b\b", "T U B"),
+    (r"\bsplit dot o\b", "split dot O"),
+    (r"\bCALL_TWICE\b", "call twice"),
+    (r"\bNoPlus\b", "no plus"),
+    (r"\bconst_iterator\b", "const iterator"),
+    (r"\bc\+\+filt\b", "C plus plus filt"),
+    (r"\bCOMDAT\b", "com dat"),
+    (r"\breadelf\b", "read elf"),
+    (r"\bclang\b", "clang"),
+    (r"\bG\+\+", "G plus plus"),
+    (r"\bdash O zero\b", "dash O zero"),
+    (r"\bdash O 2\b", "dash O two"),
+    (r"\bS zero underscores\b", "S zero underscores"),
+    (r"\bVPS\b", "V P S"),
+]
