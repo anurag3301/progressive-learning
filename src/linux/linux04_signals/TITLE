@@ -1,0 +1,1 @@
+Linux 04: Signals (default actions, how a handler runs, sigaction, EINTR, async-signal-safety and a real malloc deadlock, masks, signalfd, clean shutdown on SIGTERM)
