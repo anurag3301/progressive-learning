@@ -1,0 +1,49 @@
+6.8.0-31-generic
+2
+1
+/autogroup-31432 nice 0
+--- 1. a thread as the scheduler sees it
+sh (258914, #threads: 1)
+se.vruntime                                  :      75685598.001070
+se.sum_exec_runtime                          :             0.940292
+nr_switches                                  :                    2
+nr_voluntary_switches                        :                    2
+nr_involuntary_switches                      :                    0
+se.load.weight                               :               112640
+policy                                       :                    0
+prio                                         :                  130
+--- 2. policy and affinity (what chrt and taskset call)
+at start:             SCHED_OTHER nice 10  CPUs 0 1  on CPU 1
+after setaffinity(1): SCHED_OTHER nice 10  CPUs 1  on CPU 1
+RLIMIT_RTPRIO = 0
+sched_setscheduler(SCHED_FIFO, 10): Operation not permitted
+after SCHED_BATCH:    SCHED_BATCH nice 10  CPUs 1  on CPU 1
+after SCHED_IDLE:     SCHED_IDLE  nice 10  CPUs 1  on CPU 1
+back to SCHED_OTHER: Operation not permitted
+lower our nice by 1: Permission denied
+--- 3. CPU share by nice level, all on CPU 0, 3 s each
+nice 10        w 110  cpu 1600 ms  50.0% (predicted 50.0%)  preempted 796
+nice 10        w 110  cpu 1600 ms  50.0% (predicted 50.0%)  preempted 797
+nice 10        w 110  cpu 1785 ms  55.8% (predicted 55.8%)  preempted 695
+nice 11        w  87  cpu 1412 ms  44.2% (predicted 44.2%)  preempted 694
+nice 10        w 110  cpu 2412 ms  75.3% (predicted 75.3%)  preempted 408
+nice 15        w  36  cpu  791 ms  24.7% (predicted 24.7%)  preempted 396
+nice 10        w 110  cpu 1373 ms  42.9% (predicted 43.0%)  preempted 687
+nice 10        w 110  cpu 1374 ms  43.0% (predicted 43.0%)  preempted 689
+nice 15        w  36  cpu  451 ms  14.1% (predicted 14.1%)  preempted 226
+nice 10        w 110  cpu 3113 ms  97.3% (predicted 97.3%)  preempted  65
+SCHED_IDLE     w   3  cpu   86 ms   2.7% (predicted  2.7%)  preempted  45
+--- 4. context switch cost: pipe ping-pong
+same CPU : 200000 round trips in 1.931 s = 9.65 us per round trip
+           voluntary context switches: parent 162441, child 162164
+two CPUs : 200000 round trips in 9.395 s = 46.97 us per round trip
+           voluntary context switches: parent 199563, child 199510
+--- 5. wakeup latency of a sleeper
+slack 50000 ns  0 hogs        late: median  93 us  p99 1194 us  max  3312 us
+slack     1 ns  0 hogs        late: median  43 us  p99  611 us  max  3427 us
+slack     1 ns  4 hogs        late: median  10 us  p99 1524 us  max  3765 us
+slack     1 ns  4 hogs niced  late: median   8 us  p99   50 us  max  1984 us
+--- 6. three hogs, two CPUs
+hog 0: cpu  2075 ms  migrations    5  involuntary switches   537
+hog 1: cpu  2103 ms  migrations    5  involuntary switches   504
+hog 2: cpu  1784 ms  migrations   13  involuntary switches   645
