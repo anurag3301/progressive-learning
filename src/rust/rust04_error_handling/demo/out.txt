@@ -1,0 +1,78 @@
+rustc 1.75.0 (82e1608df 2023-12-21) (built from a source tarball)
+--- 1. Result values, sizes, unwrap
+Ok(8080)
+Err(ParseIntError { kind: PosOverflow })
+Err(ParseIntError { kind: InvalidDigit })
+Err(ParseIntError { kind: Empty })
+error: number too large to fit in target type
+unwrap_or(80) -> 80
+size_of Result<u16, ParseIntError>      = 4
+size_of Result<u64, std::io::Error>     = 16
+size_of std::io::Error                  = 8
+size_of Box<dyn Error>                  = 16
+size_of Result<(), Box<dyn Error>>      = 16
+thread 'main' panicked at basics.rs:25:34:
+called `Result::unwrap()` on an `Err` value: ParseIntError { kind: PosOverflow }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+exit code 101
+--- 2. ignoring a Result
+warning: unused `Result` that must be used
+ --> mustuse.rs:7:5
+  |
+7 |     save();                 // warning: unused `Result` that must be used
+  |     ^^^^^^
+  |
+  = note: this `Result` may be an `Err` variant, which should be handled
+  = note: `#[warn(unused_must_use)]` on by default
+--- 3. the config parser
+$ ./config good.conf
+Config { name: "demo", port: 8080, workers: 4, verbose: true }
+demo listens on 8080 with 4 workers
+verbose logging on
+exit code 0
+$ ./config nosuch.conf
+error: cannot read nosuch.conf
+  caused by: No such file or directory (os error 2)
+exit code 2
+$ ./config bad_port.conf
+error: line 3: bad number for port
+  caused by: number too large to fit in target type
+exit code 2
+$ ./config bad_line.conf
+error: line 3: expected key = value, got "port 8080"
+exit code 2
+$ ./config unknown.conf
+error: line 3: unknown key "colour"
+exit code 2
+$ ./config no_port.conf
+error: line 2: bad value for verbose
+  caused by: provided string was not `true` or `false`
+exit code 2
+$ ./config no_port.conf      # after fixing verbose = true
+error: missing key "port"
+exit code 2
+--- 4. Box<dyn Error> and main returning Result
+$ ./dynerr good.conf
+port = 8080
+exit code 0
+$ ./dynerr nosuch.conf
+Error: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+exit code 1
+$ ./dynerr bad_port.conf
+Error: ParseIntError { kind: PosOverflow }
+exit code 1
+--- 5. context, anyhow style (hand-written imitation)
+$ ./context nosuch.conf
+Error: loading the server config
+
+Caused by:
+    0: reading nosuch.conf
+    1: No such file or directory (os error 2)
+exit code 1
+$ ./context bad_port.conf
+Error: loading the server config
+
+Caused by:
+    0: parsing port value "80800"
+    1: number too large to fit in target type
+exit code 1
