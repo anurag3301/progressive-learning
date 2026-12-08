@@ -1,0 +1,1 @@
+Rust 04: Error handling (Result, unwrap and panics, must_use, the ? operator, a config parser with its own error type, Box<dyn Error>, context, thiserror and anyhow)
