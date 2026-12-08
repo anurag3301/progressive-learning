@@ -1,0 +1,94 @@
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+--- 1. the TD trick: the type appears in the error
+td.cpp:12:21: error: aggregate ‘TD<int> ta’ has incomplete type and cannot be defined
+td.cpp:13:21: error: aggregate ‘TD<const int&> tb’ has incomplete type and cannot be defined
+td.cpp:14:21: error: aggregate ‘TD<const int&> tc’ has incomplete type and cannot be defined
+td.cpp:15:21: error: aggregate ‘TD<int&&> td’ has incomplete type and cannot be defined
+td.cpp:12:21: error: implicit instantiation of undefined template 'TD<int>'
+td.cpp:13:21: error: implicit instantiation of undefined template 'TD<const int &>'
+td.cpp:14:21: error: implicit instantiation of undefined template 'TD<const int &>'
+td.cpp:15:21: error: implicit instantiation of undefined template 'TD<int &&>'
+4 errors generated.
+--- 2. template argument deduction, four parameter forms
+int x
+  f(T)         T = int                    param = int
+  f(T&)        T = int                    param = int&
+  f(const T&)  T = int                    param = const int&
+  f(T&&)       T = int&                   param = int&
+const int cx
+  f(T)         T = int                    param = int
+  f(T&)        T = const int              param = const int&
+  f(const T&)  T = int                    param = const int&
+  f(T&&)       T = const int&             param = const int&
+const int& rx
+  f(T)         T = int                    param = int
+  f(T&)        T = const int              param = const int&
+  f(const T&)  T = int                    param = const int&
+  f(T&&)       T = const int&             param = const int&
+27 (a prvalue; f(T&) cannot take it)
+  f(T)         T = int                    param = int
+  f(const T&)  T = int                    param = const int&
+  f(T&&)       T = int                    param = int&&
+const char name[13]
+  f(T)         T = const char*            param = const char*
+  f(T&)        T = const char [13]        param = const char (&)[13]
+  f(const T&)  T = char [13]              param = const char (&)[13]
+  f(T&&)       T = const char (&)[13]     param = const char (&)[13]
+void func(int, double)
+  f(T)         T = void (*)(int, double)  param = void (*)(int, double)
+  f(T&)        T = void(int, double)      param = void (&)(int, double)
+  f(const T&)  T = void(int, double)      param = void (&)(int, double)
+  f(T&&)       T = void (&)(int, double)  param = void (&)(int, double)
+--- 3. auto, braces, decltype, decltype(auto)
+auto
+  decltype(a1)               int
+  decltype(a2)               const int&
+  decltype(a3)               int&
+  decltype(a4)               int&&
+  decltype(a5)               const int*
+braces
+  decltype(b1)               std::initializer_list<int>
+  decltype(b2)               int
+  decltype(b3)               std::initializer_list<int>
+decltype
+  decltype(x)                int
+  decltype((x))              int&
+  decltype(rx)               const int&
+  decltype(x + 1)            int
+  decltype(std::move(x))     int&&
+  decltype(cp.x)             int
+  decltype((cp.x))           const int&
+decltype(auto)
+  decltype(d1)               const int&
+  decltype(d2)               int&
+  decltype(d3)               int
+--- 4. decltype(auto) and a dangling reference
+dangle.cpp:13:13: warning: reference to local variable ‘value’ returned [-Wreturn-local-addr]
+dangle.cpp:12:9: note: declared here
+v[1]  = 20
+ok()  = 42
+Segmentation fault (core dumped)
+dangle.cpp:13:13: warning: reference to stack memory associated with local variable 'value' returned [-Wreturn-stack-address]
+1 warning generated.
+v[1]  = 20
+ok()  = 42
+bad() = 42
+--- 5. typeid vs the compiler
+typeid: T = PKi  param = PKi    compiler: T = const int*, param = const int* const&
+typeid: T = i    param = i      compiler: T = int, param = const int&
+int const*
+--- 6. CTAD and a proxy
+  v      std::vector<int, std::allocator<int> >
+  w      std::vector<int, std::allocator<int> >
+  ww     std::vector<std::vector<int, std::allocator<int> >, std::allocator<std::vector<int, std::allocator<int> > > >
+  p      std::pair<int, double>
+  s      Wrapper<std::basic_string_view<char> >
+  lock   std::lock_guard<std::mutex>
+auto b = flags()[0];  b is std::_Bit_reference
+bool c = flags()[0];  c = 1
+--- 7. braces: auto vs a template
+braced.cpp:10:6: error: no matching function for call to ‘f(<brace-enclosed initializer list>)’
+   10 |     f({1, 2, 3});         // error: T cannot be deduced from a braced list
+braced.cpp:4:28: note: candidate: ‘template<class T> void f(T)’
+braced.cpp:4:28: note:   template argument deduction/substitution failed:
+braced.cpp:10:6: note:   couldn’t deduce template parameter ‘T’
