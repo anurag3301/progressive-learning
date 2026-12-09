@@ -1,0 +1,1 @@
+Crypto 04: MACs and authenticated encryption (HMAC, constant-time checks, encrypt-then-MAC, AEAD, AES-GCM rebuilt from raw AES, Poly1305 from scratch, tampering, nonce reuse)
