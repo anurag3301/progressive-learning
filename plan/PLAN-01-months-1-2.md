@@ -72,28 +72,28 @@ data structures & algorithms 8, tools 5, networking 5.
 - [ ] `arch03_virtual_memory`: **Virtual memory.** Page tables, the TLB, page faults, what RSS and VSZ mean. Demo: `/proc/self/maps` and touching pages to watch RSS grow.
 
 **Wed**
-- [ ] `cpp13_undefined_behaviour`: **Undefined behaviour.** What it is, why optimisers exploit it, common UB (signed overflow, out-of-bounds access, lifetime). Demo: a signed-overflow loop that `-O2` turns infinite; UBSan catches it.
-- [ ] `rust03_enums_match`: **Enums and pattern matching.** Algebraic types vs `std::variant`, exhaustive `match`, `Option`. Demo: a small protocol state machine in both languages.
+- [x] `cpp13_undefined_behaviour`: **Undefined behaviour.** What it is, why optimisers exploit it, common UB (signed overflow, out-of-bounds access, lifetime). Demo: a signed-overflow loop that `-O2` turns infinite; UBSan catches it.
+- [x] `rust03_enums_match`: **Enums and pattern matching.** Algebraic types vs `std::variant`, exhaustive `match`, `Option`. Demo: a small protocol state machine in both languages.
 
 **Thu**
-- [ ] `cpp14_new_delete_allocators`: **`new`, `delete` and allocators.** `operator new`, placement new, alignment, the allocator interface. Demo: count allocations by replacing global `operator new`.
-- [ ] `crypto03_symmetric_ciphers`: **Symmetric encryption.** AES as a block cipher; ECB, CBC and CTR modes; why ECB leaks. Demo: the ECB penguin built from a bitmap with OpenSSL.
+- [x] `cpp14_new_delete_allocators`: **`new`, `delete` and allocators.** `operator new`, placement new, alignment, the allocator interface. Demo: count allocations by replacing global `operator new`.
+- [x] `crypto03_symmetric_ciphers`: **Symmetric encryption.** AES as a block cipher; ECB, CBC and CTR modes; why ECB leaks. Demo: the ECB penguin built from a bitmap with OpenSSL.
 
 **Fri**
-- [ ] `dsa01_complexity`: **Complexity and real cost.** Big-O and what it hides (constants, caches, allocation); measuring with `std::time::Instant`. Demo (Rust): linear vs binary search vs `HashSet` lookups as n grows, the measured curves animated.
-- [ ] `tools02_perf_flamegraphs`: **perf and flame graphs.** Sampling, `perf stat`/`record`/`report`, building a flame graph. Demo: profile a slow program and fix its hotspot.
+- [x] `dsa01_complexity`: **Complexity and real cost.** Big-O and what it hides (constants, caches, allocation); measuring with `std::time::Instant`. Demo (Rust): linear vs binary search vs `HashSet` lookups as n grows, the measured curves animated.
+- [x] `tools02_perf_flamegraphs`: **perf and flame graphs.** Sampling, `perf stat`/`record`/`report`, building a flame graph. Demo: profile a slow program and fix its hotspot.
 
 ## Week 4: containers and templates
 **Mon**
-- [ ] `cpp15_vector_internals`: **`std::vector` internals.** Size vs capacity, the growth factor, iterator invalidation rules, `reserve`. Demo: print addresses as the vector grows.
-- [ ] `linux04_signals`: **Signals.** Delivery, masks, `sigaction`, async-signal-safety, `signalfd`. Demo: clean shutdown on SIGTERM, done right.
+- [x] `cpp15_vector_internals`: **`std::vector` internals.** Size vs capacity, the growth factor, iterator invalidation rules, `reserve`. Demo: print addresses as the vector grows.
+- [x] `linux04_signals`: **Signals.** Delivery, masks, `sigaction`, async-signal-safety, `signalfd`. Demo: clean shutdown on SIGTERM, done right.
 
 **Tue**
-- [ ] `cpp16_templates_basics`: **Templates.** Function and class templates, instantiation, specialisation, two-phase lookup. Demo: look at the instantiated symbols with `nm -C`.
-- [ ] `arch04_scheduler`: **How Linux schedules threads.** Runqueues, CFS to EEVDF, nice values, context switches. Demo: `chrt`, `taskset` and `perf sched`.
+- [x] `cpp16_templates_basics`: **Templates.** Function and class templates, instantiation, specialisation, two-phase lookup. Demo: look at the instantiated symbols with `nm -C`.
+- [x] `arch04_scheduler`: **How Linux schedules threads.** Runqueues, CFS to EEVDF, nice values, context switches. Demo: `chrt`, `taskset` and `perf sched`.
 
 **Wed**
-- [ ] `cpp17_type_deduction`: **Type deduction.** Template argument deduction, `auto`, `decltype`, `decltype(auto)`. Demo: reveal deduced types with a deliberate compile error.
+- [x] `cpp17_type_deduction`: **Type deduction.** Template argument deduction, `auto`, `decltype`, `decltype(auto)`. Demo: reveal deduced types with a deliberate compile error.
 - [ ] `rust04_error_handling`: **Error handling in Rust.** `Result`, the `?` operator, custom errors, `thiserror` and `anyhow`. Demo: a config-file parser.
 
 **Thu**
