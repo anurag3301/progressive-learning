@@ -1,0 +1,49 @@
+OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)
+cryptography 41.0.7
+--- 1. HMAC (RFC 2104), RFC 4231 test case 2
+mine     5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843
+hmac     5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843
+order    pay 100 EUR to alice   tag e96ea09354c88f631681162d...
+forged   pay 900 EUR to alice   verify: REJECTED
+SHA2-256(stdin)= 5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843
+--- 2. encrypt-then-MAC by hand
+sealed    21 bytes -> 53 bytes (ciphertext + 32-byte tag)
+opened    pay 100 EUR to alice
+forged    bad tag: message rejected, nothing decrypted
+--- 3. Poly1305 from scratch, RFC 8439 2.5.2
+mine      a8061dc1305136c6c22b8baf0c0127a9
+openssl   a8061dc1305136c6c22b8baf0c0127a9
+rfc 8439  a8061dc1305136c6c22b8baf0c0127a9
+--- 4. AEAD: ChaCha20-Poly1305 and AES-GCM, tampering
+== RFC 8439 2.8.2: 114 bytes in, 130 bytes out
+ct       d31a8d34648e60db7b86afbc53ef7ec2...
+tag      1ae10b594f09e26a7e902ecbd0600691
+rfc tag  1ae10b594f09e26a7e902ecbd0600691
+== ChaCha20-Poly1305  order: 21 bytes, sealed: 37 bytes
+genuine                pay 100 EUR to alice
+ciphertext 1 -> 9      InvalidTag: rejected
+header ref 7 -> 8      InvalidTag: rejected
+tag bit flipped        InvalidTag: rejected
+other nonce            InvalidTag: rejected
+== AES-256-GCM  order: 21 bytes, sealed: 37 bytes
+genuine                pay 100 EUR to alice
+ciphertext 1 -> 9      InvalidTag: rejected
+header ref 7 -> 8      InvalidTag: rejected
+tag bit flipped        InvalidTag: rejected
+other nonce            InvalidTag: rejected
+--- 5. GCM = CTR + GHASH, and nonce reuse
+== AES-128-GCM from the library
+ct       b674bd1e7c8380d8748464f5637b7aa313fcfd9b5a
+tag      d699b0867f974b72c2268c85976db285
+== rebuilt from raw AES: CTR from counter 2, tag = GHASH_H(A, C) xor AES_K(J0)
+ct       b674bd1e7c8380d8748464f5637b7aa313fcfd9b5a
+tag      d699b0867f974b72c2268c85976db285
+same?    True
+== nonce reuse: two messages, same key, same nonce
+c1 ^ c2 ^ order = meet at gate 9, bring
+--- 6. speed (16 KiB buffers, 2 s each), then AES-NI and PCLMULQDQ masked off
+aes pclmulqdq 
+AES-128-GCM    3418406.91k
+AES-256-GCM    2327314.43k
+ChaCha20-Poly1305  1293524.99k
+AES-128-GCM     185647.10k
