@@ -94,7 +94,7 @@ data structures & algorithms 8, tools 5, networking 5.
 
 **Wed**
 - [x] `cpp17_type_deduction`: **Type deduction.** Template argument deduction, `auto`, `decltype`, `decltype(auto)`. Demo: reveal deduced types with a deliberate compile error.
-- [ ] `rust04_error_handling`: **Error handling in Rust.** `Result`, the `?` operator, custom errors, `thiserror` and `anyhow`. Demo: a config-file parser.
+- [x] `rust04_error_handling`: **Error handling in Rust.** `Result`, the `?` operator, custom errors, `thiserror` and `anyhow`. Demo: a config-file parser.
 
 **Thu**
 - [ ] `cpp18_constexpr`: **Compile-time computation.** `constexpr`, `consteval`, `constinit`, `if constexpr`. Demo: a CRC table generated at compile time.
