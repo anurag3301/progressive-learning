@@ -1,0 +1,12 @@
+error[E0502]: cannot borrow `v` as mutable because it is also borrowed as immutable
+ --> badref.rs:6:5
+  |
+5 |     let first = &v[0];
+  |                  - immutable borrow occurs here
+6 |     v.push(5);                       // may move the buffer
+  |     ^^^^^^^^^ mutable borrow occurs here
+7 |     println!("{}", first);           // would read freed memory
+  |                    ----- immutable borrow later used here
+
+error: aborting due to previous error
+

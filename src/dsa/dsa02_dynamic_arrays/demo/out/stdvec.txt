@@ -1,0 +1,22 @@
+--- capacities while pushing 20 elements
+Vec<u8>        size    1: capacity [0, 8, 16, 32]
+Vec<u32>       size    4: capacity [0, 4, 8, 16, 32]
+Vec<[u8;2048]> size 2048: capacity [0, 1, 2, 4, 8, 16, 32]
+--- reserve, reserve_exact, with_capacity, shrink_to_fit, collect
+len 4 cap 4: reserve(1) -> cap 8   reserve_exact(1) -> cap 5
+with_capacity(1000) + 1000 pushes: 1 allocation(s), cap 1000
+1000 pushes from empty: cap 1024
+after shrink_to_fit:    cap 1000
+(0..1000).collect():    cap 1000
+--- every realloc while pushing 10 million u32
+     65536 ->     131072 bytes  moved         85.5 us
+    131072 ->     262144 bytes  moved         47.2 us
+    262144 ->     524288 bytes  moved         14.9 us
+    524288 ->    1048576 bytes  moved         19.9 us
+   1048576 ->    2097152 bytes  moved         28.4 us
+   2097152 ->    4194304 bytes  moved         36.9 us
+   4194304 ->    8388608 bytes  in place       8.4 us
+   8388608 ->   16777216 bytes  moved         36.8 us
+  16777216 ->   33554432 bytes  moved         45.9 us
+  33554432 ->   67108864 bytes  moved         77.8 us
+reallocs 22  moved 10  final cap 16777216  total 75.9 ms
