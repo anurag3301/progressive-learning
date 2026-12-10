@@ -1,0 +1,96 @@
+--- 1. firmware
+bios_vendor   SeaBIOS
+bios_version  rel-1.16.3-0-ga6ed6b701f0a-prebuilt.qemu.org
+sys_vendor    QEMU
+product_name  Standard PC (i440FX + PIIX, 1996)
+ls: cannot access '/sys/firmware/efi': No such file or directory
+--- 2. the bootloader: the command line GRUB passed (grub.cfg is root-only here)
+-rw------- root /boot/grub/grub.cfg
+fonts gfxblacklist.txt grub.cfg grubenv i386-pc locale unicode.pf2 
+BOOT_IMAGE=/boot/vmlinuz-6.8.0-31-generic root=UUID=... ro net.ifnames=0 biosdevname=0 netcfg/do_not_use_netplan=true
+--- 3. what is in /boot
+-rw-r--r-- 287473 config-6.8.0-31-generic
+lrwxrwxrwx 27 initrd.img
+-rw-r--r-- 67114764 initrd.img-6.8.0-31-generic
+lrwxrwxrwx 27 initrd.img.old
+-rw------- 9047800 System.map-6.8.0-31-generic
+lrwxrwxrwx 24 vmlinuz
+-rw------- 14928264 vmlinuz-6.8.0-31-generic
+lrwxrwxrwx 24 vmlinuz.old
+--- 4. the kernel
+Linux version 6.8.0-31-generic (buildd@lcy02-amd64-080) (x86
+dmesg: read kernel buffer failed: Operation not permitted
+1
+modules loaded now: 87
+--- 5. the initramfs
+/boot/initrd.img: ASCII cpio archive (SVR4 with no CRC)
+1994
+kernel/x86/microcode/AuthenticAMD.bin
+kernel/x86/microcode/.enuineIntel.align.0123456789abc
+kernel/x86/microcode/GenuineIntel.bin
+usr/lib/modules/6.8.0-31-generic
+init
+scripts/local
+1001
+early
+early2
+early3
+main
+92K	early
+7.6M	early2
+46M	early3
+35M	main
+early/kernel/x86/microcode/AuthenticAMD.bin
+early2/kernel/x86/microcode/GenuineIntel.bin
+early3: 1138 files, 1001 of them .ko.zst modules
+main: 343 files, 0 of them .ko.zst modules
+#!/bin/sh
+17:mount -t sysfs -o nodev,noexec,nosuid sysfs /sys
+18:mount -t proc -o nodev,noexec,nosuid proc /proc
+21:for x in $(cat /proc/cmdline); do
+40:mount -t devtmpfs -o nosuid,mode=0755 udev /dev
+59:export ROOT=
+101:for x in $(cat /proc/cmdline); do
+106:	root=*)
+264:run_scripts /scripts/init-top
+289:maybe_break mountroot
+292:mountroot
+332:if ! validate_init "$init"; then
+333:	echo "Target filesystem doesn't have requested ${init}."
+386:exec run-init ${drop_caps} "${rootmnt}" "${init}" "$@" <"${rootmnt}/dev/console" >"${rootmnt}/dev/console" 2>&1
+388 lines in /init
+189:local_mount_root()
+218:	mount ${roflag} ${FSTYPE:+-t "${FSTYPE}"} ${ROOTFLAGS} "${ROOT}" "${rootmnt?}"
+263:		mount ${roflag} -o loop -t ${FSTYPE} ${LOOPFLAGS} "/host/${LOOP#/}" "${rootmnt?}"
+291:	if ! mount ${roflag} -t "${MNT_TYPE}" -o "${MNT_OPTS}" "$MNT_FSNAME" "${rootmnt}${MNT_DIR}"; then
+--- 6. PID 1 and PID 2
+lrwxrwxrwx /sbin/init -> ../lib/systemd/systemd
+    PID    PPID COMMAND
+      1       0 systemd
+      2       0 kthreadd
+systemd
+kernel threads under kthreadd: 92
+--- 7. systemd: how long it took
+Startup finished in 2.923s (kernel) + 5.118s (userspace) = 8.041s 
+graphical.target reached after 5.054s in userspace.
+graphical.target
+The time when unit became active or started is printed after the "@" character.
+The time the unit took to start is printed after the "+" character.
+
+graphical.target @5.054s
+└─multi-user.target @5.049s
+  └─apport.service @4.411s +634ms
+    └─remote-fs.target @4.401s
+      └─remote-fs-pre.target @4.397s
+2.861s dev-sda1.device
+2.016s snapd.seeded.service
+1.903s certbot.service
+1.878s snapd.service
+1.791s motd-news.service
+1.170s apt-daily.service
+1.162s rsyslog.service
+1.152s apt-daily-upgrade.service
+21
+--- 8. when
+2026-11-13 23:14:20
+btime 1794591860
