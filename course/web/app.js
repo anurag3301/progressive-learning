@@ -440,6 +440,7 @@ function centerCurrent() {
 
 // ------------------------------------------------------------------ router
 async function route() {
+  setMenu(false);                                   // never leave the page scroll-locked by the menu
   if (player) { player(); player = null; }
   const r = (location.hash || "#/today").slice(2);
   try { await load(); } catch (e) {
