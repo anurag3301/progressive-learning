@@ -1,0 +1,12 @@
+bad.cpp: In function ‘int main()’:
+bad.cpp:12:27: error: no matching function for call to ‘checksum_sfinae(std::__cxx11::list<std::__cxx11::basic_string<char> >&)’
+   12 |     return checksum_sfinae(names);
+      |            ~~~~~~~~~~~~~~~^~~~~~~
+In file included from bad.cpp:5:
+checksum.hpp:24:15: note: candidate: ‘template<class R, class V, typename std::enable_if<((sizeof (V) == 1) && (is_integral_v<V> || is_same_v<V, std::byte>)), int>::type <anonymous> > uint32_t checksum_sfinae(const R&)’
+   24 | std::uint32_t checksum_sfinae(const R& r) {
+      |               ^~~~~~~~~~~~~~~
+checksum.hpp:24:15: note:   template argument deduction/substitution failed:
+checksum.hpp:23:110: error: no type named ‘type’ in ‘struct std::enable_if<false, int>’
+   23 |           std::enable_if_t<sizeof(V) == 1 && (std::is_integral_v<V> || std::is_same_v<V, std::byte>), int> = 0>
+      |                                                                                                              ^

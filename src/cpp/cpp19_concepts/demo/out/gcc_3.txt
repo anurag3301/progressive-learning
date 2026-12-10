@@ -1,0 +1,18 @@
+bad.cpp: In function ‘int main()’:
+bad.cpp:14:20: error: no matching function for call to ‘checksum(std::__cxx11::list<std::__cxx11::basic_string<char> >&)’
+   14 |     return checksum(names);
+      |            ~~~~~~~~^~~~~~~
+In file included from bad.cpp:5:
+checksum.hpp:36:15: note: candidate: ‘template<class R>  requires  ByteRange<R> uint32_t checksum(const R&)’
+   36 | std::uint32_t checksum(const R& r) {
+      |               ^~~~~~~~
+checksum.hpp:36:15: note:   template argument deduction/substitution failed:
+checksum.hpp:36:15: note: constraints not satisfied
+bad.cpp: In substitution of ‘template<class R>  requires  ByteRange<R> uint32_t checksum(const R&) [with R = std::__cxx11::list<std::__cxx11::basic_string<char> >]’:
+bad.cpp:14:20:   required from here
+checksum.hpp:30:9:   required for the satisfaction of ‘Byte<std::ranges::range_value_t<_Range> >’ [with R = std::__cxx11::list<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::allocator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > > >]
+checksum.hpp:33:9:   required for the satisfaction of ‘ByteRange<R>’ [with R = std::__cxx11::list<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::allocator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > > >]
+checksum.hpp:30:53: note: no operand of the disjunction is satisfied
+   30 | concept Byte = (std::integral<T> && sizeof(T) == 1) || std::same_as<T, std::byte>;
+      |                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+cc1plus: note: set ‘-fconcepts-diagnostics-depth=’ to at least 2 for more detail

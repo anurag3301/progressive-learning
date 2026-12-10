@@ -1,0 +1,10 @@
+ambig.cpp: In function ‘int main()’:
+ambig.cpp:15:22: error: call of overloaded ‘f(std::string)’ is ambiguous
+   15 | int main() { return f(std::string("x")); }
+      |                     ~^~~~~~~~~~~~~~~~~~
+ambig.cpp:9:5: note: candidate: ‘int f(const R&) [with R = std::__cxx11::basic_string<char>]’
+    9 | int f(const R&) { return 1; }
+      |     ^
+ambig.cpp:13:5: note: candidate: ‘int f(const R&) [with R = std::__cxx11::basic_string<char>]’
+   13 | int f(const R&) { return 2; }
+      |     ^

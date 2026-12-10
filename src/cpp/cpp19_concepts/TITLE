@@ -1,0 +1,1 @@
+C++ 19: Concepts (one checksum written unconstrained, with enable_if and with a concept; GCC and Clang errors compared, requires expressions, overloading by subsumption, the ambiguity trap, std::ranges::sort)

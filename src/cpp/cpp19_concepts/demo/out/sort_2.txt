@@ -1,0 +1,30 @@
+sort_bad.cpp: In function ‘int main()’:
+sort_bad.cpp:11:22: error: no match for call to ‘(const std::ranges::__sort_fn) (std::__cxx11::list<int>&)’
+   11 |     std::ranges::sort(l);
+      |     ~~~~~~~~~~~~~~~~~^~~
+In file included from /usr/include/c++/13/algorithm:63,
+                 from sort_bad.cpp:3:
+/usr/include/c++/13/bits/ranges_algo.h:1781:7: note: candidate: ‘template<class _Iter, class _Sent, class _Comp, class _Proj>  requires (random_access_iterator<_Iter>) && (sentinel_for<_Sent, _Iter>) && (sortable<_Iter, _Comp, _Proj>) constexpr _Iter std::ranges::__sort_fn::operator()(_Iter, _Sent, _Comp, _Proj) const’
+ 1781 |       operator()(_Iter __first, _Sent __last,
+      |       ^~~~~~~~
+/usr/include/c++/13/bits/ranges_algo.h:1781:7: note:   template argument deduction/substitution failed:
+sort_bad.cpp:11:22: note:   candidate expects 4 arguments, 1 provided
+   11 |     std::ranges::sort(l);
+      |     ~~~~~~~~~~~~~~~~~^~~
+/usr/include/c++/13/bits/ranges_algo.h:1794:7: note: candidate: ‘template<class _Range, class _Comp, class _Proj>  requires (random_access_range<_Range>) && (sortable<decltype(std::ranges::__cust_access::__begin((declval<_Container&>)())), _Comp, _Proj>) constexpr std::ranges::borrowed_iterator_t<_Range> std::ranges::__sort_fn::operator()(_Range&&, _Comp, _Proj) const’
+ 1794 |       operator()(_Range&& __r, _Comp __comp = {}, _Proj __proj = {}) const
+      |       ^~~~~~~~
+/usr/include/c++/13/bits/ranges_algo.h:1794:7: note:   template argument deduction/substitution failed:
+/usr/include/c++/13/bits/ranges_algo.h:1794:7: note: constraints not satisfied
+In file included from /usr/include/c++/13/compare:37,
+                 from /usr/include/c++/13/bits/stl_pair.h:65,
+                 from /usr/include/c++/13/bits/stl_algobase.h:64,
+                 from /usr/include/c++/13/algorithm:60:
+/usr/include/c++/13/concepts: In substitution of ‘template<class _Range, class _Comp, class _Proj>  requires (random_access_range<_Range>) && (sortable<decltype(std::ranges::__cust_access::__begin((declval<_Container&>)())), _Comp, _Proj>) constexpr std::ranges::borrowed_iterator_t<_Range> std::ranges::__sort_fn::operator()(_Range&&, _Comp, _Proj) const [with _Range = std::__cxx11::list<int>&; _Comp = std::ranges::less; _Proj = std::identity]’:
+sort_bad.cpp:11:22:   required from here
+/usr/include/c++/13/concepts:67:13:   required for the satisfaction of ‘derived_from<typename std::__detail::__iter_concept_impl<_Iter>::type, std::random_access_iterator_tag>’ [with _Iter = std::_List_iterator<int>]
+/usr/include/c++/13/bits/iterator_concepts.h:682:13:   required for the satisfaction of ‘random_access_iterator<decltype (std::ranges::__cust_access::__begin(declval<_Container&>()))>’ [with _Tp = std::__cxx11::list<int, std::allocator<int> >&]
+/usr/include/c++/13/bits/ranges_base.h:604:13:   required for the satisfaction of ‘random_access_range<_Range>’ [with _Range = std::__cxx11::list<int, std::allocator<int> >&]
+/usr/include/c++/13/concepts:67:28: note:   ‘std::random_access_iterator_tag’ is not a base of ‘std::bidirectional_iterator_tag’
+   67 |     concept derived_from = __is_base_of(_Base, _Derived)
+      |                            ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
