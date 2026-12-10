@@ -1,0 +1,6 @@
+In file included from log_bad1.cpp:2:
+log.hpp: In function ‘int main()’:
+log_bad1.cpp:5:12:   in ‘constexpr’ expansion of ‘tl::fmt<int>(((const char*)"x = {}, y = {}"))’
+log.hpp:23:13: error: expression ‘<throw-expression>’ is not a constant expression
+   23 |             throw "log: number of {} does not match number of arguments";
+      |             ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

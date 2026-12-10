@@ -1,0 +1,16 @@
+log_bad2.cpp: In function ‘int main()’:
+log_bad2.cpp:7:12: error: no matching function for call to ‘log(const char [9], Secret)’
+    7 |     tl::log("value {}", Secret{7});
+      |     ~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+In file included from log_bad2.cpp:2:
+log.hpp:31:6: note: candidate: ‘template<class ... Ts>  requires (... && Printable<Ts>) void tl::log(fmt<typename std::type_identity<Ts>::type ...>, const Ts& ...)’
+   31 | void log(fmt<std::type_identity_t<Ts>...> f, const Ts&... args) {
+      |      ^~~
+log.hpp:31:6: note:   template argument deduction/substitution failed:
+log.hpp:31:6: note: constraints not satisfied
+log.hpp: In substitution of ‘template<class ... Ts>  requires (... && Printable<Ts>) void tl::log(fmt<typename std::type_identity<Ts>::type ...>, const Ts& ...) [with Ts = {Secret}]’:
+log_bad2.cpp:7:12:   required from here
+log.hpp:31:6:   required by the constraints of ‘template<class ... Ts>  requires (... && Printable<Ts>) void tl::log(fmt<typename std::type_identity<Ts>::type ...>, const Ts& ...)’
+log.hpp:30:24: note: the expression ‘(... && Printable<Ts>) [with Ts = {Secret}]’ evaluated to ‘false’
+   30 | template <Printable... Ts>
+      |                        ^~

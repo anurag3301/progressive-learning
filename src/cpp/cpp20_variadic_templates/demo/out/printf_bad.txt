@@ -1,0 +1,13 @@
+printf_bad.cpp: In function ‘int main()’:
+printf_bad.cpp:5:23: warning: format ‘%d’ expects argument of type ‘int’, but argument 2 has type ‘const char*’ [-Wformat=]
+    5 |     std::printf("x = %d, name = %s\n", "Ada", 42);
+      |                      ~^                ~~~~~
+      |                       |                |
+      |                       int              const char*
+      |                      %s
+printf_bad.cpp:5:34: warning: format ‘%s’ expects argument of type ‘char*’, but argument 3 has type ‘int’ [-Wformat=]
+    5 |     std::printf("x = %d, name = %s\n", "Ada", 42);
+      |                                 ~^            ~~
+      |                                  |            |
+      |                                  char*        int
+      |                                 %d
