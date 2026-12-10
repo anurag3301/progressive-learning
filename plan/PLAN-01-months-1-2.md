@@ -97,11 +97,11 @@ data structures & algorithms 8, tools 5, networking 5.
 - [x] `rust04_error_handling`: **Error handling in Rust.** `Result`, the `?` operator, custom errors, `thiserror` and `anyhow`. Demo: a config-file parser.
 
 **Thu**
-- [ ] `cpp18_constexpr`: **Compile-time computation.** `constexpr`, `consteval`, `constinit`, `if constexpr`. Demo: a CRC table generated at compile time.
-- [ ] `crypto04_mac_aead`: **MACs and authenticated encryption.** HMAC, encrypt-then-MAC, AES-GCM and ChaCha20-Poly1305, nonce reuse. Demo: libsodium `crypto_aead`, then a tampered ciphertext failing to decrypt.
+- [x] `cpp18_constexpr`: **Compile-time computation.** `constexpr`, `consteval`, `constinit`, `if constexpr`. Demo: a CRC table generated at compile time.
+- [x] `crypto04_mac_aead`: **MACs and authenticated encryption.** HMAC, encrypt-then-MAC, AES-GCM and ChaCha20-Poly1305, nonce reuse. Demo: libsodium `crypto_aead`, then a tampered ciphertext failing to decrypt.
 
 **Fri**
-- [ ] `dsa02_dynamic_arrays`: **Dynamic arrays and amortized growth.** How `Vec` grows, amortized O(1) push, what a reallocation costs. Demo (Rust): trace every reallocation of a real `Vec` and replay it as an animation.
+- [x] `dsa02_dynamic_arrays`: **Dynamic arrays and amortized growth.** How `Vec` grows, amortized O(1) push, what a reallocation costs. Demo (Rust): trace every reallocation of a real `Vec` and replay it as an animation.
 - [ ] `net02_tcp_in_depth`: **TCP in depth.** The three-way handshake, sequence numbers, flow and congestion control, TIME_WAIT. Demo: capture the echo server with tcpdump or Wireshark.
 
 ## Week 5: generic code and errors
