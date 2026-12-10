@@ -1,8 +1,9 @@
 "use strict";
 // Progressive Learning course page. Routes: #/today  #/plan  #/topic/<t>  #/watch/<id>
 const $app = document.getElementById("app");
+// the anurag3301.dev palette (home/sass/_variables.scss, dark) plus two tints of it
 const TOPIC_COLORS = { cpp: "var(--blue)", linux: "var(--yellow)", arch: "var(--purple)",
-  rust: "#ff9e64", crypto: "var(--red)", dsa: "#ff7eb6", tools: "var(--green)", net: "#7dcfff" };
+  rust: "var(--brown)", crypto: "var(--red)", dsa: "#f5a3d0", tools: "var(--green)", net: "#8ee6e6" };
 let L = null;          // library from /api/library
 let player = null;     // active <video> cleanup
 
@@ -202,7 +203,7 @@ function renderSide(route) {
     const ready = t.videos.filter((id) => L.videos[id]);
     const done = ready.filter((id) => (L.progress[id] || {}).watched).length;
     return `<a href="#/topic/${t.id}" data-nav="topic/${t.id}">
-      <span class="dot" style="background:${TOPIC_COLORS[t.id] || "var(--dim)"}"></span>${esc(t.name)}
+      <span class="dot" style="background:${TOPIC_COLORS[t.id] || "var(--dim)"};color:${TOPIC_COLORS[t.id] || "var(--dim)"}"></span>${esc(t.name)}
       <span class="cnt">${done}/${ready.length}</span></a>`;
   }).join("");
   document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("on", route.startsWith(a.dataset.nav)));
@@ -236,7 +237,7 @@ function topicCard(t) {
   const img = pick ? `style="background-image:url('${L.videos[pick].poster}')"` : "";
   return `<a class="card topic-card" href="#/topic/${t.id}">
     <div class="thumb" ${img}>${pick ? "" : `<div class="none">No videos rendered yet</div>`}
-      <span class="tdot" style="background:${TOPIC_COLORS[t.id] || "var(--dim)"}"></span></div>
+      <span class="tdot" style="background:${TOPIC_COLORS[t.id] || "var(--dim)"};color:${TOPIC_COLORS[t.id] || "var(--dim)"}"></span></div>
     <div class="body">
       <div class="t">${esc(t.name)}</div>
       <div class="d">${esc(TOPIC_DESC[t.id] || "")}</div>
@@ -371,7 +372,7 @@ function viewWatch(id) {
       </div>
       ${i.v.transcript ? `<details class="tx"><summary>Transcript</summary><div id="tx">Loading…</div></details>` : ""}
     </div>
-    <div class="up"><h3 id="up-h">${upHeader(topic, list)}</h3>${side}</div></div>`;
+    <div class="up"><h3 id="up-h">${upHeader(topic, list)}</h3><div class="up-list" id="up-list">${side}</div></div></div>`;
 }
 
 const upHeader = (topic, list) =>
@@ -430,6 +431,13 @@ function wireWatch(id) {
   };
 }
 
+// scroll the video list (not the page) so the current video sits in the middle of it
+function centerCurrent() {
+  const box = document.getElementById("up-list"), cur = box && box.querySelector("a.cur");
+  if (!box || !cur || box.scrollHeight <= box.clientHeight) return;
+  box.scrollTop = cur.offsetTop - (box.clientHeight - cur.offsetHeight) / 2;   // .up-list is the offsetParent
+}
+
 // ------------------------------------------------------------------ router
 async function route() {
   if (player) { player(); player = null; }
@@ -441,7 +449,7 @@ async function route() {
   renderSide(r);
   const [view, arg] = r.split("/").map(decodeURIComponent);
   if (view === "topic") $app.innerHTML = viewTopic(arg);
-  else if (view === "watch") { $app.innerHTML = viewWatch(arg); if (L.videos[arg]) wireWatch(arg); }
+  else if (view === "watch") { $app.innerHTML = viewWatch(arg); if (L.videos[arg]) wireWatch(arg); centerCurrent(); }
   else if (view === "plan") $app.innerHTML = viewPlan();
   else $app.innerHTML = viewToday();
   document.title = `${view === "watch" ? info(arg).title + " · " : ""}Progressive Learning`;
