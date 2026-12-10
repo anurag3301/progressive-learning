@@ -1,0 +1,97 @@
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+--- 1. packs and what is deduced
+0 args: void show(Ts&& ...) [with Ts = {}]
+1 args: void show(Ts&& ...) [with Ts = {int}]
+3 args: void show(Ts&& ...) [with Ts = {int&, double, const char (&)[4]}]
+3 args: void show(Ts&& ...) [with Ts = {const std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >&, char, std::nullptr_t}]
+--- 2. C++11 recursion, and the instantiations it leaves behind
+1, 2.5, three, c
+W void print<char [6], char>(char const (&) [6], char const&)
+W void print<char>(char const&)
+W void print<double, char [6], char>(double const&, char const (&) [6], char const&)
+W void print<int, double, char [6], char>(int const&, double const&, char const (&) [6], char const&)
+T print()
+--- 3. fold expressions
+sum(1, 2, 3, 4)  = 10
+sum(1, 2.5)      = 3.5
+sum0()           = 0
+rsub(1, 2, 3)    = 2   // 1 - (2 - 3)
+lsub(1, 2, 3)    = -4  // (1 - 2) - 3
+all() = 1, any() = 0
+all_same<int, int, int>  = 1
+all_same<int, int, long> = 0
+1 two 3 c 
+1, two, 3, c
+exit status 1
+empty_bad.cpp:2:58: error: fold of empty expansion over operator+
+exit status 1
+noexpand_bad.cpp:8:9: error: parameter packs not expanded with ‘...’:
+noexpand_bad.cpp:8:9: note:         ‘xs’
+--- 4. pack expansion patterns
+add(sq(xs)...)   = 14   // add(sq(1), sq(2), sq(3))
+add(xs * 10 ...) = 60   // add(1*10, 2*10, 3*10)
+count(xs..., xs...) = 6
+arr has 3 elements, last 3
+function arguments: 3 2 1 
+comma fold:         1 2 3 
+braced init list:   1 2 3 
+function arguments: 1 2 3 
+comma fold:         1 2 3 
+braced init list:   1 2 3 
+--- 5. the type-safe log
+starting
+x = 42, name = Ada
+pi is about 3.14159, and c is a char
+user root moved to (3, 4)
+W void tl::log<double, char>(fmt<...>, double const&, char const&)
+W void tl::log<>(tl::fmt<>)
+W void tl::log<int, char [4]>(fmt<...>, int const&, char const (&) [4])
+W void tl::log<std::string, Point>(fmt<...>, std::string const&, Point const&)
+lambda instances: 6
+exit status 1
+log.hpp:23:13: error: expression ‘<throw-expression>’ is not a constant expression
+   23 |             throw "log: number of {} does not match number of arguments";
+exit status 1
+log_bad2.cpp:7:12: error: no matching function for call to ‘log(const char [9], Secret)’
+log.hpp:31:6: note: candidate: ‘template<class ... Ts>  requires (... && Printable<Ts>) void tl::log(fmt<typename std::type_identity<Ts>::type ...>, const Ts& ...)’
+log.hpp:31:6: note:   template argument deduction/substitution failed:
+log.hpp:31:6: note: constraints not satisfied
+log.hpp:30:24: note: the expression ‘(... && Printable<Ts>) [with Ts = {Secret}]’ evaluated to ‘false’
+--- 6. printf has no idea
+exit status 0
+printf_bad.cpp:5:23: warning: format ‘%d’ expects argument of type ‘int’, but argument 2 has type ‘const char*’ [-Wformat=]
+printf_bad.cpp:5:34: warning: format ‘%s’ expects argument of type ‘char*’, but argument 3 has type ‘int’ [-Wformat=]
+Segmentation fault (core dumped)
+exit status 139
+--- 7. std::format does the same check
+exit status 1
+format_bad.cpp:5:25:   in ‘constexpr’ expansion of ‘std::basic_format_string<char, int>("x = {}, y = {}")’
+/usr/include/c++/13/format:232:56: error: call to non-‘constexpr’ function ‘void std::__format::__invalid_arg_id_in_format_string()’
+116-	requires convertible_to<const _Tp&, basic_string_view<_CharT>>
+117-	consteval
+118:	basic_format_string(const _Tp& __s);
+119-
+120-      [[__gnu__::__always_inline__]]
+121-      constexpr basic_string_view<_CharT>
+122-      get() const noexcept
+123-      { return _M_str; }
+124-
+--
+3744-      consteval
+3745-      basic_format_string<_CharT, _Args...>::
+3746:      basic_format_string(const _Tp& __s)
+3747-      : _M_str(__s)
+3748-      {
+3749-	__format::_Checking_scanner<_CharT, remove_cvref_t<_Args>...>
+3750-	  __scanner(_M_str);
+3751-	__scanner._M_scan();
+3752-      }
+130:    using format_string = basic_format_string<char, type_identity_t<_Args>...>;
+131-
+--- 8. packs in the standard library
+1067-    _GLIBCXX23_CONSTEXPR
+1068-    inline __detail::__unique_ptr_t<_Tp>
+1069:    make_unique(_Args&&... __args)
+1070-    { return unique_ptr<_Tp>(new _Tp(std::forward<_Args>(__args)...)); }
+7:118-				     std::forward<_Args>(__args)...);
+12:123-	  _M_realloc_insert(end(), std::forward<_Args>(__args)...);

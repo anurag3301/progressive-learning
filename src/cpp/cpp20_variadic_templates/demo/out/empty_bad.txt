@@ -1,0 +1,5 @@
+empty_bad.cpp: In instantiation of ‘auto sum(Ts ...) [with Ts = {}]’:
+empty_bad.cpp:4:24:   required from here
+empty_bad.cpp:2:58: error: fold of empty expansion over operator+
+    2 | template <class... Ts> auto sum(Ts... xs) { return (xs + ...); }
+      |                                                    ~~~~~~^~~~

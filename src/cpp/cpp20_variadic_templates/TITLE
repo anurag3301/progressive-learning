@@ -1,0 +1,1 @@
+C++ 20: Variadic templates and fold expressions (printf's missing types, parameter packs and expansion patterns, recursion vs folds, empty packs, evaluation order in GCC vs Clang, a type-safe log with a compile-time format check, std::format)

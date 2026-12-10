@@ -1,0 +1,12 @@
+In file included from format_bad.cpp:2:
+/usr/include/c++/13/format: In function ‘int main()’:
+format_bad.cpp:5:25:   in ‘constexpr’ expansion of ‘std::basic_format_string<char, int>("x = {}, y = {}")’
+/usr/include/c++/13/format:3751:19:   in ‘constexpr’ expansion of ‘__scanner.std::__format::_Checking_scanner<char, int>::<anonymous>.std::__format::_Scanner<char>::_M_scan()’
+/usr/include/c++/13/format:3559:30:   in ‘constexpr’ expansion of ‘((std::__format::_Scanner<char>*)this)->std::__format::_Scanner<char>::_M_on_replacement_field()’
+/usr/include/c++/13/format:3592:28:   in ‘constexpr’ expansion of ‘((std::__format::_Scanner<char>*)this)->std::__format::_Scanner<char>::_M_pc.std::basic_format_parse_context<char>::next_arg_id()’
+/usr/include/c++/13/format:232:56: error: call to non-‘constexpr’ function ‘void std::__format::__invalid_arg_id_in_format_string()’
+  232 |             __format::__invalid_arg_id_in_format_string();
+      |             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~
+/usr/include/c++/13/format:182:3: note: ‘void std::__format::__invalid_arg_id_in_format_string()’ declared here
+  182 |   __invalid_arg_id_in_format_string()
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

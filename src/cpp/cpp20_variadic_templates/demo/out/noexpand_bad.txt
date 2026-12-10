@@ -1,0 +1,5 @@
+noexpand_bad.cpp: In function ‘void f(Ts ...)’:
+noexpand_bad.cpp:8:9: error: parameter packs not expanded with ‘...’:
+    8 |     take(xs);            // forgot the ...
+      |     ~~~~^~~~
+noexpand_bad.cpp:8:9: note:         ‘xs’
