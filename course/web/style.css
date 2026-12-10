@@ -136,7 +136,7 @@ video { width: 100%; aspect-ratio: 16/9; background: #000; border-radius: var(--
   /* as tall as the player column next to it (height 0 + min-height 100% of the grid row), never taller */
   align-self: stretch; height: 0; min-height: 100%; }
 .up h3 { flex: none; }
-.up-list { position: relative; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgb(102 255 102 / .35) transparent; }
+.up-list { position: relative; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgb(102 255 102 / .35) transparent; }
 .up-list::-webkit-scrollbar { width: 6px; }
 .up-list::-webkit-scrollbar-thumb { background: rgb(102 255 102 / .3); border-radius: 3px; }
 .up h3 { margin: 0; padding: 13px 16px; font-family: var(--mono); font-size: 12.5px; font-weight: 600; color: var(--dim); border-bottom: 1px dashed var(--line2); }
@@ -204,14 +204,9 @@ code { font-family: var(--mono); font-size: .88em; background: rgb(102 255 102 /
   main { padding: 30px 32px 56px; }
   .watch { grid-template-columns: 1fr; }
   .days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  /* one column: the list follows the buttons, in its own scroll box */
-  .watch > div:first-child { display: contents; }
-  .watch { display: flex; flex-direction: column; gap: 0; }
-  .watch video { order: 1; }
-  .watch .actions { order: 2; }
-  .up { order: 3; height: auto; min-height: 0; margin-top: 8px; }
+  /* one column: the list goes under the player, in a scroll box */
+  .up { height: auto; min-height: 0; }
   .up-list { max-height: 420px; }
-  .watch details.tx { order: 4; }
 }
 
 /* phones and small tablets: top bar + slide-in menu */
@@ -267,7 +262,8 @@ code { font-family: var(--mono); font-size: .88em; background: rgb(102 255 102 /
   .row .meta { padding-top: 6px; gap: 6px; }
 
   video { width: calc(100% + 32px); margin: 0 -16px; border-radius: 0; box-shadow: 0 1px 0 var(--accent-a), 0 -1px 0 var(--accent-a); }
-  .up-list { max-height: 60vh; }
+  .up-list { max-height: none; overflow: visible; }
+  body { background-attachment: scroll; }
   .actions .spacer { display: none; }
   .actions .btn { flex: 1 1 auto; text-align: center; padding: 11px 14px; }
   .up a { padding: 12px 14px; }
@@ -282,11 +278,6 @@ code { font-family: var(--mono); font-size: .88em; background: rgb(102 255 102 /
   .pill { font-size: 13.5px; padding: 8px 9px; }
 
   .modal-box { padding: 22px 18px; }
-}
-/* phone held upright: the player stays pinned under the top bar, the list scrolls below it */
-@media (max-width: 860px) and (orientation: portrait) {
-  .watch video { position: sticky; top: calc(56px + env(safe-area-inset-top)); z-index: 30; }
-  .up-list { max-height: none; }
 }
 @media (max-width: 600px) {
   .cards { grid-template-columns: 1fr; }
