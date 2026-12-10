@@ -1,0 +1,54 @@
+rustc 1.75.0 (82e1608df 2023-12-21) (built from a source tarball)
+pushes 13  len 13  cap 16  grows 3  copies 12  v[12] = 33
+cost of push 1..40: 1 1 1 1 5 1 1 1 9 1 1 1 1 1 1 1 17 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 33 1 1 1 1 1 1 1
+total 100  average 2.50 per push
+        n      x2 copies (grows)    x1.5 copies (grows)     +16 copies (grows)
+     1000               1020 (9)              2131 (15)             31248 (63)
+    10000             16380 (13)             24278 (21)          3120000 (625)
+   100000            131068 (16)            276515 (27)       312450000 (6250)
+  1000000           1048572 (19)           2099747 (32)    31249500000 (62500)
+ns per push, 10000000 pushes of u32, best of 3
+  std Vec::new            5.96
+  std Vec::with_capacity  5.86
+  MyVec, x2               17.84
+ns per push, 200000 pushes
+  MyVec, x2               5.60
+  MyVec, +16              6027.43
+--- capacities while pushing 20 elements
+Vec<u8>        size    1: capacity [0, 8, 16, 32]
+Vec<u32>       size    4: capacity [0, 4, 8, 16, 32]
+Vec<[u8;2048]> size 2048: capacity [0, 1, 2, 4, 8, 16, 32]
+--- reserve, reserve_exact, with_capacity, shrink_to_fit, collect
+len 4 cap 4: reserve(1) -> cap 8   reserve_exact(1) -> cap 5
+with_capacity(1000) + 1000 pushes: 1 allocation(s), cap 1000
+1000 pushes from empty: cap 1024
+after shrink_to_fit:    cap 1000
+(0..1000).collect():    cap 1000
+--- every realloc while pushing 10 million u32
+     65536 ->     131072 bytes  moved         85.5 us
+    131072 ->     262144 bytes  moved         47.2 us
+    262144 ->     524288 bytes  moved         14.9 us
+    524288 ->    1048576 bytes  moved         19.9 us
+   1048576 ->    2097152 bytes  moved         28.4 us
+   2097152 ->    4194304 bytes  moved         36.9 us
+   4194304 ->    8388608 bytes  in place       8.4 us
+   8388608 ->   16777216 bytes  moved         36.8 us
+  16777216 ->   33554432 bytes  moved         45.9 us
+  33554432 ->   67108864 bytes  moved         77.8 us
+reallocs 22  moved 10  final cap 16777216  total 75.9 ms
+mremap(0x743240600000, 8392704, 16781312, MREMAP_MAYMOVE) = 0x74323f400000
+mremap(0x74323f400000, 16781312, 33558528, MREMAP_MAYMOVE) = 0x74323d200000
+mremap(0x74323d200000, 33558528, 67112960, MREMAP_MAYMOVE) = 0x743239000000
++++ exited with 0 +++
+error[E0502]: cannot borrow `v` as mutable because it is also borrowed as immutable
+ --> badref.rs:6:5
+  |
+5 |     let first = &v[0];
+  |                  - immutable borrow occurs here
+6 |     v.push(5);                       // may move the buffer
+  |     ^^^^^^^^^ mutable borrow occurs here
+7 |     println!("{}", first);           // would read freed memory
+  |                    ----- immutable borrow later used here
+
+error: aborting due to previous error
+

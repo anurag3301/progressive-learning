@@ -1,0 +1,1 @@
+DSA 02: Dynamic arrays (pointer, length, capacity, a Vec from scratch with every copy replayed, amortized O(1), growth policies, std's grow_amortized, realloc and mremap, references across a push)

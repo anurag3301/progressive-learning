@@ -1,0 +1,7 @@
+ns per push, 10000000 pushes of u32, best of 3
+  std Vec::new            5.96
+  std Vec::with_capacity  5.86
+  MyVec, x2               17.84
+ns per push, 200000 pushes
+  MyVec, x2               5.60
+  MyVec, +16              6027.43

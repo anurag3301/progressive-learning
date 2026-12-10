@@ -1,0 +1,41 @@
+TRACE {"op":"note","text":"full: grow 0 -> 4"}
+TRACE {"op":"set","i":0,"v":31}
+TRACE {"op":"set","i":1,"v":41}
+TRACE {"op":"set","i":2,"v":59}
+TRACE {"op":"set","i":3,"v":26}
+TRACE {"op":"note","text":"full: grow 4 -> 8"}
+TRACE {"op":"cmp","i":0}
+TRACE {"op":"set","i":0,"v":31}
+TRACE {"op":"cmp","i":1}
+TRACE {"op":"set","i":1,"v":41}
+TRACE {"op":"cmp","i":2}
+TRACE {"op":"set","i":2,"v":59}
+TRACE {"op":"cmp","i":3}
+TRACE {"op":"set","i":3,"v":26}
+TRACE {"op":"set","i":4,"v":53}
+TRACE {"op":"set","i":5,"v":58}
+TRACE {"op":"set","i":6,"v":97}
+TRACE {"op":"set","i":7,"v":93}
+TRACE {"op":"note","text":"full: grow 8 -> 16"}
+TRACE {"op":"cmp","i":0}
+TRACE {"op":"set","i":0,"v":31}
+TRACE {"op":"cmp","i":1}
+TRACE {"op":"set","i":1,"v":41}
+TRACE {"op":"cmp","i":2}
+TRACE {"op":"set","i":2,"v":59}
+TRACE {"op":"cmp","i":3}
+TRACE {"op":"set","i":3,"v":26}
+TRACE {"op":"cmp","i":4}
+TRACE {"op":"set","i":4,"v":53}
+TRACE {"op":"cmp","i":5}
+TRACE {"op":"set","i":5,"v":58}
+TRACE {"op":"cmp","i":6}
+TRACE {"op":"set","i":6,"v":97}
+TRACE {"op":"cmp","i":7}
+TRACE {"op":"set","i":7,"v":93}
+TRACE {"op":"set","i":8,"v":23}
+TRACE {"op":"set","i":9,"v":84}
+TRACE {"op":"set","i":10,"v":62}
+TRACE {"op":"set","i":11,"v":64}
+TRACE {"op":"set","i":12,"v":33}
+pushes 13  len 13  cap 16  grows 3  copies 12  v[12] = 33
