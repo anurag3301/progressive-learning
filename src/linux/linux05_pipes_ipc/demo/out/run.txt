@@ -1,0 +1,111 @@
+6.8.0-31-generic
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+--- 1. one pipe, one process
+pipe() gave read end fd[0]=3, write end fd[1]=4
+/proc/self/fd/3 -> pipe:[1771628]
+/proc/self/fd/4 -> pipe:[1771628]
+S_ISFIFO(fd[0]) = 1
+write(fd[1], "hello", 5) = 5
+read(fd[0], buf, 16) = 5: "hello"
+write(fd[0], "x", 1) = -1 (Bad file descriptor)
+--- 2. EOF needs every write end closed
+child: read 23 bytes
+child: read returned 0 -> EOF after 23 bytes
+parent: wrote 23 bytes and closed its write end
+parent: child exited
+child: read 23 bytes
+parent: wrote 23 bytes and closed its write end
+exit status 124 (124 = killed by timeout)
+--- 3. ls /etc | wc -l, by the shell and by hand
+206
+206
+ls exited with 0
+wc exited with 0
+== pid 313271
+execve("./lswc", ["./lswc"], envp) = 0
+pipe2([3, 4], 0)                        = 0
+wait4(313272, [{WIFEXITED(s) && WEXITSTATUS(s) == 0}], 0, NULL) = 313272
+wait4(313273, [{WIFEXITED(s) && WEXITSTATUS(s) == 0}], 0, NULL) = 313273
+== pid 313272
+dup2(4, 1)                              = 1
+execve("/usr/bin/ls", ["ls", "/etc"], envp) = 0
+== pid 313273
+dup2(3, 0)                              = 0
+execve("/usr/bin/wc", ["wc", "-l"], envp) = 0
+--- 4. capacity
+PIPE_BUF = 4096
+F_GETPIPE_SZ = 65536
+  write -> Resource temporarily unavailable after 65536 bytes
+read 1 byte, then write 1 byte: -1
+read 4096 bytes, then write 1 byte: 1
+F_SETPIPE_SZ(1000000) -> 1048576
+  write -> Resource temporarily unavailable after 1048576 bytes
+F_SETPIPE_SZ(2 MiB) -> -1 (Operation not permitted)
+1048576
+14:#define PIPE_BUF        4096	/* # bytes in atomic write to a pipe */
+5:#define PIPE_DEF_BUFFERS	16
+26:struct pipe_buffer {
+27-	struct page *page;
+28-	unsigned int offset, len;
+29-	const struct pipe_buf_operations *ops;
+30-	unsigned int flags;
+31-	unsigned long private;
+32-};
+33-
+34-/**
+58:struct pipe_inode_info {
+59-	struct mutex mutex;
+60-	wait_queue_head_t rd_wait, wr_wait;
+61-	unsigned int head;
+62-	unsigned int tail;
+63-	unsigned int max_usage;
+64-	unsigned int ring_size;
+65-	unsigned int nr_accounted;
+66-	unsigned int readers;
+67-	unsigned int writers;
+68-	unsigned int files;
+69-	unsigned int r_counter;
+70-	unsigned int w_counter;
+--- 5. atomic writes
+record    512 bytes: 204800 bytes read,   0 of 400 records mixed
+record   4096 bytes: 1638400 bytes read,   0 of 400 records mixed
+record   4097 bytes: 1638800 bytes read,   2 of 400 records mixed
+record  65536 bytes: 26214400 bytes read,   0 of 400 records mixed
+record 100000 bytes: 40000000 bytes read, 267 of 400 records mixed
+record   4097 bytes: 1638800 bytes read,   2 of 400 records mixed
+record   4097 bytes: 1638800 bytes read,   4 of 400 records mixed
+record   4097 bytes: 1638800 bytes read,   0 of 400 records mixed
+--- 6. SIGPIPE
+writing to a pipe with no reader...
+exit status 141
+writing to a pipe with no reader...
+write returned -1, errno 32 (Broken pipe)
+exit status 0
+y
+y
+PIPESTATUS: 141 0
+PIPE
+--- 7. stdio buffering
+1. printf to stdout
+2. fprintf to stderr
+3. printf to stdout
+4. fprintf to stderr (stdout is a terminal)
+2. fprintf to stderr
+4. fprintf to stderr (stdout is not a terminal)
+1. printf to stdout
+3. printf to stdout
+2. fprintf to stderr
+4. fprintf to stderr (stdout is not a terminal)
+1. printf to stdout
+3. printf to stdout
+--- 8. FIFOs
+prw-rw-r--
+fifo
+open(O_WRONLY|O_NONBLOCK), no reader: -1 (No such device or address)
+open(O_RDONLY) returned fd 3 after 1.00 s
+read 21 bytes: hello through a FIFO
+read again: 0 (the writer exited: EOF)
+--- 9. throughput (small VPS)
+2147483648 bytes (2.1 GB, 2.0 GiB) copied, 3.19461 s, 672 MB/s
+2147483648 bytes (2.1 GB, 2.0 GiB) copied, 2.30086 s, 933 MB/s
+2147483648 bytes (2.1 GB, 2.0 GiB) copied, 2.7185 s, 790 MB/s

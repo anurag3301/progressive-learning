@@ -1,0 +1,1 @@
+Linux 05: Pipes, FIFOs and IPC (pipe and its two fds, EOF and the forgotten close, ls | wc built by hand, capacity in pages, PIPE_BUF atomicity, SIGPIPE, stdio buffering, named pipes, a tour of IPC)
