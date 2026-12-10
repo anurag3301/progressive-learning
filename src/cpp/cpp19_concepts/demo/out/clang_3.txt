@@ -1,0 +1,28 @@
+bad.cpp:14:12: error: no matching function for call to 'checksum'
+   14 |     return checksum(names);
+      |            ^~~~~~~~
+./checksum.hpp:36:15: note: candidate template ignored: constraints not satisfied [with R = std::list<std::string>]
+   36 | std::uint32_t checksum(const R& r) {
+      |               ^
+./checksum.hpp:35:11: note: because 'std::list<std::basic_string<char>>' does not satisfy 'ByteRange'
+   35 | template <ByteRange R>
+      |           ^
+./checksum.hpp:33:52: note: because 'std::ranges::range_value_t<list<basic_string<char, char_traits<char>, allocator<char>>, allocator<basic_string<char, char_traits<char>, allocator<char>>>>>' (aka 'std::basic_string<char>') does not satisfy 'Byte'
+   33 | concept ByteRange = std::ranges::input_range<R> && Byte<std::ranges::range_value_t<R>>;
+      |                                                    ^
+./checksum.hpp:30:17: note: because 'std::basic_string<char>' does not satisfy 'integral'
+   30 | concept Byte = (std::integral<T> && sizeof(T) == 1) || std::same_as<T, std::byte>;
+      |                 ^
+/usr/bin/../lib/gcc/x86_64-linux-gnu/13/../../../../include/c++/13/concepts:100:24: note: because 'is_integral_v<std::basic_string<char> >' evaluated to false
+  100 |     concept integral = is_integral_v<_Tp>;
+      |                        ^
+./checksum.hpp:30:56: note: and 'std::same_as<std::basic_string<char>, std::byte>' evaluated to false
+   30 | concept Byte = (std::integral<T> && sizeof(T) == 1) || std::same_as<T, std::byte>;
+      |                                                        ^
+/usr/bin/../lib/gcc/x86_64-linux-gnu/13/../../../../include/c++/13/concepts:63:9: note: because '__detail::__same_as<std::basic_string<char>, std::byte>' evaluated to false
+   63 |       = __detail::__same_as<_Tp, _Up> && __detail::__same_as<_Up, _Tp>;
+      |         ^
+/usr/bin/../lib/gcc/x86_64-linux-gnu/13/../../../../include/c++/13/concepts:57:27: note: because 'std::is_same_v<std::basic_string<char>, std::byte>' evaluated to false
+   57 |       concept __same_as = std::is_same_v<_Tp, _Up>;
+      |                           ^
+1 error generated.

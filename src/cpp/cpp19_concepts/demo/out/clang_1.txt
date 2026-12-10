@@ -1,0 +1,11 @@
+In file included from bad.cpp:5:
+./checksum.hpp:14:18: error: no matching conversion for static_cast from 'std::basic_string<char>' to 'unsigned char'
+   14 |         a = (a + static_cast<unsigned char>(x)) % 65521;
+      |                  ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+bad.cpp:10:12: note: in instantiation of function template specialization 'checksum_any<std::list<std::basic_string<char>>>' requested here
+   10 |     return checksum_any(names);
+      |            ^
+/usr/bin/../lib/gcc/x86_64-linux-gnu/13/../../../../include/c++/13/bits/basic_string.h:944:7: note: candidate function
+  944 |       operator __sv_type() const noexcept
+      |       ^
+1 error generated.

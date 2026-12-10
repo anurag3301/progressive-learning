@@ -1,0 +1,7 @@
+bad.cpp:12:12: error: no matching function for call to 'checksum_sfinae'
+   12 |     return checksum_sfinae(names);
+      |            ^~~~~~~~~~~~~~~
+./checksum.hpp:24:15: note: candidate template ignored: requirement 'sizeof(std::basic_string<char, std::char_traits<char>, std::allocator<char>>) == 1' was not satisfied [with R = std::list<std::string>, V = std::remove_cvref_t<decltype(* std::begin(std::declval<const std::list<std::string> &>()))>]
+   24 | std::uint32_t checksum_sfinae(const R& r) {
+      |               ^
+1 error generated.
