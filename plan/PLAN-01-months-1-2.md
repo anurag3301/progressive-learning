@@ -102,7 +102,7 @@ data structures & algorithms 8, tools 5, networking 5.
 
 **Fri**
 - [x] `dsa02_dynamic_arrays`: **Dynamic arrays and amortized growth.** How `Vec` grows, amortized O(1) push, what a reallocation costs. Demo (Rust): trace every reallocation of a real `Vec` and replay it as an animation.
-- [ ] `net02_tcp_in_depth`: **TCP in depth.** The three-way handshake, sequence numbers, flow and congestion control, TIME_WAIT. Demo: capture the echo server with tcpdump or Wireshark.
+- [x] `net02_tcp_in_depth`: **TCP in depth.** The three-way handshake, sequence numbers, flow and congestion control, TIME_WAIT. Demo: capture the echo server with tcpdump or Wireshark.
 
 ## Week 5: generic code and errors
 **Mon**
