@@ -448,5 +448,15 @@ async function route() {
   window.scrollTo(0, 0);
 }
 window.addEventListener("hashchange", route);
+
+// ------------------------------------------------------------------ phone menu (drawer)
+function setMenu(open) {
+  document.body.classList.toggle("menu-open", open);
+  document.getElementById("menu-btn").setAttribute("aria-expanded", String(open));
+}
+document.getElementById("menu-btn").addEventListener("click", () => setMenu(!document.body.classList.contains("menu-open")));
+document.getElementById("scrim").addEventListener("click", () => setMenu(false));
+document.getElementById("side").addEventListener("click", (e) => { if (e.target.closest("a[href^='#']")) setMenu(false); });
+window.addEventListener("keydown", (e) => { if (e.key === "Escape") setMenu(false); });
 window.addEventListener("focus", () => { if (!location.hash.startsWith("#/watch")) route(); });
 route();
