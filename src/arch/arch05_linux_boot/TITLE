@@ -1,0 +1,1 @@
+Arch 05: How Linux boots (reset vector, BIOS vs UEFI, boot ROM and U-Boot on boards, GRUB and the command line, start_kernel and PID 1, the initramfs unpacked, /init and run-init, the init fallback list, systemd and systemd-analyze)
