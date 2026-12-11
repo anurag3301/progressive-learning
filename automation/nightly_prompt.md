@@ -46,8 +46,13 @@ Make the videos one after the other.
    SUBTITLE-ZONE (content below y=-2.6), OFF-FRAME and TEXT-OVERLAP after every sentence.
    Fix and re-run until CLEAN (at most 5 rounds; if something is still flagged and you
    are sure it is a false positive, explain it in the commit message).
-6. Commit only that video's folder:
-   `git add src/<topic>/<id> && git commit -m "vps {{DATE}}: <id> - <title>" -m "<narration minutes>, <scene count> scenes, lint CLEAN. <unverified facts, if any>"`
+6. Code slides (skill section "Code slides"; example src/cpp/cpp02_object_lifetime/slides.md):
+   save the full real run as demo/out.txt (`cd src/<topic>/<id>/demo && sh run.sh > out.txt 2>&1`,
+   then delete build outputs), write src/<topic>/<id>/slides.md from the demo files and that
+   output (never invented or edited output), and run `python3 course/check_slides.py <id>`
+   until it prints ok. Timings in the bullets: say they were measured on a small VPS.
+7. Commit only that video's folder:
+   `git add src/<topic>/<id> && git commit -m "vps {{DATE}}: <id> - <title>" -m "<narration minutes>, <scene count> scenes, lint CLEAN, <slide count> slides ok. <unverified facts, if any>"`
 
 ## Rules
 - Only create or edit files inside src/<topic>/<id>/ for your videos (plus scratch in temp/).
@@ -60,4 +65,5 @@ Make the videos one after the other.
 - If you run low on budget, stop at a clean point: an unfinished video simply stays
   uncommitted and the next night continues it.
 - End with a short report: which videos were committed, narration length, lint result,
+  slide count and check_slides result,
   and anything the PC session should double check visually.

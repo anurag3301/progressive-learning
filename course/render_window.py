@@ -100,8 +100,10 @@ class App:
             tk.Label(r, text=v.title, bg=PANEL, fg=FG, font=("Segoe UI Semibold", 10), anchor="w").pack(fill="x")
             done = v.done_scenes()
             resume = f" · {done}/{len(v.scenes)} scenes already rendered (resumes)" if done else ""
-            meta = tk.Label(r, text=f"{v.id} · ~{v.minutes:.0f} min · {len(v.scenes)} scenes{resume}",
-                            bg=PANEL, fg=DIM, font=("Segoe UI", 9), anchor="w")
+            sl = sync.status.get("slides", {}).get(v.id)
+            slides = {"ok": " · slides ✓", "missing": " · no slides"}.get(sl, " · slides check failed" if sl else "")
+            meta = tk.Label(r, text=f"{v.id} · ~{v.minutes:.0f} min · {len(v.scenes)} scenes{slides}{resume}",
+                            bg=PANEL, fg=DIM if sl in (None, "ok") else YELLOW, font=("Segoe UI", 9), anchor="w")
             meta.pack(fill="x")
             stl = tk.Label(r, text="waiting", bg=PANEL, fg=DIM, font=("Segoe UI", 9), anchor="e")
             stl.place(relx=1.0, rely=0.0, anchor="ne")
@@ -311,6 +313,7 @@ def main():
             sync.save(state="syncing")
             sync.sync()
         todo = sync.pending_videos()
+        sync.slides_status(todo)
         sync.save(state="idle" if not todo else "waiting", pending=todo)
         if not todo:
             return                                            # nothing to do: no window at all
