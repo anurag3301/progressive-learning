@@ -1,0 +1,14 @@
+error[E0382]: borrow of moved value: `*a`
+  --> doubly.rs:13:20
+   |
+10 |     let mut a = Box::new(Node { val: 1, next: None, prev: None });
+   |         ----- move occurs because `a` has type `Box<Node>`, which does not implement the `Copy` trait
+11 |     let b = Box::new(Node { val: 2, next: None, prev: Some(a) });
+   |                                                            - value moved here
+12 |     a.next = Some(b);
+13 |     println!("{}", a.val);
+   |                    ^^^^^ value borrowed here after move
+   |
+   = note: this error originates in the macro `$crate::format_args_nl` which comes from the expansion of the macro `println` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: aborting due to previous error

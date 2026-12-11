@@ -1,0 +1,51 @@
+TRACE {"op":"note","text":"push_front 42, 17, 8, 5"}
+TRACE {"op":"new","i":42}
+TRACE {"op":"link","i":42,"j":null}
+TRACE {"op":"ptr","name":"head","i":42}
+TRACE {"op":"new","i":17}
+TRACE {"op":"link","i":17,"j":42}
+TRACE {"op":"ptr","name":"head","i":17}
+TRACE {"op":"new","i":8}
+TRACE {"op":"link","i":8,"j":17}
+TRACE {"op":"ptr","name":"head","i":8}
+TRACE {"op":"new","i":5}
+TRACE {"op":"link","i":5,"j":8}
+TRACE {"op":"ptr","name":"head","i":5}
+list: [5, 8, 17, 42]  len 4
+TRACE {"op":"note","text":"push_back 99: walk to the end"}
+TRACE {"op":"cmp","i":5}
+TRACE {"op":"cmp","i":8}
+TRACE {"op":"cmp","i":17}
+TRACE {"op":"cmp","i":42}
+TRACE {"op":"new","i":99}
+TRACE {"op":"link","i":42,"j":99}
+list: [5, 8, 17, 42, 99]  len 5
+TRACE {"op":"note","text":"pop_front"}
+TRACE {"op":"ptr","name":"head","i":8}
+TRACE {"op":"free","i":5}
+pop_front -> Some(5)
+list: [8, 17, 42, 99]  len 4
+TRACE {"op":"note","text":"reverse"}
+TRACE {"op":"ptr","name":"cur","i":8}
+TRACE {"op":"link","i":8,"j":null}
+TRACE {"op":"ptr","name":"prev","i":8}
+TRACE {"op":"ptr","name":"cur","i":17}
+TRACE {"op":"link","i":17,"j":8}
+TRACE {"op":"ptr","name":"prev","i":17}
+TRACE {"op":"ptr","name":"cur","i":42}
+TRACE {"op":"link","i":42,"j":17}
+TRACE {"op":"ptr","name":"prev","i":42}
+TRACE {"op":"ptr","name":"cur","i":99}
+TRACE {"op":"link","i":99,"j":42}
+TRACE {"op":"ptr","name":"prev","i":99}
+TRACE {"op":"ptr","name":"head","i":99}
+list: [99, 42, 17, 8]  len 4
+TRACE {"op":"note","text":"remove 17"}
+TRACE {"op":"cmp","i":99}
+TRACE {"op":"cmp","i":42}
+TRACE {"op":"cmp","i":17}
+TRACE {"op":"link","i":42,"j":8}
+TRACE {"op":"free","i":17}
+remove(17) -> true
+list: [99, 42, 8]  len 3
+peek -> Some(99)

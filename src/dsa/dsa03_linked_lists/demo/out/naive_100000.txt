@@ -1,0 +1,4 @@
+built 100000 nodes, first value 99999, dropping
+
+thread '<unknown>' has overflowed its stack
+fatal runtime error: stack overflow

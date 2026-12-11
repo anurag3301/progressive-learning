@@ -1,0 +1,77 @@
+$ rustc --version
+rustc 1.75.0 (82e1608df 2023-12-21) (built from a source tarball)
+
+$ rustc -O --edition 2021 list.rs -o list
+
+$ ./list trace > out/trace.txt; grep -v TRACE out/trace.txt
+list: [5, 8, 17, 42]  len 4
+list: [5, 8, 17, 42, 99]  len 5
+pop_front -> Some(5)
+list: [8, 17, 42, 99]  len 4
+list: [99, 42, 17, 8]  len 4
+remove(17) -> true
+list: [99, 42, 8]  len 3
+peek -> Some(99)
+
+$ ./list mem | tee out/mem.txt
+size_of::<Node>() = 16 bytes
+Vec<u32>, 1M elements:  +3968 KiB
+List,     1M elements:  +31232 KiB  (32.0 bytes per element)
+
+$ NO_TRACE=1 ./list time | tee out/time.txt
+n = 1000000, best of 3, ns per element (push+drop: build it, then free it)
+push+drop  Vec::push                 8.0
+push+drop  List::push_front        171.0
+push+drop  VecDeque::push_front      7.9
+push+drop  std LinkedList          147.2
+sum        Vec                      1.28   (sum 499999500000)
+sum        List, nodes in order    57.74   (sum 499999500000)
+sum        std LinkedList          55.56   (sum 499999500000)
+sum        List, nodes shuffled   168.35   (sum 499999500000)
+
+$ rustc -O --edition 2021 naive_drop.rs -o naive_drop
+warning: field `next` is never read
+ --> naive_drop.rs:8:5
+  |
+6 | struct Node {
+  |        ---- field in this struct
+7 |     val: u32,
+8 |     next: Link,
+  |     ^^^^
+  |
+  = note: `#[warn(dead_code)]` on by default
+
+warning: 1 warning emitted
+
+
+$ ./naive_drop 1000 | tee out/naive_1000.txt
+built 1000 nodes, first value 999, dropping
+dropped
+
+$ ./naive_drop 100000 2>&1 | tee out/naive_100000.txt
+built 100000 nodes, first value 99999, dropping
+
+thread '<unknown>' has overflowed its stack
+fatal runtime error: stack overflow
+Aborted (core dumped)
+
+$ ./list deep 100000 | tee out/deep.txt
+built 100000 nodes, dropping
+dropped
+
+$ rustc --edition 2021 doubly.rs -o doubly 2>&1 | head -14 | tee out/doubly.txt
+error[E0382]: borrow of moved value: `*a`
+  --> doubly.rs:13:20
+   |
+10 |     let mut a = Box::new(Node { val: 1, next: None, prev: None });
+   |         ----- move occurs because `a` has type `Box<Node>`, which does not implement the `Copy` trait
+11 |     let b = Box::new(Node { val: 2, next: None, prev: Some(a) });
+   |                                                            - value moved here
+12 |     a.next = Some(b);
+13 |     println!("{}", a.val);
+   |                    ^^^^^ value borrowed here after move
+   |
+   = note: this error originates in the macro `$crate::format_args_nl` which comes from the expansion of the macro `println` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: aborting due to previous error
+
