@@ -1,0 +1,122 @@
+$ gcc --version | head -1
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+
+$ grep -E '^nameserver' /etc/resolv.conf
+nameserver 8.8.8.8
+nameserver 8.8.4.4
+
+$ gcc -O2 -Wall dgram.c -o dgram
+
+$ ./dgram
+UDP: 3 sendto() calls to port 33483
+  recv #1: 3 bytes "one"
+  recv #2: 7 bytes "two two"
+  recv #3: 17 bytes "three three three"
+UDP: 100-byte datagram, 16-byte buffer: recv returned 100 (MSG_TRUNC: real size)
+  next recv: 4 bytes "next" (the other 84 bytes are gone)
+TCP: 3 write() calls, one read(): 27 bytes "onetwo twothree three three"
+UDP to port 9: send returned 6
+  then recv returned -1: Connection refused
+
+$ gcc -O2 -Wall dnsq.c -o dnsq
+
+$ ./dnsq example.com
+server 8.8.8.8, port 53
+query (29 bytes):
+  0000  12 34 01 00 00 01 00 00 00 00 00 00 07 65 78 61
+  0010  6d 70 6c 65 03 63 6f 6d 00 00 01 00 01
+reply (61 bytes):
+  0000  12 34 81 80 00 01 00 02 00 00 00 00 07 65 78 61
+  0010  6d 70 6c 65 03 63 6f 6d 00 00 01 00 01 c0 0c 00
+  0020  01 00 01 00 00 01 04 00 04 68 14 17 9a c0 0c 00
+  0030  01 00 01 00 00 01 04 00 04 ac 42 93 f3
+header: id=0x1234 QR=1 opcode=0 AA=0 TC=0 RD=1 RA=1 rcode=0 (NOERROR)
+counts: question=1 answer=2 authority=0 additional=0
+question: example.com. A IN
+answer @29: example.com. A class=1 ttl=260 rdlength=4 104.20.23.154  (name: pointer to offset 12)
+answer @45: example.com. A class=1 ttl=260 rdlength=4 172.66.147.243  (name: pointer to offset 12)
+
+$ ./dnsq www.github.com
+server 8.8.8.8, port 53
+query (32 bytes):
+  0000  12 34 01 00 00 01 00 00 00 00 00 00 03 77 77 77
+  0010  06 67 69 74 68 75 62 03 63 6f 6d 00 00 01 00 01
+reply (62 bytes):
+  0000  12 34 81 80 00 01 00 02 00 00 00 00 03 77 77 77
+  0010  06 67 69 74 68 75 62 03 63 6f 6d 00 00 01 00 01
+  0020  c0 0c 00 05 00 01 00 00 0a 05 00 02 c0 10 c0 10
+  0030  00 01 00 01 00 00 00 3c 00 04 87 eb 95 90
+header: id=0x1234 QR=1 opcode=0 AA=0 TC=0 RD=1 RA=1 rcode=0 (NOERROR)
+counts: question=1 answer=2 authority=0 additional=0
+question: www.github.com. A IN
+answer @32: www.github.com. CNAME class=1 ttl=2565 rdlength=2 github.com.  (name: pointer to offset 12)
+answer @46: github.com. A class=1 ttl=60 rdlength=4 135.235.149.144  (name: pointer to offset 16)
+
+$ ./dnsq no-such-name.example.com
+server 8.8.8.8, port 53
+query (42 bytes):
+  0000  12 34 01 00 00 01 00 00 00 00 00 00 0c 6e 6f 2d
+  0010  73 75 63 68 2d 6e 61 6d 65 07 65 78 61 6d 70 6c
+  0020  65 03 63 6f 6d 00 00 01 00 01
+reply (104 bytes):
+  0000  12 34 81 80 00 01 00 00 00 01 00 00 0c 6e 6f 2d
+  0010  73 75 63 68 2d 6e 61 6d 65 07 65 78 61 6d 70 6c
+  0020  65 03 63 6f 6d 00 00 01 00 01 c0 19 00 06 00 01
+  0030  00 00 07 00 00 32 07 65 6c 6c 69 6f 74 74 02 6e
+  0040  73 0a 63 6c 6f 75 64 66 6c 61 72 65 c0 21 03 64
+  0050  6e 73 c0 41 90 5f 18 95 00 00 27 10 00 00 09 60
+  0060  00 09 3a 80 00 00 07 08
+header: id=0x1234 QR=1 opcode=0 AA=0 TC=0 RD=1 RA=1 rcode=0 (NOERROR)
+counts: question=1 answer=0 authority=1 additional=0
+question: no-such-name.example.com. A IN
+authority @42: example.com. SOA class=1 ttl=1792 rdlength=50 elliott.ns.cloudflare.com.  (name: pointer to offset 25)
+
+$ ./dnsq no-such-name.invalid
+server 8.8.8.8, port 53
+query (38 bytes):
+  0000  12 34 01 00 00 01 00 00 00 00 00 00 0c 6e 6f 2d
+  0010  73 75 63 68 2d 6e 61 6d 65 07 69 6e 76 61 6c 69
+  0020  64 00 00 01 00 01
+reply (113 bytes):
+  0000  12 34 81 83 00 01 00 00 00 01 00 00 0c 6e 6f 2d
+  0010  73 75 63 68 2d 6e 61 6d 65 07 69 6e 76 61 6c 69
+  0020  64 00 00 01 00 01 00 00 06 00 01 00 01 50 bd 00
+  0030  40 01 61 0c 72 6f 6f 74 2d 73 65 72 76 65 72 73
+  0040  03 6e 65 74 00 05 6e 73 74 6c 64 0c 76 65 72 69
+  0050  73 69 67 6e 2d 67 72 73 03 63 6f 6d 00 78 c4 27
+  0060  8e 00 00 07 08 00 00 03 84 00 09 3a 80 00 01 51
+  0070  80
+header: id=0x1234 QR=1 opcode=0 AA=0 TC=0 RD=1 RA=1 rcode=3 (NXDOMAIN)
+counts: question=1 answer=0 authority=1 additional=0
+question: no-such-name.invalid. A IN
+authority @38: . SOA class=1 ttl=86205 rdlength=64 a.root-servers.net.
+
+$ strace -x -s 128 -e trace=sendto,recvfrom ./dnsq example.com 2>&1 >/dev/null
+sendto(3, "\x12\x34\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00\x07\x65\x78\x61\x6d\x70\x6c\x65\x03\x63\x6f\x6d\x00\x00\x01\x00\x01", 29, 0, {sa_family=AF_INET, sin_port=htons(53), sin_addr=inet_addr("8.8.8.8")}, 16) = 29
+recvfrom(3, "\x12\x34\x81\x80\x00\x01\x00\x02\x00\x00\x00\x00\x07\x65\x78\x61\x6d\x70\x6c\x65\x03\x63\x6f\x6d\x00\x00\x01\x00\x01\xc0\x0c\x00\x01\x00\x01\x00\x00\x01\x2c\x00\x04\x68\x14\x17\x9a\xc0\x0c\x00\x01\x00\x01\x00\x00\x01\x2c\x00\x04\xac\x42\x93\xf3", 1500, 0, {sa_family=AF_INET, sin_port=htons(53), sin_addr=inet_addr("8.8.8.8")}, [16]) = 61
++++ exited with 0 +++
+
+$ getent ahostsv4 example.com
+172.66.147.243  STREAM example.com
+172.66.147.243  DGRAM  
+172.66.147.243  RAW    
+104.20.23.154   STREAM 
+104.20.23.154   DGRAM  
+104.20.23.154   RAW    
+
+$ strace -f -e trace=socket,connect,sendto,sendmmsg,recvfrom getent ahostsv4 example.com 2>&1 >/dev/null | grep -v '^+++'
+socket(AF_NETLINK, SOCK_RAW|SOCK_CLOEXEC, NETLINK_ROUTE) = 3
+sendto(3, [{nlmsg_len=20, nlmsg_type=RTM_GETADDR, nlmsg_flags=NLM_F_REQUEST|NLM_F_DUMP, nlmsg_seq=1797030720, nlmsg_pid=0}, {ifa_family=AF_UNSPEC, ...}], 20, 0, {sa_family=AF_NETLINK, nl_pid=0, nl_groups=00000000}, 12) = 20
+socket(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0) = 4
+connect(4, {sa_family=AF_UNIX, sun_path="/var/run/nscd/socket"}, 110) = -1 ENOENT (No such file or directory)
+socket(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0) = 3
+connect(3, {sa_family=AF_UNIX, sun_path="/var/run/nscd/socket"}, 110) = -1 ENOENT (No such file or directory)
+socket(AF_INET, SOCK_DGRAM|SOCK_CLOEXEC|SOCK_NONBLOCK, IPPROTO_IP) = 3
+connect(3, {sa_family=AF_INET, sin_port=htons(53), sin_addr=inet_addr("8.8.8.8")}, 16) = 0
+sendto(3, "\247h\1\0\0\1\0\0\0\0\0\0\7example\3com\0\0\1\0\1", 29, MSG_NOSIGNAL, NULL, 0) = 29
+recvfrom(3, "\247h\201\200\0\1\0\2\0\0\0\0\7example\3com\0\0\1\0\1\300\f\0"..., 1024, 0, {sa_family=AF_INET, sin_port=htons(53), sin_addr=inet_addr("8.8.8.8")}, [28 => 16]) = 61
+socket(AF_INET, SOCK_DGRAM|SOCK_CLOEXEC, IPPROTO_IP) = 3
+connect(3, {sa_family=AF_INET, sin_port=htons(0), sin_addr=inet_addr("104.20.23.154")}, 16) = 0
+connect(3, {sa_family=AF_UNSPEC, sa_data="\0\0\0\0\0\0\0\0\0\0\0\0\0\0"}, 16) = 0
+connect(3, {sa_family=AF_INET, sin_port=htons(0), sin_addr=inet_addr("172.66.147.243")}, 16) = 0
+

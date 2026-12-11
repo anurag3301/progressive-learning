@@ -1,0 +1,1 @@
+Net 03: UDP and DNS (the 8-byte UDP header, message boundaries, truncation with MSG_TRUNC, TCP's byte stream, late ICMP errors, a DNS query built by hand and its reply decoded byte by byte, name compression pointers, NXDOMAIN vs zero answers, strace at the syscall boundary, what getaddrinfo does, capturing with tcpdump and Wireshark)
