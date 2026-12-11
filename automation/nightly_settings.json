@@ -8,6 +8,7 @@
       "Bash(python3:*)", "Bash(python:*)",
       "Bash(~/.venvs/video/bin/python:*)", "Bash(~/.venvs/manim/bin/python:*)",
       "Bash(sh run.sh)", "Bash(sh run2.sh)", "Bash(bash run.sh)", "Bash(bash run2.sh)",
+      "Bash(sh run.sh > out.txt 2>&1)", "Bash(bash run.sh > out.txt 2>&1)",
       "Bash(gcc:*)", "Bash(g++:*)", "Bash(cc:*)", "Bash(c++:*)", "Bash(clang:*)", "Bash(clang++:*)",
       "Bash(rustc:*)", "Bash(cargo:*)", "Bash(make:*)", "Bash(./*)",
       "Bash(strace:*)", "Bash(ltrace:*)", "Bash(gdb:*)", "Bash(valgrind:*)",

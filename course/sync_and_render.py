@@ -5,6 +5,8 @@
 2. render every video that has sources (src/<topic>/<id>/scenes.py) but no
    <topic>/<id>.mp4 yet, at below-normal CPU priority so the PC stays usable
 3. tick rendered videos in plan/PLAN-*.md, commit that, push main to origin and to vps
+   (the videos' slides.md come with the merge as sources and go out with this push;
+   slides_status() reports any that are missing or fail course/check_slides.py)
 
   python course/sync_and_render.py            # what login runs
   python course/sync_and_render.py --dry-run  # only report what it would do
@@ -86,6 +88,33 @@ def pending_videos():
         if not (ROOT / topic / f"{vid}.mp4").exists():
             out.append(vid)
     return sorted(out, key=lambda v: (order.get(v, 10**6), v))
+
+
+def slides_status(ids):
+    """{id: "ok" | "missing" | "check failed: ..."} for each video's src/<topic>/<id>/slides.md,
+    checked with course/check_slides.py (file blocks = demo/ files, output lines in demo/out.txt).
+    Slides are sources written next to the video by the VPS writer: they arrive with the
+    merge and go out with the push, so this only reports; it never blocks a render."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import check_slides
+    out = {}
+    for vid in ids:
+        d = next((p for p in (ROOT / "src").glob(f"*/{vid}") if p.is_dir()), None)
+        if d is None or not (d / "slides.md").exists():
+            out[vid] = "missing"
+            continue
+        try:
+            errs = check_slides.check(d)[3]
+        except Exception as e:  # noqa: BLE001
+            errs = [f"{type(e).__name__}: {e}"]
+        out[vid] = "ok" if not errs else f"check failed: {errs[0]}"
+    status["slides"] = out
+    bad = {k: v for k, v in out.items() if v != "ok"}
+    if out:
+        status["notes"].append("slides: " + (f"all {len(out)} ok" if not bad else "; ".join(f"{k} {v}" for k, v in bad.items())))
+        for k, v in bad.items():
+            log(f"slides {k}: {v}")
+    return out
 
 
 def tick(vid):
@@ -215,6 +244,7 @@ def main():
     try:
         save(state="syncing")
         sync()
+        slides_status(pending_videos())
         render_all()
         publish()
         upload()
