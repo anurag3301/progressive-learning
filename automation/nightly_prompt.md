@@ -10,9 +10,9 @@ render video; the user's PC renders at login. You prepare everything else.
 - src/common/kit.py (T, title, box, chip, arrow(how=), cells, code(lines, language=), term, hl, Sec.L)
 
 ## Which videos (strict day order)
-The plan is a sequence of days; each day has two videos (slot A = C++, slot B = the
-day's other track). Walk plan/PLAN-*.md top to bottom, day by day, and within a day
-A then B, and take the first {{N}} video ids whose src/<topic>/<id>/scenes.py does not
+The plan is a sequence of days; each day has two videos, in the order listed (C++ is
+paused while the other tracks catch up to 10 videos each; the plan header explains it).
+Walk plan/PLAN-*.md top to bottom, day by day, and within a day first then second, and take the first {{N}} video ids whose src/<topic>/<id>/scenes.py does not
 exist yet (<topic> is the id prefix before the digits: cpp, linux, arch, rust, crypto,
 dsa, tools, net). This fills gaps in earlier days before starting later days, so the topics
 stay balanced. Never skip ahead to a later day while an earlier day has an unmade video,
