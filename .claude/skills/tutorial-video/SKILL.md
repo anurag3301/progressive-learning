@@ -14,10 +14,10 @@ runs on plain Windows (no WSL, no Developer Mode). The same files also run on Li
 Reference video: `src/cpp/cpp_raii_demo/` (4 scenes, ~40 s). Copy its structure.
 
 ## The plan (what to make next)
-- `plan/SCOPE.md`: the long-term map and the video format rules (2 videos per working day,
-  each 10-15 min; slot A = C++ Mon-Thu and DSA on Friday, slot B by weekday;
+- `plan/SCOPE.md`: the long-term map and the video format rules (2 videos a day, weekends
+  too, each 10-15 min; keep the tracks balanced: C++ is paused until the others have 10;
   id = `<track><NN>_<slug>`, track = topic dir: cpp, linux, arch, rust, crypto, dsa, tools, net).
-- `plan/PLAN-01-months-1-2.md`: the current plan, 100 videos with ids, scope and demo per video.
+- `plan/PLAN-01-months-1-2.md`: the current plan, 112 videos with ids, scope and demo per video.
 - "Make today's videos": take the **first day with unchecked boxes** (order, not date),
   build both videos, and tick each box only after its mp4 rendered and passed ffprobe
   (`[x]`). The user ticks "watched" themselves if they want; say playback was not reviewed.
