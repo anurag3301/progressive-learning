@@ -154,12 +154,11 @@ const isWatched = (id) => !!(L.progress[id] || {}).watched;
 const nextUp = (n) => L.queue.filter((id) => !isWatched(id)).slice(0, n);
 
 // ------------------------------------------------------------------ queue -> calendar
-// Your plan is a queue. From today on, each weekday gets the next 2 unfinished videos.
+// Your plan is a queue. From today on, every day (weekends too) gets the next 2 unfinished videos.
 // Days before today show what you finished that day. A video finished ahead of the
 // queue stays at its queue position (so a day can show 2 unfinished + 1 finished).
 const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-const isWeekend = (d) => d.getDay() === 0 || d.getDay() === 6;
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const doneDay = (rec) => { const t = rec.watched_at || rec.updated; return t ? ymd(new Date(t * 1000)) : null; };
 
@@ -175,12 +174,11 @@ function schedule() {
     const k = doneDay(L.progress[id]);
     if (k && k >= ymd(monday)) slot(new Date(`${k}T00:00`)).push({ id, done: true });
   });
-  // the rest of the queue from today: 2 unfinished per weekday, early finishes stay in place
+  // the rest of the queue from today: 2 unfinished per day, early finishes stay in place
   let d = new Date(today), count = 0;
-  while (isWeekend(d)) d = addDays(d, 1);
   if (first !== -1) for (let i = first; i < q.length; i++) {
     if (isWatched(q[i])) { slot(d).push({ id: q[i], done: true, early: true }); continue; }
-    if (count === 2) { do d = addDays(d, 1); while (isWeekend(d)); count = 0; }
+    if (count === 2) { d = addDays(d, 1); count = 0; }
     count++;
     slot(d).push({ id: q[i], done: false });
   }
@@ -190,7 +188,7 @@ function schedule() {
   for (let m = new Date(monday); m <= last; m = addDays(m, 7)) {
     weeks.push({ monday: m, days: [0, 1, 2, 3, 4, 5, 6].map((n) => {
       const date = addDays(m, n), k = ymd(date);
-      return { date, key: k, items: byDay.get(k) || [], today: k === ymd(today), past: date < today, weekend: isWeekend(date) };
+      return { date, key: k, items: byDay.get(k) || [], today: k === ymd(today), past: date < today };
     }) });
   }
   return weeks;
@@ -322,13 +320,13 @@ function viewPlan() {
   const fmt = (d, o) => d.toLocaleDateString(undefined, o);
   const label = (n, m) => n === 0 ? "This week" : n === 1 ? "Next week" : `Week of ${fmt(m, { day: "numeric", month: "short" })}`;
   return `<div class="kicker">Plan</div><h1>Your schedule</h1>
-    <p class="sub">The plan is a queue. From today on, each weekday gets the next two unfinished videos; days before today
+    <p class="sub">The plan is a queue. From today on, every day, weekends included, gets the next two unfinished videos; days before today
       show what you finished then. Fall behind or race ahead and the dates simply move with you.</p>` +
     weeks.map((w, n) => `<div class="week ${n === 0 ? "now" : ""}">
       <div class="week-h"><b>${label(n, w.monday)}</b><span>${fmt(w.monday, { day: "numeric", month: "short" })} to ${fmt(addDays(w.monday, 6), { day: "numeric", month: "short" })}</span></div>
-      <div class="days">${w.days.map((d) => `<div class="day ${d.today ? "today" : ""} ${d.past ? "past" : ""} ${d.weekend ? "weekend" : ""}">
+      <div class="days">${w.days.map((d) => `<div class="day ${d.today ? "today" : ""} ${d.past ? "past" : ""}">
         <div class="dh"><span>${WEEKDAY[d.date.getDay()]} · ${fmt(d.date, { day: "numeric", month: "short" })}</span>${d.today ? "<b style='color:var(--blue)'>today</b>" : ""}</div>
-        ${d.items.length ? d.items.map(planPill).join("") : `<div class="empty">${d.weekend && !d.past ? "rest" : d.past || d.today ? "nothing finished" : ""}</div>`}
+        ${d.items.length ? d.items.map(planPill).join("") : `<div class="empty">${d.past || d.today ? "nothing finished" : ""}</div>`}
       </div>`).join("")}</div></div>`).join("");
 }
 

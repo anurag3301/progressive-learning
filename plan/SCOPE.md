@@ -247,11 +247,11 @@ what I learned.
 
 ## Video format (applies to every plan)
 
-- **Schedule:** 2 videos per working day, 5 days a week, so 10 a week.
+- **Schedule:** 2 videos a day, 7 days a week (weekends too, from 2026-12-11), so 14 a week.
 - **Length:** 10 to 15 minutes each, never under 10. That is about 16-22 scenes.
   (The first two videos, cpp01 and linux01, came before this rule and are about 6 minutes.)
 - **The plan is a queue, not a calendar.** The course page lays it out per viewer from
-  today: two unfinished videos per weekday; past days show what was finished then.
+  today: two unfinished videos per day, weekends included; past days show what was finished then.
 - **Video A:** C++ (the main track) Monday to Thursday; on Friday, data structures and
   algorithms (`dsa`).
 - **Video B, by weekday:**
