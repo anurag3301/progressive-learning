@@ -1,0 +1,1 @@
+DSA 03: Linked lists, and why Rust makes them hard (Option<Box<Node>>, take(), push, push_back, pop, reverse and remove replayed from a trace, the recursive drop that overflows the stack, doubly linked lists and two owners, std's NonNull LinkedList, 32 bytes per element, scattered nodes vs Vec)

@@ -1,0 +1,3 @@
+size_of::<Node>() = 16 bytes
+Vec<u32>, 1M elements:  +3968 KiB
+List,     1M elements:  +31232 KiB  (32.0 bytes per element)

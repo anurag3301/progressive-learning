@@ -1,0 +1,9 @@
+n = 1000000, best of 3, ns per element (push+drop: build it, then free it)
+push+drop  Vec::push                 8.0
+push+drop  List::push_front        171.0
+push+drop  VecDeque::push_front      7.9
+push+drop  std LinkedList          147.2
+sum        Vec                      1.28   (sum 499999500000)
+sum        List, nodes in order    57.74   (sum 499999500000)
+sum        std LinkedList          55.56   (sum 499999500000)
+sum        List, nodes shuffled   168.35   (sum 499999500000)

@@ -1,0 +1,23 @@
+# dsa03 pronunciation rules, applied before src/common/words.py
+EXTRA = [
+    (r"\bVecDeque\b", "vec deck"),
+    (r"\bVec\b", "vec"),
+    (r"\bLinkedList\b", "linked list"),
+    (r"\bNonNull\b", "non null"),
+    (r"\bRefCell\b", "ref cell"),
+    (r"\bRc\b", "R C"),
+    (r"\bsize_of\b", "size of"),
+    (r"\bnaive_drop\b", "naive drop"),
+    (r"\bas_deref\b", "as deref"),
+    (r"\blist_head\b", "list head"),
+    (r"\bu32\b", "U 32"),
+    (r"\bE0382\b", "E 0 3 8 2"),
+    (r"\bLRU\b", "L R U"),
+    (r"\bglibc's\b", "G lib C's"),
+    (r"\bglibc\b", "G lib C"),
+    (r"\bmalloc\b", "M alloc"),
+    (r"\brustc\b", "rust C"),
+    (r"\bVPS\b", "V P S"),
+    (r"\bstd's\b", "standard's"),
+    (r"\bstd\b", "standard"),
+]
