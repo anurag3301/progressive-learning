@@ -106,7 +106,7 @@ data structures & algorithms 8, tools 5, networking 5.
 
 ## Week 5: generic code and errors
 **Mon**
-- [ ] `cpp19_concepts`: **Concepts.** `requires` clauses, standard concepts, much better error messages. Demo: constrain a generic `checksum()` and compare the error messages.
+- [x] `cpp19_concepts`: **Concepts.** `requires` clauses, standard concepts, much better error messages. Demo: constrain a generic `checksum()` and compare the error messages.
 - [ ] `linux05_pipes_ipc`: **Pipes, FIFOs and an IPC overview.** Pipe buffers, `SIGPIPE`, a tour of IPC options. Demo: `ls | wc` built by hand.
 
 **Tue**

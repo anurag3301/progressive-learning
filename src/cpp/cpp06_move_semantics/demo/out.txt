@@ -1,0 +1,138 @@
++ g++ --version
++ head -1
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
++ g++ -std=c++20 -O2 -Wall mystr.cpp -o mystr
++ ./mystr
+a: buf=0x5db0e437f2b0 len=21
+copy ctor
+b: buf=0x5db0e43802e0 len=21
+move ctor
+c: buf=0x5db0e437f2b0 len=21
+a: buf=(nil) len=0
+move assign
+b: buf=0x5db0e437f2b0 len=21
+c: buf=(nil) len=0
+copy ctor
+copy assign
+a: buf=0x5db0e43802e0 len=21
++ g++ -std=c++20 -O2 -Wall moved_from.cpp -o moved_from
++ ./moved_from
+short after move: size=0 ""
+long  after move: size=0 ""
+vector after move: size=0
+unique_ptr after move: null
+int after move: i=7 j=7
+reassigned: "reused"
++ g++ -std=c++20 -O2 -Wall nomove.cpp -o nomove
+nomove.cpp: In function ‘int main()’:
+nomove.cpp:11:14: warning: ignoring return value of ‘constexpr typename std::remove_reference<_Tp>::type&& std::move(_Tp&&) [with _Tp = __cxx11::basic_string<char>&; typename remove_reference<_Tp>::type = __cxx11::basic_string<char>]’, declared with attribute ‘nodiscard’ [-Wunused-result]
+   11 |     std::move(s);                                  // a cast, result discarded
+      |     ~~~~~~~~~^~~
+In file included from /usr/include/c++/13/bits/stl_construct.h:60,
+                 from /usr/include/c++/13/bits/char_traits.h:57,
+                 from /usr/include/c++/13/string:42,
+                 from nomove.cpp:3:
+/usr/include/c++/13/bits/move.h:97:5: note: declared here
+   97 |     move(_Tp&& __t) noexcept
+      |     ^~~~
++ ./nomove
+after std::move(s);      s.size() = 32
+after string&& r = ...;  s.size() = 32
+after string t = ...;    s.size() = 0, t.size() = 32
+const source:            cs.size() = 38, u.size() = 38
++ g++ -std=c++20 -O2 -Wall growth.cpp -o growth
++ ./growth
+move ctor noexcept  (is_nothrow_move_constructible = 1)
+  push  1: capacity  0 ->  1, old elements: 0 copied, 0 moved
+  push  2: capacity  1 ->  2, old elements: 0 copied, 1 moved
+  push  3: capacity  2 ->  4, old elements: 0 copied, 2 moved
+  push  5: capacity  4 ->  8, old elements: 0 copied, 4 moved
+  push  9: capacity  8 -> 16, old elements: 0 copied, 8 moved
+  push 17: capacity 16 -> 32, old elements: 0 copied, 16 moved
+  total for 17 push_backs: 0 copies, 48 moves
+move ctor may throw  (is_nothrow_move_constructible = 0)
+  push  1: capacity  0 ->  1, old elements: 0 copied, 0 moved
+  push  2: capacity  1 ->  2, old elements: 1 copied, 0 moved
+  push  3: capacity  2 ->  4, old elements: 2 copied, 0 moved
+  push  5: capacity  4 ->  8, old elements: 4 copied, 0 moved
+  push  9: capacity  8 -> 16, old elements: 8 copied, 0 moved
+  push 17: capacity 16 -> 32, old elements: 16 copied, 0 moved
+  total for 17 push_backs: 31 copies, 17 moves
++ ./growth big
+move ctor noexcept  (is_nothrow_move_constructible = 1)
+  total for 1000000 push_backs: 0 copies, 2048575 moves
+move ctor may throw  (is_nothrow_move_constructible = 0)
+  total for 1000000 push_backs: 1048575 copies, 1000000 moves
++ g++ -std=c++20 -O2 -Wall dtor.cpp -o dtor
++ ./dtor
+Plain     1000 emplace_backs: 0 copies, 1023 moves
+WithDtor  1000 emplace_backs: 1023 copies, 0 moves
++ g++ -std=c++20 -O2 -Wall elision.cpp -o elision
+elision.cpp: In function ‘Tracer make_moved()’:
+elision.cpp:14:49: warning: moving a local object in a return statement prevents copy elision [-Wpessimizing-move]
+   14 | Tracer make_moved() { Tracer t; return std::move(t); } // blocks NRVO: forces a move
+      |                                        ~~~~~~~~~^~~
+elision.cpp:14:49: note: remove ‘std::move’ call
++ ./elision
+make_prvalue:
+    default ctor
+make_named:
+    default ctor
+make_moved:
+    default ctor
+    move ctor
+make_two:
+    default ctor
+    default ctor
+    move ctor
+make_cond:
+    default ctor
+    default ctor
+    copy ctor
++ g++ -std=c++14 -O2 -fno-elide-constructors elision.cpp -o elision14
++ ./elision14
+make_prvalue:
+    default ctor
+    move ctor
+    move ctor
+make_named:
+    default ctor
+    move ctor
+    move ctor
+make_moved:
+    default ctor
+    move ctor
+    move ctor
+make_two:
+    default ctor
+    default ctor
+    move ctor
+    move ctor
+make_cond:
+    default ctor
+    default ctor
+    copy ctor
+    move ctor
++ g++ -std=c++20 -O2 -Wall nothrow.cpp -o nothrow
++ echo nothrow.cpp: static_assert passed
+nothrow.cpp: static_assert passed
++ g++ -std=c++20 -O2 cost.cpp -o cost
++ ./cost
+copy:   89.891 ms  (1000000 strings)
+move:    0.000 ms  (1000000 strings, source now 0)
++ ./cost
+copy:  116.723 ms  (1000000 strings)
+move:    0.000 ms  (1000000 strings, source now 0)
++ ./cost
+copy:  113.932 ms  (1000000 strings)
+move:    0.000 ms  (1000000 strings, source now 0)
++ grep -n move_if_noexcept /usr/include/c++/13/bits/stl_uninitialized.h /usr/include/c++/13/bits/stl_iterator.h
++ head
+/usr/include/c++/13/bits/stl_uninitialized.h:393:    __uninitialized_move_if_noexcept_a(_InputIterator __first,
+/usr/include/c++/13/bits/stl_iterator.h:1819:    = __conditional_t<__move_if_noexcept_cond
+/usr/include/c++/13/bits/stl_iterator.h:1823:    __make_move_if_noexcept_iterator(_Iterator __i)
+/usr/include/c++/13/bits/stl_iterator.h:1826:  // Overload for pointers that matches std::move_if_noexcept more closely,
+/usr/include/c++/13/bits/stl_iterator.h:1829:    = __conditional_t<__move_if_noexcept_cond<_Tp>::value,
+/usr/include/c++/13/bits/stl_iterator.h:1832:    __make_move_if_noexcept_iterator(_Tp* __i)
+/usr/include/c++/13/bits/stl_iterator.h:2974:  std::__make_move_if_noexcept_iterator(_Iter)
++ rm -f nothrow mystr moved_from nomove growth dtor elision elision14 cost

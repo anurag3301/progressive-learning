@@ -1,0 +1,163 @@
++ g++ --version
++ head -1
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
++ g++ -E main.cpp
+# 0 "main.cpp"
+# 0 "<built-in>"
+# 0 "<command-line>"
+# 1 "/usr/include/stdc-predef.h" 1 3 4
+# 0 "<command-line>" 2
+# 1 "main.cpp"
+# 1 "greet.h" 1
+       
+
+void greet(const char* name);
+# 2 "main.cpp" 2
+
+int main() {
+    greet("systems");
+    return 0;
+}
++ echo #include <iostream>
++ g++ -E -x c++ -
++ wc -l
+36581
++ g++ -S -O2 greet.cpp -o -
++ grep -v ^\s*\.\(cfi\|file\|ident\|section\|size\|type\|p2align\|globl\)
++ head -30
+	.text
+.LC0:
+	.string	"Hello, %s!\n"
+	.text
+_Z5greetPKc:
+.LFB32:
+	endbr64
+	movq	%rdi, %rdx
+	leaq	.LC0(%rip), %rsi
+	movl	$2, %edi
+	xorl	%eax, %eax
+	jmp	__printf_chk@PLT
+.LFE32:
+	.align 8
+	.long	1f - 0f
+	.long	4f - 1f
+	.long	5
+0:
+	.string	"GNU"
+1:
+	.align 8
+	.long	0xc0000002
+	.long	3f - 2f
+2:
+	.long	0x3
+3:
+	.align 8
+4:
++ g++ -c main.cpp greet.cpp
++ file greet.o
+greet.o: ELF 64-bit LSB relocatable, x86-64, version 1 (SYSV), not stripped
++ nm greet.o
+0000000000000000 T _Z5greetPKc
+                 U printf
++ nm main.o
+                 U _Z5greetPKc
+0000000000000000 T main
++ nm -C main.o
+                 U greet(char const*)
+0000000000000000 T main
++ echo _Z5greetPKc
++ c++filt
+greet(char const*)
++ g++ main.o greet.o -o hello
++ ./hello
+Hello, systems!
++ nm -C hello
++ grep -E  (T|U) 
++ head -20
+0000000000001167 T greet(char const*)
+                 U __libc_start_main@GLIBC_2.34
+0000000000001198 T _fini
+0000000000001000 T _init
+0000000000001060 T _start
+0000000000001149 T main
+                 U printf@GLIBC_2.2.5
++ g++ main.cpp -o broken
+/usr/bin/ld: /tmp/ccJfrL9s.o: in function `main':
+main.cpp:(.text+0x13): undefined reference to `greet(char const*)'
+collect2: error: ld returned 1 exit status
++ ldd hello
+	linux-vdso.so.1 (0x0000795b60788000)
+	libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x0000795b60400000)
+	/lib64/ld-linux-x86-64.so.2 (0x0000795b6078a000)
++ g++ -### main.o greet.o -o hello
++ grep -E collect2|ld
++ tr   \n
++ grep -E crt|\.o$|-l
++ head -20
+--enable-languages=c,ada,c++,go,d,fortran,objc,obj-c++,m2
+--program-prefix=x86_64-linux-gnu-
+--enable-linker-build-id
+--libexecdir=/usr/libexec
+--libdir=/usr/lib
+--enable-libstdcxx-debug
+--enable-libstdcxx-time=yes
+--with-default-libstdcxx-abi=new
+--enable-libstdcxx-backtrace
+--enable-libphobos-checking=release
+--with-multilib-list=m32,m64,mx32
+--build=x86_64-linux-gnu
+--host=x86_64-linux-gnu
+--target=x86_64-linux-gnu
+--with-build-config=bootstrap-lto-lean
+--enable-link-serialization=2
+/usr/libexec/gcc/x86_64-linux-gnu/13/collect2
+/usr/libexec/gcc/x86_64-linux-gnu/13/liblto_plugin.so
+"-plugin-opt=/usr/libexec/gcc/x86_64-linux-gnu/13/lto-wrapper"
+"-plugin-opt=-pass-through=-lgcc_s"
++ g++ -### -c greet.cpp
++ grep -E ^ 
++ cut -c1-110
+ /usr/libexec/gcc/x86_64-linux-gnu/13/cc1plus -quiet -imultiarch x86_64-linux-gnu -D_GNU_SOURCE greet.cpp -qui
+ as --64 -o greet.o /tmp/ccTcjthb.s
++ g++ -### main.o greet.o -o hello
++ grep collect2
++ tr   \n
++ grep -E crt[^/]*\.o|^main.o|^greet.o|^-l|as-needed
++ sed s#.*/##
+--as-needed
+Scrt1.o
+crti.o
+crtbeginS.o
+main.o
+greet.o
+-lm
+-lgcc_s
+-lgcc
+-lc
+-lgcc_s
+-lgcc
+crtendS.o
+crtn.o
++ g++ -c main.cpp
++ objdump -dr --no-show-raw-insn main.o
++ sed -n /<main>:/,$p
+0000000000000000 <main>:
+   0:	endbr64
+   4:	push   %rbp
+   5:	mov    %rsp,%rbp
+   8:	lea    0x0(%rip),%rax        # f <main+0xf>
+			b: R_X86_64_PC32	.rodata-0x4
+   f:	mov    %rax,%rdi
+  12:	call   17 <main+0x17>
+			13: R_X86_64_PLT32	_Z5greetPKc-0x4
+  17:	mov    $0x0,%eax
+  1c:	pop    %rbp
+  1d:	ret
++ objdump -d main.o
++ grep call
+  12:	e8 00 00 00 00       	call   17 <main+0x17>
++ g++ main.cpp greet.cpp greet2.cpp -o dup
+/usr/bin/ld: /tmp/ccUgQNpZ.o: in function `greet(char const*)':
+greet2.cpp:(.text+0x0): multiple definition of `greet(char const*)'; /tmp/ccMdc0Io.o:greet.cpp:(.text+0x0): first defined here
+collect2: error: ld returned 1 exit status
++ rm -f greet.o main.o hello broken dup

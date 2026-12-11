@@ -1,0 +1,117 @@
++ openssl version
+OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)
++ python3 --version
+Python 3.12.3
++ K=2b7e151628aed2a6abf7158809cf4f3c
++ IV=000102030405060708090a0b0c0d0e0f
++ CTR=f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff
++ python3 aes.py 000102030405060708090a0b0c0d0e0f 00112233445566778899aabbccddeeff
+S-box[0x00]=63 S-box[0x53]=ed
+key     000102030405060708090a0b0c0d0e0f
+input   00112233445566778899aabbccddeeff
+round[ 1].start  00102030405060708090a0b0c0d0e0f0
+round[ 2].start  89d810e8855ace682d1843d8cb128fe4
+round[ 3].start  4915598f55e5d7a0daca94fa1f0a63f7
+round[ 4].start  fa636a2825b339c940668a3157244d17
+round[ 5].start  247240236966b3fa6ed2753288425b6c
+round[ 6].start  c81677bc9b7ac93b25027992b0261996
+round[ 7].start  c62fe109f75eedc3cc79395d84f9cf5d
+round[ 8].start  d1876c0f79c4300ab45594add66ff41f
+round[ 9].start  fde3bad205e5d0d73547964ef1fe37f1
+round[10].start  bd6e7c3df2b5779e0b61216e8b10b689
+output  69c4e0d86a7b0430d8cdb78070b4c55a
++ printf 00112233445566778899aabbccddeeff
++ openssl enc -aes-128-ecb -K 000102030405060708090a0b0c0d0e0f -nopad
++ xxd -r -p
++ xxd -p
+69c4e0d86a7b0430d8cdb78070b4c55a
++ printf ATTACK AT DAWN!!ATTACK AT DAWN!!RETREAT AT NOON!
++ xxd -c 16 blocks.txt
+00000000: 4154 5441 434b 2041 5420 4441 574e 2121  ATTACK AT DAWN!!
+00000010: 4154 5441 434b 2041 5420 4441 574e 2121  ATTACK AT DAWN!!
+00000020: 5245 5452 4541 5420 4154 204e 4f4f 4e21  RETREAT AT NOON!
++ openssl enc -aes-128-ecb -K 2b7e151628aed2a6abf7158809cf4f3c -nopad -in blocks.txt
++ xxd -c 16 -p
+541ff0c92b9251ae06c624c4a8ab2a85
+541ff0c92b9251ae06c624c4a8ab2a85
+806c4044830798bf4226d7a3cccdc951
++ python3 img.py make lock.raw
++ openssl enc -aes-128-ecb -K 2b7e151628aed2a6abf7158809cf4f3c -nopad -in lock.raw -out lock.ecb
++ openssl enc -aes-128-cbc -K 2b7e151628aed2a6abf7158809cf4f3c -iv 000102030405060708090a0b0c0d0e0f -nopad -in lock.raw -out lock.cbc
++ openssl enc -aes-128-ctr -K 2b7e151628aed2a6abf7158809cf4f3c -iv f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff -in lock.raw -out lock.ctr
++ ls -l lock.raw lock.ecb lock.cbc lock.ctr
+-rw-r--r-- 1 anurag anurag 24576 Dec 11 07:04 lock.cbc
+-rw-r--r-- 1 anurag anurag 24576 Dec 11 07:04 lock.ctr
+-rw-r--r-- 1 anurag anurag 24576 Dec 11 07:04 lock.ecb
+-rw-r--r-- 1 anurag anurag 24576 Dec 11 07:04 lock.raw
++ python3 img.py blocks lock.raw
+lock.raw: 1536 blocks, 44 distinct
++ python3 img.py blocks lock.ecb
+lock.ecb: 1536 blocks, 44 distinct
++ python3 img.py blocks lock.cbc
+lock.cbc: 1536 blocks, 1536 distinct
++ python3 img.py png lock.raw ../assets/lock_raw.png
++ python3 img.py png lock.ecb ../assets/lock_ecb.png
++ python3 img.py png lock.cbc ../assets/lock_cbc.png
++ python3 img.py png lock.ctr ../assets/lock_ctr.png
++ printf hello
++ openssl enc -aes-128-cbc -K 2b7e151628aed2a6abf7158809cf4f3c -iv 000102030405060708090a0b0c0d0e0f
++ wc -c
+16
++ printf 0123456789abcdef
++ openssl enc -aes-128-cbc -K 2b7e151628aed2a6abf7158809cf4f3c -iv 000102030405060708090a0b0c0d0e0f
++ wc -c
+32
++ printf hello
++ openssl enc -aes-128-cbc -K 2b7e151628aed2a6abf7158809cf4f3c -iv 000102030405060708090a0b0c0d0e0f
++ openssl enc -d -aes-128-cbc -K 2b7e151628aed2a6abf7158809cf4f3c -iv 000102030405060708090a0b0c0d0e0f -nopad
++ xxd
+00000000: 6865 6c6c 6f0b 0b0b 0b0b 0b0b 0b0b 0b0b  hello...........
++ printf hello
++ openssl enc -aes-128-ctr -K 2b7e151628aed2a6abf7158809cf4f3c -iv f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff
++ wc -c
+5
++ cat order.txt
+pay 100 EUR to alice
++ openssl enc -aes-128-cbc -K 2b7e151628aed2a6abf7158809cf4f3c -iv 000102030405060708090a0b0c0d0e0f -in order.txt
++ xxd -p
+15c98d8c67fe4f1bfad73ff01edaf64d02ea658bb62793bf7d2e951dd0cc
+40fd
++ openssl enc -aes-128-cbc -K 2b7e151628aed2a6abf7158809cf4f3c -iv 0f0e0d0c0b0a09080706050403020100 -in order.txt
++ xxd -p
+c85c301985e667ce1be3a6e4c9aca51702a70950d626e74161be2cde2899
+9ca0
++ cat memo.txt
+To: bank, ref 7
+pay 100 EUR to alice
++ openssl enc -aes-128-cbc -K 2b7e151628aed2a6abf7158809cf4f3c -iv 000102030405060708090a0b0c0d0e0f -in memo.txt -out memo.cbc
++ python3 xor.py flip memo.cbc 4 08
++ openssl enc -d -aes-128-cbc -K 2b7e151628aed2a6abf7158809cf4f3c -iv 000102030405060708090a0b0c0d0e0f -in memo.cbc
++ xxd
+00000000: c14e c1ae fbc3 58f3 564f 3db8 3746 f94e  .N....X.VO=.7F.N
+00000010: 7061 7920 3930 3020 4555 5220 746f 2061  pay 900 EUR to a
+00000020: 6c69 6365 0a                             lice.
++ printf 6bc1bee22e409f96e93d7e117393172a
++ xxd -r -p
++ openssl enc -aes-128-ctr -K 2b7e151628aed2a6abf7158809cf4f3c -iv f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff
++ xxd -p
+874d6191b620e3261bef6864990db6ce
++ openssl enc -aes-128-ctr -K 2b7e151628aed2a6abf7158809cf4f3c -iv f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff -in order.txt -out order.ctr
++ python3 xor.py flip order.ctr 4 08
++ openssl enc -d -aes-128-ctr -K 2b7e151628aed2a6abf7158809cf4f3c -iv f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff -in order.ctr
+pay 900 EUR to alice
++ cat secret.txt
+meet at gate 9, bring the key
++ openssl enc -aes-128-ctr -K 2b7e151628aed2a6abf7158809cf4f3c -iv f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff -in order.txt -out c1
++ openssl enc -aes-128-ctr -K 2b7e151628aed2a6abf7158809cf4f3c -iv f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff -in secret.txt -out c2
++ python3 xor.py xor c1 c2 order.txt
+meet at gate 9, bring
++ grep -o -m1 -w aes /proc/cpuinfo
+aes
++ openssl speed -elapsed -seconds 2 -bytes 16384 -evp aes-128-ctr
++ tail -1
+AES-128-CTR   10298155.01k
++ OPENSSL_ia32cap=~0x200000200000000 openssl speed -elapsed -seconds 2 -bytes 16384 -evp aes-128-ctr
++ tail -1
+AES-128-CTR     762134.53k
++ rm -f blocks.txt lock.raw lock.ecb lock.cbc lock.ctr memo.cbc order.ctr c1 c2

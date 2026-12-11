@@ -1,0 +1,146 @@
++ g++ --version
++ head -1
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
++ CXX=g++ -std=c++20 -O2 -Wall -Wextra
++ g++ -std=c++20 -O2 -Wall -Wextra bad_copy.cpp -o bad_copy
++ ./bad_copy
+a.fd = 3, b.fd = 3
+  ~NaiveFd closes fd 3
+log.txt opened as fd 3
+  ~NaiveFd closes fd 3
+write(log) failed: Bad file descriptor
++ g++ -std=c++20 -O2 -Wall -Wextra basic.cpp -o basic
+basic.cpp: In function ‘int main()’:
+basic.cpp:18:7: warning: moving ‘b’ of type ‘UniqueFd’ to itself [-Wself-move]
+   18 |     b = std::move(b);                           // self-move: must not close
+      |     ~~^~~~~~~~~~~~~~
+basic.cpp:18:7: note: remove ‘std::move’ call
++ ./basic
+a=3
+after move: a=-1 b=3
+after self-move: b=3
+after reset: b=4
+after release: b=-1 raw=4
+vector holds fds 3 4 5
+sizeof(UniqueFd) = 4
+end of main
++ strace -o basic.strace -e trace=openat,close ./basic
++ sed -n /"a.txt"/,$p basic.strace
+openat(AT_FDCWD, "a.txt", O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC, 0644) = 3
+openat(AT_FDCWD, "b.txt", O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC, 0644) = 4
+close(3)                                = 0
+close(4)                                = 0
+openat(AT_FDCWD, "a.txt", O_RDONLY|O_CLOEXEC) = 3
+openat(AT_FDCWD, "a.txt", O_RDONLY|O_CLOEXEC) = 4
+openat(AT_FDCWD, "a.txt", O_RDONLY|O_CLOEXEC) = 5
+close(3)                                = 0
+close(4)                                = 0
+close(5)                                = 0
++++ exited with 0 +++
++ printf #include "unique_fd.h"\nint main(){ UniqueFd a; UniqueFd b = a; }\n
++ g++ -std=c++20 -O2 -Wall -Wextra -c copy_err.cpp -o /dev/null
++ grep -E error|deleted here
++ sed s/^.*copy_err/copy_err/
+copy_err.cpp:2:38: error: use of deleted function ‘UniqueFd::UniqueFd(const UniqueFd&)’
++ g++ -std=c++20 -O2 -Wall -Wextra leak.cpp -o leak
++ ./leak
+open fds at start: 4
+after 1000 failed load_raw:   1004  (last error: bad header)
+after 1000 failed load_owned: 1004
+open_fd threw: missing.txt: No such file or directory (errno 2)
++ sh -c ulimit -n 64; ./leak
+open fds at start: 4
+after 1000 failed load_raw:   64  (last error: a.txt: Too many open files)
+after 1000 failed load_owned: 64
+open_fd threw: missing.txt: Too many open files (errno 24)
++ g++ -std=c++20 -O2 -Wall -Wextra strong.cpp -o strong
++ ./strong
+start:                 fd=3 path=app.log
+  threw: /no/such/dir/app.log: No such file or directory
+after reopen_basic:    fd=-1 path=/no/such/dir/app.log
+start:                 fd=3 path=app.log
+  threw: /no/such/dir/app.log: No such file or directory
+after reopen_strong:   fd=3 path=app.log
+reopen_strong ok:      fd=4 path=app2.log
++ g++ -std=c++20 -O2 -Wall -Wextra pipe.cpp -o pipe
++ ./pipe
+pipe: read=3 write=4
+ls /proc/self/fd in the child: 0 1 2 3 7 
+EOF
+child exited 0
++ ./pipe nocloexec
+pipe: read=3 write=4
+ls /proc/self/fd in the child: 0 1 2 3 4 5 7 
+EOF
+child exited 0
++ ./pipe keep
+pipe: read=3 write=4
+ls /proc/self/fd in the child: 0 1 2 3 7 
+no EOF after 1 s: a write end is still open
+child exited 0
++ zcat /usr/share/man/man2/close.2.gz
++ sed -n /Dealing with error/,/^\.SH/p
++ sed -n 55,90p
+.BR close ()
+with a call to
+.BR fsync (2).
+.P
+The
+.B EINTR
+error is a somewhat special case.
+Regarding the
+.B EINTR
+error, POSIX.1-2008 says:
+.P
+.RS
+If
+.BR close ()
+is interrupted by a signal that is to be caught, it shall return \-1 with
+.I errno
+set to
+.B EINTR
+and the state of
+.I fildes
+is unspecified.
+.RE
+.P
+This permits the behavior that occurs on Linux and
+many other implementations, where,
+as with other errors that may be reported by
+.BR close (),
+the file descriptor is guaranteed to be closed.
+However, it also permits another possibility:
+that the implementation returns an
+.B EINTR
+error and keeps the file descriptor open.
+(According to its documentation, HP-UX's
+.BR close ()
+does this.)
+The caller must then once more use
++ zcat /usr/share/man/man2/pipe.2.gz
++ grep -n -B1 -A3 O_CLOEXEC
++ head -12
+69-.TP
+70:.B O_CLOEXEC
+71-Set the close-on-exec
+72-.RB ( FD_CLOEXEC )
+73-flag on the two new file descriptors.
++ grep -n -A6 operator=(__uniq_ptr_impl&& __u) noexcept /usr/include/c++/13/bits/unique_ptr.h
+189:      __uniq_ptr_impl& operator=(__uniq_ptr_impl&& __u) noexcept
+190-      {
+191-	reset(__u.release());
+192-	_M_deleter() = std::forward<_Dp>(__u._M_deleter());
+193-	return *this;
+194-      }
+195-
++ grep -n -A7 void reset(pointer __p) noexcept /usr/include/c++/13/bits/unique_ptr.h
++ head -8
+206:      void reset(pointer __p) noexcept
+207-      {
+208-	const pointer __old_p = _M_ptr();
+209-	_M_ptr() = __p;
+210-	if (__old_p)
+211-	  _M_deleter()(__old_p);
+212-      }
+213-
++ rm -f basic.strace bad_copy basic copy_err.cpp leak strong pipe a.txt b.txt log.txt app.log app2.log

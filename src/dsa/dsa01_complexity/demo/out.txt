@@ -1,0 +1,45 @@
++ rustc --version
+rustc 1.75.0 (82e1608df 2023-12-21) (built from a source tarball)
++ mkdir -p out
++ rustc -O --edition 2021 search.rs -o search
++ ./search trace linear 71
++ ./search trace binary 71
++ ./search trace binary 50
++ tail -1 out/linear.txt
+linear search for 71: Some(13) after 14 comparisons
++ tail -1 out/binary.txt
+binary search for 71: Some(13) after 4 comparisons
++ tail -1 out/binary_miss.txt
+binary search for 50: None after 4 comparisons
++ + ./search counttee out/count.txt
+
+       n   linear avg   binary avg  log2(n)
+      16         12.2          3.7        4
+      64         48.1          5.6        6
+     256        193.1          7.5        8
+    1024        765.7          9.5       10
+    4096       3046.2         11.5       12
+   16384      12426.0         13.5       14
+   65536      49281.8         15.5       16
+  262144     196115.3         17.5       18
+ 1048576     783842.1         19.5       20
++ + NO_TRACE=1 ./searchtee out/bench.txt bench
+
+ns per lookup (best of 3), about half the keys present
+       n     linear     binary std bsearch    HashSet
+      16        8.8       20.0       16.0       11.0
+      64       22.0       29.0       23.0       11.4
+     256       89.5       39.0       30.7       11.3
+    1024      368.1       48.4       37.8       11.6
+    4096     1390.2       59.0       47.3       12.0
+   16384     5515.5       75.4       61.3       12.4
+   65536    21391.3       94.3       76.5       14.6
+  262144    90890.0      124.3      105.3       21.5
+ 1048576   514574.3      300.5      202.1       62.8
++ + NO_TRACE=1 ./searchtee out/build.txt build
+
+sorted Vec, 1M keys:              30.8 ms
+HashSet, 1M inserts:              94.6 ms
+HashSet::with_capacity, 1M:       61.7 ms
+Vec: 8 MiB of keys; HashSet capacity after growing: 1835008
++ rm -f search

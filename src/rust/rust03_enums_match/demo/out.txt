@@ -1,0 +1,137 @@
++ g++ --version
++ head -1
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
++ rustc --version
+rustc 1.75.0 (82e1608df 2023-12-21) (built from a source tarball)
++ g++ -std=c++20 -O2 -Wall tagged.cpp -o tagged
++ ./tagged
+idle, session 7
++ g++ -std=c++20 -O2 -Wall -DMISSING tagged.cpp -o tagged
++ grep -E warning|note
++ head -3
+tagged.cpp:14:12: warning: enumeration value ‘Closed’ not handled in switch [-Wswitch]
++ rustc --edition 2021 state.rs -o state
++ ./state
+start: idle
+Connect -> connecting (attempt 1)
+Timeout -> connecting (attempt 2)
+Ack(7) -> connected (session 7)
+    session 7: 512 bytes
+Data(512) -> connected (session 7)
+    ignored Connect in connected (session 7)
+Connect -> connected (session 7)
+Close -> closed
+    ignored Data(1) in closed
+Data(1) -> closed
++ rustc --edition 2021 --cfg missing state.rs -o state_bad
+error[E0004]: non-exhaustive patterns: `&State::Closed` not covered
+  --> state.rs:25:11
+   |
+25 |     match s {
+   |           ^ pattern `&State::Closed` not covered
+   |
+note: `State` defined here
+  --> state.rs:4:6
+   |
+4  | enum State {
+   |      ^^^^^
+...
+10 |     Closed,
+   |     ------ not covered
+   = note: the matched value is of type `&State`
+help: ensure that all possible cases are being handled by adding a match arm with a wildcard pattern or an explicit pattern as shown
+   |
+28 ~         State::Connected { session } => format!("connected (session {session})"),
+29 ~         &State::Closed => todo!(),
+   |
+
+error: aborting due to previous error
+
+For more information about this error, try `rustc --explain E0004`.
++ rustc --edition 2021 --cfg newstate state.rs -o state_bad
+error[E0004]: non-exhaustive patterns: `&State::Draining { .. }` not covered
+  --> state.rs:25:11
+   |
+25 |     match s {
+   |           ^ pattern `&State::Draining { .. }` not covered
+   |
+note: `State` defined here
+  --> state.rs:4:6
+   |
+4  | enum State {
+   |      ^^^^^
+...
+9  |     Draining { pending: usize },
+   |     -------- not covered
+   = note: the matched value is of type `&State`
+help: ensure that all possible cases are being handled by adding a match arm with a wildcard pattern or an explicit pattern as shown
+   |
+30 ~         State::Closed => "closed".to_string(),
+31 ~         &State::Draining { .. } => todo!(),
+   |
+
+error: aborting due to previous error
+
+For more information about this error, try `rustc --explain E0004`.
++ rustc --edition 2021 patterns.rs -o patterns
++ ./patterns
+    0: zero
+    2: small
+   42: medium
+   -5: negative
+ 1000: large
+22 is a well-known port
+8080 is a registered port
+50000 is a dynamic port
+empty
+one: 7
+starts with 1, 2
+both present: 3 x
+"8080" parsed to port 8080
+"http" is not a port
+port or default: 80
+is it 22? true
++ rustc --edition 2021 --cfg nounder patterns.rs -o patterns_bad
++ head -6
+error[E0004]: non-exhaustive patterns: `i32::MIN..=-1_i32` and `100_i32..=i32::MAX` not covered
+ --> patterns.rs:4:11
+  |
+4 |     match n {
+  |           ^ patterns `i32::MIN..=-1_i32` and `100_i32..=i32::MAX` not covered
+  |
++ rustc --edition 2021 -O sizes.rs -o sizes
++ ./sizes
+State             8 bytes
+Shape            24 bytes
+u32               4 bytes
+Option<u32>       8 bytes
+NonZeroU32        4 bytes
+Option<NonZeroU32>  4 bytes
+&u32              8 bytes
+Option<&u32>      8 bytes
+Option<Box<u32>>  8 bytes
+bool              1 bytes
+Option<bool>      1 bytes
++ g++ -std=c++20 -O2 -Wall state.cpp -o state_cpp
++ ./state_cpp
+start: idle
+event 0 -> connecting (attempt 1)
+event 1 -> connecting (attempt 2)
+event 2 -> connected (session 7)
+    session 7: 512 bytes
+event 3 -> connected (session 7)
+    ignored event 0 in connected (session 7)
+event 0 -> connected (session 7)
+event 4 -> closed
+    ignored event 3 in closed
+event 3 -> closed
+sizeof(State) = 8, sizeof(Event) = 16
++ g++ -std=c++20 -O2 -DMISSING state.cpp -o state_cpp_bad
++ grep -m3 error
+/usr/include/c++/13/type_traits:3073:11: error: no type named ‘type’ in ‘struct std::invoke_result<overloaded<describe(const State&)::<lambda(const Idle&)>, describe(const State&)::<lambda(const Connecting&)>, describe(const State&)::<lambda(const Connected&)> >, const Closed&>’
+/usr/include/c++/13/variant:1867:26: error: ‘constexpr’ call flows off the end of the function
+/usr/include/c++/13/variant:1872:29: error: non-constant condition for static assertion
++ g++ -std=c++20 -O2 -DMISSING state.cpp -o state_cpp_bad
++ wc -l
+46
++ rm -f tagged state state_bad patterns patterns_bad sizes state_cpp state_cpp_bad
