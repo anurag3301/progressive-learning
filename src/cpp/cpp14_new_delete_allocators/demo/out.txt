@@ -1,0 +1,99 @@
++ g++ --version
++ head -1
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
++ g++ -std=c++20 -O2 -Wall new_expr.cpp -o new_expr
++ ./new_expr
+new Widget(1):
+  Widget::operator new(4) -> 0x5cc16db932c0
+  Widget(1) at 0x5cc16db932c0
+delete w:
+  ~Widget(1)
+  Widget::operator delete(0x5cc16db932c0)
+new Widget(-1):
+  Widget::operator new(4) -> 0x5cc16db932c0
+  Widget(-1) at 0x5cc16db932c0
+  Widget::operator delete(0x5cc16db932c0)
+  caught: negative id
++ g++ -std=c++20 -O2 -Wall -Wno-mismatched-new-delete count.cpp -o count
++ ./count
+string, 15 chars                      0 allocs       0 bytes
+string, 16 chars                      1 allocs      17 bytes
+vector<int>: 1000 push_back          11 allocs    8188 bytes
+vector<int>: reserve + 1000 push      1 allocs    4000 bytes
+list<int>: 1000 push_back          1000 allocs   24000 bytes
+map<int,int>: 1000 inserts         1000 allocs   40000 bytes
+shared_ptr<int>(new int)              2 allocs      28 bytes
+make_shared<int>                      1 allocs      24 bytes
+function, captures 8 bytes            0 allocs       0 bytes
+function, captures 32 bytes           1 allocs      32 bytes
+pmr::vector<int>, 16 KiB on stack     0 allocs       0 bytes
++ g++ -std=c++20 -O2 -Wall placement.cpp -o placement
++ ./placement
+  Point(1.5, 2.5)
+buf=0x7ffe459414c0 p=0x7ffe459414c0 same=1
+  ~Point()
+  Point(3, 4)
+  ~Point()
+size=0 capacity=4
++ g++ -std=c++20 -O2 -Wall -Wno-mismatched-new-delete align.cpp -o align
++ ./align
+__STDCPP_DEFAULT_NEW_ALIGNMENT__ = 16
+alignof(Plain) = 8, alignof(CacheLine) = 64
+new Plain:
+new CacheLine:
+  operator new(64, align_val_t{64})
+CacheLine address % 64 = 0
++ g++ -std=c++20 -O0 align.cpp -o align
++ ./align
+__STDCPP_DEFAULT_NEW_ALIGNMENT__ = 16
+alignof(Plain) = 8, alignof(CacheLine) = 64
+new Plain:
+  operator new(64)
+new CacheLine:
+  operator new(64, align_val_t{64})
+CacheLine address % 64 = 0
++ g++ -std=c++20 -O2 -Wall alloc.cpp -o alloc
++ ./alloc
+vector<int, LogAlloc<int>>, 9 push_back:
+  allocate     1 x  4 bytes
+  allocate     2 x  4 bytes
+  deallocate   1 x  4 bytes
+  allocate     4 x  4 bytes
+  deallocate   2 x  4 bytes
+  allocate     8 x  4 bytes
+  deallocate   4 x  4 bytes
+  allocate    16 x  4 bytes
+  deallocate   8 x  4 bytes
+  deallocate  16 x  4 bytes
+list<int, LogAlloc<int>>, 2 push_back:
+  allocate     1 x 24 bytes
+  allocate     1 x 24 bytes
+  deallocate   1 x 24 bytes
+  deallocate   1 x 24 bytes
++ g++ -std=c++20 -O2 -Wall mismatch.cpp -o mismatch
+mismatch.cpp: In function ‘int main()’:
+mismatch.cpp:8:12: warning: ‘void operator delete(void*, std::size_t)’ called on pointer returned from a mismatched allocation function [-Wmismatched-new-delete]
+    8 |     delete a;                         // wrong: should be delete[] a
+      |            ^
+mismatch.cpp:7:24: note: returned from ‘void* operator new [](std::size_t)’
+    7 |     int* a = new int[10];
+      |                        ^
++ ./mismatch
+nothrow new returned (nil)
+caught std::bad_alloc
++ g++ -std=c++20 -O1 -g -fsanitize=address mismatch.cpp -o mismatch
++ ./mismatch
++ head -12
+=================================================================
+==2710==ERROR: AddressSanitizer: alloc-dealloc-mismatch (operator new [] vs operator delete) on 0x504000000010
+    #0 0x7ef1490ff5e8 in operator delete(void*, unsigned long) ../../../../src/libsanitizer/asan/asan_new_delete.cpp:164
+    #1 0x5fc9132a4304 in main /tmp/sl_cpp14_new_delete_allocators/mismatch.cpp:8
+    #2 0x7ef14882a1c9 in __libc_start_call_main ../sysdeps/nptl/libc_start_call_main.h:58
+    #3 0x7ef14882a28a in __libc_start_main_impl ../csu/libc-start.c:360
+    #4 0x5fc9132a4224 in _start (/tmp/sl_cpp14_new_delete_allocators/mismatch+0x1224) (BuildId: a5ba2356abed2f11d130f21fdab964153d14df80)
+
+0x504000000010 is located 0 bytes inside of 40-byte region [0x504000000010,0x504000000038)
+allocated by thread T0 here:
+    #0 0x7ef1490fe6c8 in operator new[](unsigned long) ../../../../src/libsanitizer/asan/asan_new_delete.cpp:98
+    #1 0x5fc9132a42f7 in main /tmp/sl_cpp14_new_delete_allocators/mismatch.cpp:7
++ rm -f new_expr count placement align alloc mismatch

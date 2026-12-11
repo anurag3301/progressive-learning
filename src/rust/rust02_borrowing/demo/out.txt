@@ -1,0 +1,202 @@
++ g++ --version
++ head -1
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
++ rustc --version
+rustc 1.75.0 (82e1608df 2023-12-21) (built from a source tarball)
++ g++ -std=c++20 -O1 -g -Wall -Wextra invalidate.cpp -o inval_cpp
++ ./inval_cpp
+size 4, capacity 4, data 0x577560f382b0
+size 6, capacity 8, data 0x577560f392e0
++ g++ -std=c++20 -O1 -g -fsanitize=address invalidate.cpp -o inval_asan
++ ./inval_asan
++ head -24
+=================================================================
+==4349==ERROR: AddressSanitizer: heap-use-after-free on address 0x502000000018 at pc 0x5ee4093a6a2e bp 0x7ffc7f3056b0 sp 0x7ffc7f3056a0
+READ of size 4 at 0x502000000018 thread T0
+    #0 0x5ee4093a6a2d in main /tmp/sl_rust02_borrowing/invalidate.cpp:10
+    #1 0x7f677a62a1c9 in __libc_start_call_main ../sysdeps/nptl/libc_start_call_main.h:58
+    #2 0x7f677a62a28a in __libc_start_main_impl ../csu/libc-start.c:360
+    #3 0x5ee4093a6304 in _start (/tmp/sl_rust02_borrowing/inval_asan+0x1304) (BuildId: 385af9f0d9d37c5a47d71292f4697cf54735ec68)
+
+0x502000000018 is located 8 bytes inside of 16-byte region [0x502000000010,0x502000000020)
+freed by thread T0 here:
+    #0 0x7f677aeff5e8 in operator delete(void*, unsigned long) ../../../../src/libsanitizer/asan/asan_new_delete.cpp:164
+    #1 0x5ee4093a7315 in std::__new_allocator<int>::deallocate(int*, unsigned long) /usr/include/c++/13/bits/new_allocator.h:172
+    #2 0x5ee4093a7315 in std::allocator<int>::deallocate(int*, unsigned long) /usr/include/c++/13/bits/allocator.h:210
+    #3 0x5ee4093a7315 in std::allocator_traits<std::allocator<int> >::deallocate(std::allocator<int>&, int*, unsigned long) /usr/include/c++/13/bits/alloc_traits.h:517
+    #4 0x5ee4093a7315 in std::_Vector_base<int, std::allocator<int> >::_M_deallocate(int*, unsigned long) /usr/include/c++/13/bits/stl_vector.h:390
+    #5 0x5ee4093a7315 in void std::vector<int, std::allocator<int> >::_M_realloc_insert<int>(__gnu_cxx::__normal_iterator<int*, std::vector<int, std::allocator<int> > >, int&&) /usr/include/c++/13/bits/vector.tcc:519
+
+previously allocated by thread T0 here:
+    #0 0x7f677aefe548 in operator new(unsigned long) ../../../../src/libsanitizer/asan/asan_new_delete.cpp:95
+    #1 0x5ee4093a65ea in std::__new_allocator<int>::allocate(unsigned long, void const*) /usr/include/c++/13/bits/new_allocator.h:151
+    #2 0x5ee4093a65ea in std::allocator<int>::allocate(unsigned long) /usr/include/c++/13/bits/allocator.h:198
+    #3 0x5ee4093a65ea in std::allocator_traits<std::allocator<int> >::allocate(std::allocator<int>&, unsigned long) /usr/include/c++/13/bits/alloc_traits.h:482
+    #4 0x5ee4093a65ea in std::_Vector_base<int, std::allocator<int> >::_M_allocate(unsigned long) /usr/include/c++/13/bits/stl_vector.h:381
+    #5 0x5ee4093a65ea in void std::vector<int, std::allocator<int> >::_M_range_initialize<int const*>(int const*, int const*, std::forward_iterator_tag) /usr/include/c++/13/bits/stl_vector.h:1692
++ rustc --edition 2021 invalidate.rs -o inval_rs
+error[E0502]: cannot borrow `v` as mutable because it is also borrowed as immutable
+ --> invalidate.rs:6:13
+  |
+4 |     for x in &v {
+  |              --
+  |              |
+  |              immutable borrow occurs here
+  |              immutable borrow later used here
+5 |         if x % 2 == 0 {
+6 |             v.push(x * 10); // mutable borrow while the loop's shared borrow is alive
+  |             ^^^^^^^^^^^^^^ mutable borrow occurs here
+
+error: aborting due to previous error
+
+For more information about this error, try `rustc --explain E0502`.
++ rustc --edition 2021 fixes.rs -o fixes
++ ./fixes
+index loop : [1, 2, 3, 4, 20, 40]
+collect    : [1, 2, 3, 4, 20, 40]
+new vector : [1, 2, 3, 4, 20, 40]
++ rustc -O --edition 2021 --crate-type=lib --emit asm -C llvm-args=-x86-asm-syntax=intel alias.rs -o alias_rs.s
++ grep -A4 ^store_two: alias_rs.s
+store_two:
+	.cfi_startproc
+	mov	dword ptr [rdi], 1
+	mov	dword ptr [rsi], 2
+	mov	eax, 1
++ g++ -O2 -S -masm=intel -fno-asynchronous-unwind-tables alias.cpp -o alias_cpp.s
++ grep -A6 ^_Z9store_twoRiS_: alias_cpp.s
+_Z9store_twoRiS_:
+.LFB0:
+	.cfi_startproc
+	endbr64
+	mov	DWORD PTR [rdi], 1
+	mov	DWORD PTR [rsi], 2
+	mov	eax, DWORD PTR [rdi]
++ grep -A6 ^_Z18store_two_restrictRiS_: alias_cpp.s
+_Z18store_two_restrictRiS_:
+.LFB1:
+	.cfi_startproc
+	endbr64
+	mov	DWORD PTR [rdi], 1
+	mov	eax, 1
+	mov	DWORD PTR [rsi], 2
++ rustc --edition 2021 borrows.rs -o borrows
++ ./borrows
+two-phase  : [10, 20, 2]
+shared     : hi
+after push : hi!
++ rustc --edition 2021 --cfg mutmut borrows.rs -o borrows_bad
+error[E0499]: cannot borrow `s` as mutable more than once at a time
+  --> borrows.rs:20:18
+   |
+19 |         let m1 = &mut s;
+   |                  ------ first mutable borrow occurs here
+20 |         let m2 = &mut s;
+   |                  ^^^^^^ second mutable borrow occurs here
+21 |         m1.push('?');
+   |         -- first borrow later used here
+
+error: aborting due to previous error
+
+For more information about this error, try `rustc --explain E0499`.
++ rustc --edition 2021 --cfg scope borrows.rs -o borrows_bad
+error[E0597]: `x` does not live long enough
+  --> borrows.rs:31:17
+   |
+30 |             let x = 5;
+   |                 - binding `x` declared here
+31 |             r = &x;
+   |                 ^^ borrowed value does not live long enough
+32 |         }
+   |         - `x` dropped here while still borrowed
+33 |         println!("r = {}", r);
+   |                            - borrow later used here
+
+error: aborting due to previous error
+
+For more information about this error, try `rustc --explain E0597`.
++ rustc --edition 2021 longest.rs -o longest
++ ./longest
+inside : long string is long
++ rustc --edition 2021 --cfg nolife longest.rs -o longest_bad
+error[E0106]: missing lifetime specifier
+ --> longest.rs:9:33
+  |
+9 | fn longest(x: &str, y: &str) -> &str {
+  |               ----     ----     ^ expected named lifetime parameter
+  |
+  = help: this function's return type contains a borrowed value, but the signature does not say whether it is borrowed from `x` or `y`
+help: consider introducing a named lifetime parameter
+  |
+9 | fn longest<'a>(x: &'a str, y: &'a str) -> &'a str {
+  |           ++++     ++          ++          ++
+
+error: aborting due to previous error
+
+For more information about this error, try `rustc --explain E0106`.
++ rustc --edition 2021 --cfg short longest.rs -o longest_bad
+error[E0597]: `s2` does not live long enough
+  --> longest.rs:26:43
+   |
+25 |             let s2 = String::from("xyz");
+   |                 -- binding `s2` declared here
+26 |             result = longest(s1.as_str(), s2.as_str());
+   |                                           ^^ borrowed value does not live long enough
+27 |         }
+   |         - `s2` dropped here while still borrowed
+28 |         println!("outside: {}", result);
+   |                                 ------ borrow later used here
+
+error: aborting due to previous error
+
+For more information about this error, try `rustc --explain E0597`.
++ rustc --edition 2021 parser.rs -o parser
++ ./parser
+words: ["move", "borrow", "drop"]
+first: move
++ rustc --edition 2021 --cfg early parser.rs -o parser_bad
+error[E0597]: `owned` does not live long enough
+  --> parser.rs:51:37
+   |
+50 |             let owned = String::from("short lived");
+   |                 ----- binding `owned` declared here
+51 |             let mut p = Parser::new(&owned);
+   |                                     ^^^^^^ borrowed value does not live long enough
+52 |             w = p.next_word();
+53 |         }
+   |         - `owned` dropped here while still borrowed
+54 |         println!("{:?}", w);
+   |                          - borrow later used here
+
+error: aborting due to previous error
+
+For more information about this error, try `rustc --explain E0597`.
++ rustc --edition 2021 split.rs -o split
++ ./split
+hits 3 misses 1
+[6, 2, 3, 4, 5, 1]
++ rustc --edition 2021 --cfg oops split.rs -o split_bad
+error[E0499]: cannot borrow `a[_]` as mutable more than once at a time
+  --> split.rs:20:17
+   |
+19 |         let x = &mut a[0];
+   |                 --------- first mutable borrow occurs here
+20 |         let y = &mut a[5];
+   |                 ^^^^^^^^^ second mutable borrow occurs here
+21 |         std::mem::swap(x, y);
+   |                        - first borrow later used here
+   |
+   = help: consider using `.split_at_mut(position)` or similar method to obtain two mutable non-overlapping sub-slices
+   = help: consider using `.swap(index_1, index_2)` to swap elements at the specified indices
+
+error: aborting due to previous error
+
+For more information about this error, try `rustc --explain E0499`.
++ rustc --edition 2021 refcell.rs -o refcell
++ ./refcell
+borrowed: [1, 2, 3]
+after push: [1, 2, 3, 4]
+len while borrowed: 4
+thread 'main' panicked at refcell.rs:15:7:
+already borrowed: BorrowMutError
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
++ rm -f inval_cpp inval_asan inval_rs fixes alias_rs.s alias_cpp.s borrows borrows_bad longest longest_bad parser parser_bad split split_bad refcell

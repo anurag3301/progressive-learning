@@ -1,0 +1,77 @@
++ uname -r
+6.18.33.2-microsoft-standard-WSL2
++ gcc --version
++ head -1
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
++ gcc -O2 -Wall -Wno-unused-result fdtable.c -o fdtable
++ ./fdtable
++ cat
+a.txt -> fd 3, b.txt -> fd 4
+closed 3, c.txt -> fd 3 (the lowest free slot)
+0 -> /dev/null
+1 -> pipe:[32355]
+2 -> pipe:[32355]
+3 -> /tmp/sl_linux02_file_descriptors/c.txt
+4 -> /tmp/sl_linux02_file_descriptors/b.txt
+7 -> /dev/ptmx
++ gcc -O2 -Wall -Wno-unused-result offsets.c -o offsets
++ ./offsets
+open twice: fd 3 at offset 4, fd 4 at offset 2
+  two.txt contains "BBAA"
+dup:        fd 5 at offset 6, fd 6 at offset 6
+  dup.txt contains "AAAABB"
+fork:       parent's fd 8 is at offset 12 after the child wrote
+  fork.txt contains "child parent"
+O_APPEND:   fd 9 at offset 4, fd 10 at offset 6
+  log.txt contains "AAAABB"
+/proc/self/fdinfo/6:
+pos:	6
+flags:	0100001
+mnt_id:	82
+ino:	18124
++ gcc -O2 -Wall -Wno-unused-result cloexec.c -o cloexec
++ ./cloexec
++ cat
+keep=3  gone=4 (O_CLOEXEC)  dup(gone)=5
+FD_CLOEXEC: keep=0 gone=1 dup=0
+0 -> /dev/null
+1 -> pipe:[32358]
+2 -> pipe:[32358]
+3 -> /tmp/sl_linux02_file_descriptors/keep.txt
+5 -> /tmp/sl_linux02_file_descriptors/gone.txt
+7 -> /dev/ptmx
++ gcc -O2 -Wall -Wno-unused-result partial.c -o partial
++ ./partial
+read(4096) from a pipe holding 10 bytes -> 10
+pipe capacity (F_GETPIPE_SZ): 65536
+write(100000) to an empty non-blocking pipe -> 65536
+write again while it is full -> -1, errno=11 (Resource temporarily unavailable)
+write_all(100000) -> 100000
+reader got 100000 bytes in total
++ gcc -O2 -Wall leak.c -o leak
++ ulimit -n
+10240
++ ulimit -n 1024
++ ./leak
+RLIMIT_NOFILE: soft 1024, hard 1024
+opened 1020 fds, last open failed: errno=24 (Too many open files)
++ strace -f -e trace=openat,fcntl,dup2,close,write sh -c echo hi > out.txt
++ tail -n +5
+openat(AT_FDCWD, "out.txt", O_WRONLY|O_CREAT|O_TRUNC, 0666) = 3
+fcntl(1, F_DUPFD, 10)                   = 10
+close(1)                                = 0
+fcntl(10, F_SETFD, FD_CLOEXEC)          = 0
+dup2(3, 1)                              = 1
+close(3)                                = 0
+write(1, "hi\n", 3)                     = 3
+dup2(10, 1)                             = 1
+close(10)                               = 0
++++ exited with 0 +++
++ uname -r
++ H=/usr/src/linux-headers-6.18.33.2-microsoft-standard-WSL2/include/linux
++ grep -n -A7 ^struct fdtable { /usr/src/linux-headers-6.18.33.2-microsoft-standard-WSL2/include/linux/fdtable.h
+grep: /usr/src/linux-headers-6.18.33.2-microsoft-standard-WSL2/include/linux/fdtable.h: No such file or directory
++ grep -n -e ^struct file { -e f_pos; -e 	unsigned int		f_flags; -e f_mode; -e f_inode; /usr/src/linux-headers-6.18.33.2-microsoft-standard-WSL2/include/linux/fs.h
++ head -5
+grep: /usr/src/linux-headers-6.18.33.2-microsoft-standard-WSL2/include/linux/fs.h: No such file or directory
++ rm -f fdtable offsets cloexec partial leak a.txt b.txt c.txt two.txt dup.txt fork.txt log.txt keep.txt gone.txt out.txt

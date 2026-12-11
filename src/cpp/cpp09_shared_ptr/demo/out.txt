@@ -1,0 +1,113 @@
++ g++ --version
++ head -1
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
++ CXX=g++ -std=c++20 -O2 -Wall -Wextra
++ g++ -std=c++20 -O2 -Wall -Wextra counts.cpp -o counts
++ ./counts
+sizeof unique_ptr 8, shared_ptr 16, weak_ptr 16
+  Widget(1) constructed
+a            : use_count 1
+b = a        : use_count 2
+c = move(b)  : use_count 2, b is null
+after scope  : use_count 1
+weak w = a   : use_count 1, expired 0
+  Widget(1) destroyed
+a.reset()    : expired 1, lock() is null
++ g++ -std=c++20 -O0 -g inspect.cpp -o inspect
++ gdb -q -batch -ex set debuginfod enabled off -ex break 12 -ex run -ex p a -ex disable pretty-printer -ex p a -ex p *a._M_refcount._M_pi ./inspect
++ grep -E ^\$|_M_use_count|_M_weak_count
+$1 = std::shared_ptr<Widget> (use count 2, weak count 1) = {get() = 0x55555556c2c0}
+$2 = {<std::__shared_ptr<Widget, (__gnu_cxx::_Lock_policy)2>> = {<std::__shared_ptr_access<Widget, (__gnu_cxx::_Lock_policy)2, false, false>> = {<No data fields>}, _M_ptr = 0x55555556c2c0, _M_refcount = {_M_pi = 0x55555556c2b0}}, <No data fields>}
+$3 = {<std::_Mutex_base<(__gnu_cxx::_Lock_policy)2>> = {<No data fields>}, _vptr._Sp_counted_base = 0x555555558cd8 <vtable for std::_Sp_counted_ptr_inplace<Widget, std::allocator<void>, (__gnu_cxx::_Lock_policy)2>+16>, _M_use_count = 2, _M_weak_count = 2}
++ g++ -std=c++20 -O2 -Wall -Wextra alloc.cpp -o alloc
++ ./alloc
+shared_ptr<Big>(new Big):
+    operator new(1000) -> 0x5d7a177302c0
+    Big()
+    operator new(24) -> 0x5d7a177306b0
+    ~Big()
+    operator delete(0x5d7a177302c0, 1000)
+    operator delete(0x5d7a177306b0, 24)
+make_shared<Big>():
+    operator new(1016) -> 0x5d7a177306d0
+    Big()
+    ~Big()
+    operator delete(0x5d7a177306d0, 1016)
+make_shared<Big>() with a weak_ptr that outlives it:
+    operator new(1016) -> 0x5d7a177306d0
+    Big()
+    -- last shared_ptr goes away
+    ~Big()
+    -- weak_ptr goes away
+    operator delete(0x5d7a177306d0, 1016)
++ g++ -std=c++20 -O2 -Wall -Wextra cycle.cpp -o cycle
++ ./cycle
+p.use_count 2, c.use_count 2
+end of scope
++ valgrind --leak-check=full ./cycle
++ grep -E definitely lost|indirectly lost
++ sed s/^==[0-9]*== //
+128 (64 direct, 64 indirect) bytes in 1 blocks are definitely lost in loss record 2 of 2
+   definitely lost: 64 bytes in 1 blocks
+   indirectly lost: 64 bytes in 1 blocks
++ g++ -std=c++20 -O2 -Wall -Wextra -DWEAK cycle.cpp -o cycle_weak
++ ./cycle_weak
+p.use_count 1, c.use_count 2
+child sees parent p
+~Parent p
+~Child c
+end of scope
++ valgrind --leak-check=full ./cycle_weak
++ grep -E All heap blocks|definitely lost
++ sed s/^==[0-9]*== //
+All heap blocks were freed -- no leaks are possible
++ g++ -std=c++20 -O1 -g -fsanitize=address self.cpp -o self
++ ./self
++ grep -E ^s\.|~Session|ERROR|SUMMARY
+s.use_count 1, pending[0].use_count 1
+~Session
+~Session
+==4459==ERROR: AddressSanitizer: attempting free on address which was not malloc()-ed: 0x503000000050 in thread T0
+SUMMARY: AddressSanitizer: bad-free ../../../../src/libsanitizer/asan/asan_new_delete.cpp:164 in operator delete(void*, unsigned long)
++ g++ -std=c++20 -O1 -g -fsanitize=address -DFIXED self.cpp -o self_fixed
++ ./self_fixed
+s.use_count 2, pending[0].use_count 2
+~Session
++ g++ -std=c++20 -O2 -Wall -Wextra refcost.cpp -o refcost
++ ./refcost
+__libc_single_threaded = 1
+  by value     :  4.84 ns/call
+  by const ref :  1.21 ns/call
+__libc_single_threaded = 0
+  by value     :  9.60 ns/call
+  by const ref :  1.53 ns/call
++ ./refcost
+__libc_single_threaded = 1
+  by value     :  5.40 ns/call
+  by const ref :  1.25 ns/call
+__libc_single_threaded = 0
+  by value     :  9.71 ns/call
+  by const ref :  1.16 ns/call
++ g++ -std=c++20 -O2 -S -masm=intel -fno-asynchronous-unwind-tables -fcf-protection=none copy.cpp -o -
++ sed -n /^_Z4copyRKSt10shared_ptrIiE:/,/\.size/p
++ grep -vE ^\s*\.(p2align|size)
+_Z4copyRKSt10shared_ptrIiE:
+.LFB3348:
+	.cfi_startproc
+	movdqu	xmm0, XMMWORD PTR [rsi]
+	mov	rax, rdi
+	movups	XMMWORD PTR [rdi], xmm0
+	mov	rdx, QWORD PTR 8[rdi]
+	test	rdx, rdx
+	je	.L1
+	cmp	BYTE PTR __libc_single_threaded[rip], 0
+	je	.L3
+	add	DWORD PTR 8[rdx], 1
+	ret
+.L3:
+	lock add	DWORD PTR 8[rdx], 1
+.L1:
+	ret
+	.cfi_endproc
+.LFE3348:
++ rm -f counts inspect alloc cycle cycle_weak self self_fixed refcost

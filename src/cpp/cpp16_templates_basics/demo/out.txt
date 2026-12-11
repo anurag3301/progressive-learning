@@ -1,0 +1,64 @@
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+--- 1. instantiations as symbols
+0000000000000000 W Box<int>::get() const
+0000000000000000 W Box<int>::set(int)
+0000000000000000 W Box<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > >::get() const
+0000000000000000 W Box<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > >::~Box()
+0000000000000000 W Box<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > >::~Box()
+0000000000000000 W double max_of<double>(double, double)
+0000000000000000 W int max_of<int>(int, int)
+0000000000000000 W std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > max_of<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > >(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >)
+0000000000000000 W _Z6max_ofINSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEEET_S6_S6_
+0000000000000000 W _Z6max_ofIdET_S0_S0_
+0000000000000000 W _Z6max_ofIiET_S0_S0_
+7 2.5 pear 42 box
+sizeof(Buf<16>) = 16, sizeof(Buf<100>) = 100
+--- at -O2:
+0000000000000000 W std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator
+--- 2. members are instantiated only when used
+lazy: compiled and ran
+lazy.cpp: In instantiation of ‘void Box<T>::twice() [with T = NoPlus]’:
+lazy.cpp:16:12:   required from here
+lazy.cpp:8:34: error: no match for ‘operator+’ (operand types are ‘NoPlus’ and ‘NoPlus’)
+--- 3. the same instantiation in two translation units
+0000000000000000 W int max_of<int>(int, int)
+0000000000000000 W int max_of<int>(int, int)
+0000000000001169 W int max_of<int>(int, int)
+10 20
+  [ 1] .group            GROUP           0000000000000000 000040 000008 04     12   5  4
+  [ 6] .text._Z6max_ofIiET_S0_S0_ PROGBITS        0000000000000000 000068 000020 00 AXG  0   0  1
+  L (link order), O (extra OS processing required), G (group), T (TLS),
+                 U int max_of<int>(int, int)
+--- 4. a template defined in a .cpp file
+use_split.cpp:(.text+0xe): undefined reference to `int twice<int>(int)'
+collect2: error: ld returned 1 exit status
+split.o symbols: []
+42
+0000000000000000 W int twice<int>(int)
+--- 5. specializations
+Describe<int>:    some type
+Describe<bool>:   bool, specialized
+Describe<char*>:  a pointer
+Describe<int**>:  a pointer
+kind('x'):  generic
+kind(2.0):  double, specialized
+kind(7):    plain overload for int
+--- 6. deduction must agree
+deduce.cpp:6:18: error: no matching function for call to ‘max_of(int, double)’
+deduce.cpp:3:3: note: candidate: ‘template<class T> T max_of(T, T)’
+deduce.cpp:3:3: note:   template argument deduction/substitution failed:
+deduce.cpp:6:18: note:   deduced conflicting types for parameter ‘T’ (‘int’ and ‘double’)
+--- 7. two-phase lookup
+--- case 1
+twophase.cpp:8:5: error: there are no arguments to ‘helper’ that depend on a template parameter, so a declaration of ‘helper’ must be available [-fpermissive]
+twophase.cpp:8:5: note: (if you use ‘-fpermissive’, G++ will accept your code, but allowing the use of an undeclared name is deprecated)
+--- case 2
+twophase.cpp:19:16: error: there are no arguments to ‘g’ that depend on a template parameter, so a declaration of ‘g’ must be available [-fpermissive]
+twophase.cpp:19:16: note: (if you use ‘-fpermissive’, G++ will accept your code, but allowing the use of an undeclared name is deprecated)
+--- case 3
+twophase.cpp:28:5: error: need ‘typename’ before ‘C::const_iterator’ because ‘C’ is a dependent scope
+twophase.cpp:28:22: error: expected ‘;’ before ‘it’
+twophase.cpp:29:11: error: ‘it’ was not declared in this scope; did you mean ‘int’?
+case 4 (fixed): compiles and runs
+twophase.cpp:28:5: error: missing 'typename' prior to dependent type name 'C::const_iterator'
+1 error generated.
