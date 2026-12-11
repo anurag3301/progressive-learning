@@ -260,6 +260,9 @@ what I learned.
   - Wed: Rust.
   - Thu: crypto and security.
   - Fri: tooling and debugging, alternating with networking.
+- **Balance (2026-12-11):** no track should run far ahead of the others. When it does,
+  pause it and give the days to the tracks furthest behind until they catch up (PLAN-01
+  pauses C++ after cpp20 until every other track has 10 videos).
 - **DSA videos** are implemented in Rust and animated from the implementation's own trace
   (see the tutorial-video skill, "DSA track").
 - **Content of each video:**
