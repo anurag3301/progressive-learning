@@ -1,0 +1,1 @@
+Tools 03: Memory debugging (a leak and an off-by-one that a normal run hides, Valgrind memcheck and its leak kinds, A and V bits, AddressSanitizer and its shadow bytes, recover mode and LeakSanitizer, MSan for uninitialised reads, stack overruns memcheck misses, massif and ms_print, the cost of each)
