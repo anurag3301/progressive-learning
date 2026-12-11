@@ -1,0 +1,94 @@
+--- 1. firmware
+cat: /sys/class/dmi/id/bios_vendor: No such file or directory
+bios_vendor   
+cat: /sys/class/dmi/id/bios_version: No such file or directory
+bios_version  
+cat: /sys/class/dmi/id/sys_vendor: No such file or directory
+sys_vendor    
+cat: /sys/class/dmi/id/product_name: No such file or directory
+product_name  
+ls: cannot access '/sys/firmware/efi': No such file or directory
+--- 2. the bootloader: the command line GRUB passed (grub.cfg is root-only here)
+ls: cannot access '/boot/grub/grub.cfg': No such file or directory
+ls: cannot access '/boot/grub': No such file or directory
+
+initrd=\initrd.img WSL_ROOT_INIT=1 panic=-1 nr_cpus=12 hv_utils.timesync_implicit=1 console=hvc0 debug pty.legacy_count=0 WSL_ENABLE_CRASH_DUMP=1
+--- 3. what is in /boot
+--- 4. the kernel
+Linux version 6.18.33.2-microsoft-standard-WSL2 (root@f1bbfb
+[    0.000000] Linux version 6.18.33.2-microsoft-standard-WSL2 (root@f1bbfb02316b) (gcc (GCC) 13.2.0, GNU ld (GNU Binutils) 2.41) #1 SMP PREEMPT_DYNAMIC Thu Jun 18 21:54:43 UTC 2026
+0
+modules loaded now: 13
+--- 5. the initramfs
+/boot/initrd.img: cannot open `/boot/initrd.img' (No such file or directory)
+/usr/bin/unmkinitramfs: 64: cannot open /boot/initrd.img: No such file
+/usr/bin/unmkinitramfs: 57: cannot open /boot/initrd.img: No such file
+/usr/bin/unmkinitramfs: 38: cannot open /boot/initrd.img: No such file
+cpio: premature end of archive
+0
+/usr/bin/unmkinitramfs: 64: cannot open /boot/initrd.img: No such file
+/usr/bin/unmkinitramfs: 57: cannot open /boot/initrd.img: No such file
+/usr/bin/unmkinitramfs: 38: cannot open /boot/initrd.img: No such file
+cpio: premature end of archive
+/usr/bin/unmkinitramfs: 64: cannot open /boot/initrd.img: No such file
+/usr/bin/unmkinitramfs: 57: cannot open /boot/initrd.img: No such file
+/usr/bin/unmkinitramfs: 38: cannot open /boot/initrd.img: No such file
+cpio: premature end of archive
+0
+/usr/bin/unmkinitramfs: 64: cannot open /boot/initrd.img: No such file
+/usr/bin/unmkinitramfs: 57: cannot open /boot/initrd.img: No such file
+/usr/bin/unmkinitramfs: 38: cannot open /boot/initrd.img: No such file
+cpio: premature end of archive
+du: cannot access '/tmp/sl_arch05/temp/arch05_initrd/*': No such file or directory
+find: ‘/tmp/sl_arch05/temp/arch05_initrd/early’: No such file or directory
+find: ‘/tmp/sl_arch05/temp/arch05_initrd/early2’: No such file or directory
+find: ‘/tmp/sl_arch05/temp/arch05_initrd/early3’: No such file or directory
+find: ‘/tmp/sl_arch05/temp/arch05_initrd/early3’: No such file or directory
+early3: 0 files, 0 of them .ko.zst modules
+find: ‘/tmp/sl_arch05/temp/arch05_initrd/main’: No such file or directory
+find: ‘/tmp/sl_arch05/temp/arch05_initrd/main’: No such file or directory
+main: 0 files, 0 of them .ko.zst modules
+head: cannot open '/tmp/sl_arch05/temp/arch05_initrd/main/init' for reading: No such file or directory
+grep: /tmp/sl_arch05/temp/arch05_initrd/main/init: No such file or directory
+run.sh: 44: cannot open /tmp/sl_arch05/temp/arch05_initrd/main/init: No such file
+ lines in /init
+grep: /tmp/sl_arch05/temp/arch05_initrd/main/scripts/local: No such file or directory
+--- 6. PID 1 and PID 2
+lrwxrwxrwx /sbin/init -> ../lib/systemd/systemd
+    PID    PPID COMMAND
+      1       0 systemd
+      2       1 init-systemd(Ub
+systemd
+kernel threads under kthreadd: 3
+--- 7. systemd: how long it took
+Startup finished in 1.890s (userspace) 
+graphical.target reached after 1.876s in userspace.
+graphical.target
+The time when unit became active or started is printed after the "@" character.
+The time the unit took to start is printed after the "+" character.
+
+graphical.target @1.876s
+└─multi-user.target @1.876s
+  └─snapd.seeded.service @752ms +1.122s
+    └─basic.target @735ms
+      └─sockets.target @735ms
+        └─snapd.socket @703ms +32ms
+          └─sysinit.target @697ms
+            └─systemd-resolved.service @566ms +129ms
+              └─systemd-tmpfiles-setup.service @447ms +34ms
+                └─local-fs.target @439ms
+                  └─run-snapd-ns.mount @1.726s
+                    └─local-fs-pre.target @369ms
+                      └─systemd-tmpfiles-setup-dev.service @358ms +11ms
+1.122s snapd.seeded.service
+1.032s snapd.service
+ 627ms landscape-client.service
+ 329ms dev-sdd.device
+ 149ms wsl-pro.service
+ 140ms systemd-udev-trigger.service
+ 138ms user@1000.service
+ 129ms systemd-resolved.service
+16
+--- 8. when
+2026-12-11 07:28:53
+btime 1796974133
