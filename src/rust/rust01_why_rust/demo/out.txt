@@ -1,0 +1,170 @@
++ g++ --version
++ head -1
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
++ rustc --version
+rustc 1.75.0 (82e1608df 2023-12-21) (built from a source tarball)
++ g++ -std=c++20 -O2 -Wall -Wextra handle.cpp -o handle_cpp
++ ./handle_cpp
+open  a -> fd 3
+write a: 6
+write a: -1 (failed)
+write a: 9
+close a (fd 3)
+end of main
+close a (fd -1)
+close a (fd -1)
++ strace -e trace=openat,write,close -o trace_cpp.txt ./handle_cpp
++ sed -n /rust01_a/,$p trace_cpp.txt
++ grep -v write(1
+openat(AT_FDCWD, "/tmp/rust01_a.txt", O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC, 0644) = 3
+write(3, "hello\n", 6)                  = 6
+write(-1, "oops\n", 5)                  = -1 EBADF (Bad file descriptor)
+write(3, "consumed\n", 9)               = 9
+close(3)                                = 0
++++ exited with 0 +++
++ rustc -O --edition 2021 handle.rs -o handle_rs
++ ./handle_rs
+open  a -> fd 3
+write a: 6
+write a: 9
+close a (fd 3)
+end of main
++ strace -e trace=openat,write,close -o trace_rs.txt ./handle_rs
++ sed -n /rust01_a/,$p trace_rs.txt
+openat(AT_FDCWD, "/tmp/rust01_a.txt", O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC, 0666) = 3
+write(1, "open  a -> fd 3\n", 16)       = 16
+write(3, "hello\n", 6)                  = 6
+write(1, "write a: 6\n", 11)            = 11
+write(3, "consumed\n", 9)               = 9
+write(1, "write a: 9\n", 11)            = 11
+write(1, "close a (fd 3)\n", 15)        = 15
+close(3)                                = 0
+write(1, "end of main\n", 12)           = 12
++++ exited with 0 +++
++ rustc -O --edition 2021 --cfg oops handle.rs -o handle_oops
+error[E0382]: borrow of moved value: `a`
+  --> handle.rs:40:5
+   |
+36 |     let mut a = FileHandle::create("/tmp/rust01_a.txt", "a");
+   |         ----- move occurs because `a` has type `FileHandle`, which does not implement the `Copy` trait
+37 |     a.write("hello\n");
+38 |     let b = a; // move: `a` can no longer be used
+   |             - value moved here
+39 |     #[cfg(oops)]
+40 |     a.write("oops\n");
+   |     ^ value borrowed here after move
+
+error: aborting due to previous error
+
+For more information about this error, try `rustc --explain E0382`.
++ rustc --edition 2021 copy.rs -o copy_rs
++ ./copy_rs
+n=5 m=5
+p=Point { x: 1, y: 2 } q=Point { x: 1, y: 2 }
+t=heap text u=heap text
++ rustc --edition 2021 --cfg oops copy.rs -o copy_oops
+error[E0382]: borrow of moved value: `s`
+  --> copy.rs:23:15
+   |
+19 |     let s = String::from("heap text");
+   |         - move occurs because `s` has type `String`, which does not implement the `Copy` trait
+20 |     let t = s.clone(); // an explicit deep copy
+21 |     let u = s; // a move: s is gone
+   |             - value moved here
+22 |     #[cfg(oops)]
+23 |     println!("{s}");
+   |               ^^^ value borrowed here after move
+   |
+   = note: this error originates in the macro `$crate::format_args_nl` which comes from the expansion of the macro `println` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: consider cloning the value if the performance cost is acceptable
+   |
+21 |     let u = s.clone(); // a move: s is gone
+   |              ++++++++
+
+error: aborting due to previous error
+
+For more information about this error, try `rustc --explain E0382`.
++ rustc --edition 2021 borrow.rs -o borrow_rs
++ ./borrow_rs
+b b
+done
++ rustc --edition 2021 --cfg oops borrow.rs -o borrow_oops
+error[E0502]: cannot borrow `h` as mutable because it is also borrowed as immutable
+  --> borrow.rs:29:13
+   |
+28 |         let r3 = &h;
+   |                  -- immutable borrow occurs here
+29 |         log(&mut h, "two\n"); // mutable borrow while r3 is still alive
+   |             ^^^^^^ mutable borrow occurs here
+30 |         println!("{}", describe(r3));
+   |                                 -- immutable borrow later used here
+
+error: aborting due to previous error
+
+For more information about this error, try `rustc --explain E0502`.
++ rustc --edition 2021 dangle.rs -o dangle_rs
+error[E0515]: cannot return value referencing local variable `text`
+ --> dangle.rs:5:5
+  |
+5 |     text.lines().next().unwrap_or("")
+  |     ----^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |     |
+  |     returns a value referencing data owned by the current function
+  |     `text` is borrowed here
+
+error: aborting due to previous error
+
+For more information about this error, try `rustc --explain E0515`.
++ g++ -std=c++20 -O1 -g -Wall -Wextra dangle.cpp -o dangle_cpp
++ ./dangle_cpp
++ od -c
++ head -3
+0000000   9 300 362   m 005  \0  \0  \0 327 330   n 262   h 273 222 003
+0000020   n   t   u       2   4   .   0   4   .   3       L   T   S   "
+0000040  \n
++ g++ -std=c++20 -O1 -g -fsanitize=address dangle.cpp -o dangle_asan
++ ./dangle_asan
++ head -12
+=================================================================
+==4270==ERROR: AddressSanitizer: heap-use-after-free on address 0x514000000040 at pc 0x7ec7c7c7f05f bp 0x7ffed0215d90 sp 0x7ffed0215538
+READ of size 32 at 0x514000000040 thread T0
+    #0 0x7ec7c7c7f05e in fwrite ../../../../src/libsanitizer/sanitizer_common/sanitizer_common_interceptors.inc:1110
+    #1 0x7ec7c7956dc3 in std::basic_ostream<char, std::char_traits<char> >& std::__ostream_insert<char, std::char_traits<char> >(std::basic_ostream<char, std::char_traits<char> >&, char const*, long) (/lib/x86_64-linux-gnu/libstdc++.so.6+0x156dc3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 0x6135a17fb3bc in std::basic_ostream<char, std::char_traits<char> >& std::operator<< <char, std::char_traits<char> >(std::basic_ostream<char, std::char_traits<char> >&, std::basic_string_view<char, std::char_traits<char> >) /usr/include/c++/13/string_view:763
+    #3 0x6135a17fb3bc in main /tmp/sl_rust01_why_rust/dangle.cpp:17
+    #4 0x7ec7c742a1c9 in __libc_start_call_main ../sysdeps/nptl/libc_start_call_main.h:58
+    #5 0x7ec7c742a28a in __libc_start_main_impl ../csu/libc-start.c:360
+    #6 0x6135a17f95e4 in _start (/tmp/sl_rust01_why_rust/dangle_asan+0x25e4) (BuildId: 9b84f34b7a145be4fb0ea675f963343dd2a6022d)
+
+0x514000000040 is located 0 bytes inside of 401-byte region [0x514000000040,0x5140000001d1)
++ rustc --edition 2021 droporder.rs -o droporder_rs
++ ./droporder_rs
+drop local z
+end of main
+drop field first
+drop field second
+drop local y
+drop local x
++ g++ -std=c++20 -O2 -Wall droporder.cpp -o droporder_cpp
++ ./droporder_cpp
+end of main
+destroy field second
+destroy field first
+destroy local y
+destroy local x
++ rustc --edition 2021 dropcall.rs -o dropcall_rs
+error[E0040]: explicit use of destructor method
+  --> dropcall.rs:12:7
+   |
+12 |     n.drop(); // C++ lets you call a destructor; Rust does not
+   |       ^^^^ explicit destructor calls not allowed
+   |
+help: consider using `drop` function
+   |
+12 |     drop(n); // C++ lets you call a destructor; Rust does not
+   |     +++++ ~
+
+error: aborting due to previous error
+
+For more information about this error, try `rustc --explain E0040`.
++ rm -f handle_cpp handle_rs handle_oops copy_rs copy_oops borrow_rs borrow_oops dangle_rs dangle_cpp dangle_asan droporder_rs droporder_cpp dropcall_rs trace_cpp.txt trace_rs.txt /tmp/rust01_a.txt /tmp/rust01_b.txt

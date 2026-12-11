@@ -6,7 +6,8 @@ in this repo. Standard library only (any Python 3.9+), no build step.
 Discovers everything on every request, so new videos show up without a restart:
   * topics  = top-level folders of the repo that contain *.mp4 (cpp/, linux/, ...)
   * videos  = <topic>/<id>.mp4, titled from src/<topic>/<id>/TITLE, with
-              src/<topic>/<id>/transcript.md as the transcript
+              src/<topic>/<id>/transcript.md as the transcript and
+              src/<topic>/<id>/slides.md as the copyable code slides
   * plan    = plan/PLAN-*.md (weeks, days, video ids, titles, descriptions)
 Progress (watched flag + resume position) is kept in course/progress.json.
 """
@@ -69,6 +70,7 @@ def discover_videos():
                 "src": f"media/{d.name}/{f.name}", "poster": f"poster/{d.name}/{vid}.jpg",
                 "size": f.stat().st_size, "mtime": int(f.stat().st_mtime),
                 "transcript": (ROOT / "src" / d.name / vid / "transcript.md").exists(),
+                "slides": (ROOT / "src" / d.name / vid / "slides.md").exists(),
             }
     return out
 
@@ -264,9 +266,9 @@ class Handler(BaseHTTPRequestHandler):
         if m and m.group(1) not in SKIP_DIRS:
             f = poster_path(m.group(1), m.group(2))
             return self.send_file(f, "image/jpeg", "max-age=3600") if f else self.send_error(404)
-        m = re.match(r"^/api/transcript/([A-Za-z0-9_\-]+)/([A-Za-z0-9_\-]+)$", path)
+        m = re.match(r"^/api/(transcript|slides)/([A-Za-z0-9_\-]+)/([A-Za-z0-9_\-]+)$", path)
         if m:
-            f = self.safe(ROOT / "src", m.group(1), m.group(2), "transcript.md")
+            f = self.safe(ROOT / "src", m.group(2), m.group(3), m.group(1) + ".md")
             if not f:
                 return self.send_error(404)
             body = f.read_bytes()

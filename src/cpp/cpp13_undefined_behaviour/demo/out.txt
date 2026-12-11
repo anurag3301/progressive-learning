@@ -1,0 +1,195 @@
++ g++ --version
++ head -1
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
++ head -1
++ clang++ --version
+Ubuntu clang version 18.1.3 (1ubuntu1)
++ g++ -O0 loop.cpp -o loop
++ ./loop
+0
+1000000000
+2000000000
+-1294967296
++ g++ -O2 loop.cpp -o loop
+loop.cpp: In function ‘int main()’:
+loop.cpp:6:40: warning: iteration 3 invokes undefined behavior [-Waggressive-loop-optimizations]
+    6 |         std::cout << i * 1000000000 << '\n';
+      |                                        ^~~~
+loop.cpp:5:23: note: within this loop
+    5 |     for (int i = 0; i < 4; ++i)
+      |                     ~~^~~
++ timeout 1 ./loop
++ head -8
+0
+1000000000
+2000000000
+-1294967296
+-294967296
+705032704
+1705032704
+-1589934592
++ timeout 2 ./loop
++ echo exit status 124
+exit status 124
++ g++ -O2 -S -o - loop.cpp
++ grep -A40 ^main:
++ grep -v -e cfi -e ^\.LFB -e endbr
+main:
+	pushq	%r12
+	pushq	%rbp
+	leaq	_ZSt4cout(%rip), %rbp
+	pushq	%rbx
+	xorl	%ebx, %ebx
+	subq	$16, %rsp
+	movq	%fs:40, %rax
+	movq	%rax, 8(%rsp)
+	xorl	%eax, %eax
+	leaq	7(%rsp), %r12
+.L4:
+	movq	%rbp, %rdi
+	movl	%ebx, %esi
+	call	_ZNSolsEi@PLT
+	movb	$10, 7(%rsp)
+	movq	%rax, %rdi
+	movq	(%rax), %rax
+	movq	-24(%rax), %rax
+	cmpq	$0, 16(%rdi,%rax)
+	je	.L2
+	movl	$1, %edx
+	movq	%r12, %rsi
+	call	_ZSt16__ostream_insertIcSt11char_traitsIcEERSt13basic_ostreamIT_T0_ES6_PKS3_l@PLT
+.L3:
+	addl	$1000000000, %ebx
+	jmp	.L4
+	.p2align 4,,10
+	.p2align 3
+.L2:
+	movl	$10, %esi
++ clang++ -O2 loop.cpp -o loop
++ ./loop
+0
+1000000000
+2000000000
+-1294967296
++ g++ -O2 -fwrapv loop.cpp -o loop
++ ./loop
+0
+1000000000
+2000000000
+-1294967296
++ g++ -O0 check.cpp -o check
++ ./check
+will_overflow(INT_MAX) = 0
++ g++ -O2 check.cpp -o check
++ ./check
+will_overflow(INT_MAX) = 0
++ objdump -d --no-show-raw-insn -C check
++ grep -A3 <will_overflow(int)>:
+0000000000001180 <will_overflow(int)>:
+    1180:	endbr64
+    1184:	xor    %eax,%eax
+    1186:	ret
++ g++ -O2 -c nullcheck.cpp -o nullcheck.o
++ objdump -d --no-show-raw-insn -C nullcheck.o
++ grep -A3 <read_or_default(int\*)>:
+0000000000000000 <read_or_default(int*)>:
+   0:	endbr64
+   4:	mov    (%rdi),%eax
+   6:	ret
++ g++ -O2 -fno-delete-null-pointer-checks -c nullcheck.cpp -o nullcheck.o
++ objdump -d --no-show-raw-insn -C nullcheck.o
++ grep -A8 <read_or_default(int\*)>:
+0000000000000000 <read_or_default(int*)>:
+   0:	endbr64
+   4:	test   %rdi,%rdi
+   7:	mov    $0xffffffff,%eax
+   c:	cmovne (%rdi),%eax
+   f:	ret
+
+Disassembly of section .text.startup:
+
++ g++ -O0 bounds.cpp -o bounds
++ ./bounds
+exists(42) = 0
++ g++ -O2 bounds.cpp -o bounds
++ ./bounds
+exists(42) = 1
++ objdump -d --no-show-raw-insn -C bounds
++ grep -A3 <exists(int)>:
+0000000000001180 <exists(int)>:
+    1180:	endbr64
+    1184:	mov    $0x1,%eax
+    1189:	ret
++ clang++ -O2 bounds.cpp -o bounds
++ ./bounds
+exists(42) = 0
++ g++ -O0 noreturn.cpp -o noreturn
+noreturn.cpp: In function ‘int sign(int)’:
+noreturn.cpp:8:1: warning: control reaches end of non-void function [-Wreturn-type]
+    8 | }
+      | ^
++ ./noreturn
+sign(5) = 1
+Illegal instruction (core dumped)
++ g++ -O2 noreturn.cpp -o noreturn
++ ./noreturn
+sign(5) = 1
+sign(0) = -1
++ objdump -d --no-show-raw-insn -C noreturn
++ grep -A6 <sign(int)>:
+00000000000011d0 <sign(int)>:
+    11d0:	endbr64
+    11d4:	xor    %eax,%eax
+    11d6:	test   %edi,%edi
+    11d8:	setg   %al
+    11db:	lea    -0x1(%rax,%rax,1),%eax
+    11df:	ret
++ g++ -O2 lifetime.cpp -o lifetime
++ ./lifetime
+*first = -859299633
++ g++ -O1 -g -fsanitize=address lifetime.cpp -o lifetime
++ ./lifetime
++ grep -E ERROR|READ|lifetime.cpp|freed by|realloc_insert|SUMMARY
+==2113==ERROR: AddressSanitizer: heap-use-after-free on address 0x502000000010 at pc 0x5b5b2958f946 bp 0x7ffcbcd2ff50 sp 0x7ffcbcd2ff40
+READ of size 4 at 0x502000000010 thread T0
+    #0 0x5b5b2958f945 in main /tmp/sl_cpp13_undefined_behaviour/lifetime.cpp:9
+freed by thread T0 here:
+    #4 0x5b5b2958ff0f in void std::vector<int, std::allocator<int> >::_M_realloc_insert<int>(__gnu_cxx::__normal_iterator<int*, std::vector<int, std::allocator<int> > >, int&&) /usr/include/c++/13/bits/vector.tcc:519
+    #6 0x5b5b2958f54e in main /tmp/sl_cpp13_undefined_behaviour/lifetime.cpp:6
+SUMMARY: AddressSanitizer: heap-use-after-free /tmp/sl_cpp13_undefined_behaviour/lifetime.cpp:9 in main
++ g++ -std=c++20 -c constexpr_ub.cpp -o /dev/null
+constexpr_ub.cpp:7:29: error: non-constant condition for static assertion
+    7 | static_assert(next(INT_MAX) > 0);     // overflow: compile error, not a silent wrap
+      |               ~~~~~~~~~~~~~~^~~
+constexpr_ub.cpp:7:19:   in ‘constexpr’ expansion of ‘next(2147483647)’
+constexpr_ub.cpp:7:29: error: overflow in constant expression [-fpermissive]
++ g++ -O2 -fsanitize=undefined loop.cpp -o loop
++ ./loop
+loop.cpp:6:40: runtime error: signed integer overflow: 3 * 1000000000 cannot be represented in type 'int'
+0
+1000000000
+2000000000
+-1294967296
++ g++ -O2 -fsanitize=undefined check.cpp -o check
++ ./check
+check.cpp:6:14: runtime error: signed integer overflow: 2147483647 + 1 cannot be represented in type 'int'
+will_overflow(INT_MAX) = 1
++ g++ -O2 -fsanitize=undefined bounds.cpp -o bounds
++ ./bounds
++ head -2
+bounds.cpp:8:20: runtime error: index 4 out of bounds for type 'int [4]'
+bounds.cpp:8:20: runtime error: load of address 0x5cc57804a050 with insufficient space for an object of type 'int'
++ g++ -O2 -fsanitize=undefined noreturn.cpp -o noreturn
++ ./noreturn
+sign(5) = 1
+noreturn.cpp:4:31: runtime error: execution reached the end of a value-returning function without returning a value
++ g++ -O2 -fsanitize=undefined -fno-sanitize-recover=all check.cpp -o check
++ ./check
+check.cpp:6:14: runtime error: signed integer overflow: 2147483647 + 1 cannot be represented in type 'int'
++ echo exit status 1
+exit status 1
++ g++ -O2 -Wall fixed.cpp -o fixed
++ ./fixed
+cmp=1 builtin=1 unsigned=1
+UINT_MAX + 1 = 0
++ rm -f loop check nullcheck.o bounds noreturn lifetime fixed

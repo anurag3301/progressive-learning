@@ -1,0 +1,137 @@
++ g++ --version
++ head -1
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
++ g++ -std=c++20 -O2 -Wall collapse.cpp -o collapse
++ ./collapse
+void show(T&&) [with T = int&]
+void show(T&&) [with T = const int&]
+void show(T&&) [with T = int]
+void show(T&&) [with T = int]
+all four collapsing rules hold
++ g++ -std=c++20 -O2 -Wall forward.cpp -o forward
++ ./forward
+  ctor(a)
+no_forward(a):
+  copy(a)
+no_forward(Tracer("t1")):
+  ctor(t1)
+  copy(t1)
+with_forward(a):
+  copy(a)
+with_forward(Tracer("t2")):
+  ctor(t2)
+  move(t2)
+always_move(a):
+  move(a)
+a.name is now ""
++ g++ -std=c++20 -O2 -Wall make_logged.cpp -o make_logged
++ ./make_logged
+  ctor(ada)
+std::unique_ptr<_Tp> make_logged(Args&& ...) [with T = Order; Args = {Tracer&, std::vector<int, std::allocator<int> >&}]
+  copy(ada)
+  move(ada)
+  Order(ada, 2 items)
+  ctor(linus)
+std::unique_ptr<_Tp> make_logged(Args&& ...) [with T = Order; Args = {Tracer, std::vector<int, std::allocator<int> >}]
+  move(linus)
+  move(linus)
+  Order(linus, 4 items)
+std::unique_ptr<_Tp> make_logged(Args&& ...) [with T = Tracer; Args = {const char (&)[7]}]
+  ctor(direct)
+make_unforwarded<Order>(Tracer("grace"), ...):
+  ctor(grace)
+  copy(grace)
+  move(grace)
+  Order(grace, 1 items)
++ g++ -std=c++20 -O2 -Wall emplace.cpp -o emplace
++ ./emplace
+push_back(Tracer("a")):
+  ctor(a)
+  move(a)
+emplace_back("b"):
+  ctor(b)
+Tracer c("c"):
+  ctor(c)
+push_back(c):
+  copy(c)
+emplace_back(c):
+  copy(c)
+emplace_back(std::move(c)):
+  move(c)
+push_back("e"):
+  ctor(e)
+  move(e)
++ g++ -std=c++20 -O2 -Wall explicit.cpp -o explicit
++ ./explicit
+vv[0].size() = 10, vv[0][9] = 0
++ g++ -std=c++20 -fsyntax-only -DPUSH explicit.cpp
++ grep error
++ head -2
+explicit.cpp:10:17: error: no matching function for call to ‘std::vector<std::vector<int> >::push_back(int)’
+   10 |     vv.push_back(10);           // error: no implicit conversion from int
++ g++ -std=c++20 -O2 -Wall twice.cpp -o twice
++ ./twice
+names[0] = "a name long enough for the heap"   audit[0] = "a name long enough for the heap"
+names[1] = "another long name, on the heap"   audit[1] = ""
++ g++ -std=c++20 -fsyntax-only not_forwarding.cpp
++ grep -E error|note
++ head -4
+not_forwarding.cpp:16:11: error: cannot bind rvalue reference of type ‘std::__cxx11::basic_string<char>&&’ to lvalue of type ‘std::string’ {aka ‘std::__cxx11::basic_string<char>’}
+   16 |     b.set(s);                     // error: s is an lvalue
+not_forwarding.cpp:9:18: note:   initializing argument 1 of ‘void Box<T>::set(T&&) [with T = std::__cxx11::basic_string<char>]’
++ g++ -std=c++20 -fsyntax-only hijack.cpp
++ grep -E error|required from
++ head -4
+hijack.cpp:21:17:   required from here
+hijack.cpp:13:30: error: no matching function for call to ‘std::__cxx11::basic_string<char>::basic_string(Person&)’
+/usr/include/c++/13/bits/basic_string.h:792:30:   required from ‘Person::Person(S&&) [with S = Person&]’
+hijack.cpp:21:17:   required from here
++ g++ -std=c++20 -fsyntax-only -DFIXED hijack.cpp
++ echo hijack.cpp -DFIXED: compiles
+hijack.cpp -DFIXED: compiles
++ g++ -std=c++20 -fsyntax-only braced.cpp
++ grep -E error|deduce
++ head -6
+braced.cpp:8:50: error: no matching function for call to ‘make_unique<std::vector<int, std::allocator<int> > >(<brace-enclosed initializer list>)’
+/usr/include/c++/13/bits/unique_ptr.h:1053:11: error: no type named ‘__array’ in ‘struct std::__detail::_MakeUniq<std::vector<int> >’
+/usr/include/c++/13/bits/unique_ptr.h:1055:11: error: no type named ‘__invalid_type’ in ‘struct std::__detail::_MakeUniq<std::vector<int> >’
++ grep -n -B2 -A6 forward(typename std::remove_reference<_Tp>::type& __t) /usr/include/c++/13/bits/move.h
+68-    _GLIBCXX_NODISCARD
+69-    constexpr _Tp&&
+70:    forward(typename std::remove_reference<_Tp>::type& __t) noexcept
+71-    { return static_cast<_Tp&&>(__t); }
+72-
+73-  /**
+74-   *  @brief  Forward an rvalue.
+75-   *  @return The parameter cast to the specified type.
+76-   *
++ grep -n -B1 -A4 ^    make_unique(_Args&&... __args) /usr/include/c++/13/bits/unique_ptr.h
+1068-    inline __detail::__unique_ptr_t<_Tp>
+1069:    make_unique(_Args&&... __args)
+1070-    { return unique_ptr<_Tp>(new _Tp(std::forward<_Args>(__args)...)); }
+1071-
+1072-  /** Create an array owned by a `unique_ptr`.
+1073-   *  @tparam _Tp An array type of unknown bound, such as `U[]`.
++ grep -n -A16 ^      vector<_Tp, _Alloc>::$ /usr/include/c++/13/bits/vector.tcc
++ sed -n 1,20p
+111:      vector<_Tp, _Alloc>::
+112-      emplace_back(_Args&&... __args)
+113-      {
+114-	if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage)
+115-	  {
+116-	    _GLIBCXX_ASAN_ANNOTATE_GROW(1);
+117-	    _Alloc_traits::construct(this->_M_impl, this->_M_impl._M_finish,
+118-				     std::forward<_Args>(__args)...);
+119-	    ++this->_M_impl._M_finish;
+120-	    _GLIBCXX_ASAN_ANNOTATE_GREW(1);
+121-	  }
+122-	else
+123-	  _M_realloc_insert(end(), std::forward<_Args>(__args)...);
+124-#if __cplusplus > 201402L
+125-	return back();
+126-#endif
+127-      }
+--
+296:      vector<_Tp, _Alloc>::
+297-      _M_assign_aux(_InputIterator __first, _InputIterator __last,
++ rm -f collapse forward make_logged emplace explicit twice

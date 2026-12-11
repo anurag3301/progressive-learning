@@ -1,0 +1,101 @@
++ g++ --version
++ head -1
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
++ CXX=g++ -std=c++20 -O0 -g -Wall -Wextra
++ g++ -std=c++20 -O0 -g -Wall -Wextra traits.cpp -o traits
++ ./traits
+Plain      copy 1  move 1  nothrow-move 1  copy= 1  move= 1
+HasDtor    copy 1  move 1  nothrow-move 0  copy= 1  move= 1
+HasMove    copy 0  move 1  nothrow-move 1  copy= 0  move= 0
+HasUnique  copy 0  move 1  nothrow-move 1  copy= 0  move= 1
+Plain   after move: source size 0
+HasDtor after move: source size 40
++ g++ -std=c++20 -O0 -g -Wall -Wextra -DTRY_COPY traits.cpp -o traits_err
++ grep -E error|note
++ head -6
+traits.cpp:41:18: error: use of deleted function ‘constexpr HasMove::HasMove(const HasMove&)’
+traits.cpp:10:8: note: ‘constexpr HasMove::HasMove(const HasMove&)’ is implicitly declared as deleted because ‘HasMove’ declares a move constructor or move assignment operator
++ g++ -std=c++20 -O0 -g -Wall -Wextra -Wdeprecated-copy-dtor -c traits.cpp -o /dev/null
++ grep -E warning|note
++ head -4
+traits.cpp:35:29: warning: implicitly-declared ‘constexpr HasDtor::HasDtor(const HasDtor&)’ is deprecated [-Wdeprecated-copy-dtor]
+traits.cpp:9:33: note: because ‘HasDtor’ has user-provided ‘HasDtor::~HasDtor()’
++ g++ -std=c++20 -O0 -g -Wall -Wextra fd_naive.cpp -o fd_naive
++ ./fd_naive
+a=3 b=3
+close(3) failed: Bad file descriptor
++ strace -e trace=openat,close ./fd_naive
++ sed -n /dev\/null/,$p
+openat(AT_FDCWD, "/dev/null", O_RDONLY) = 3
+close(3)                                = 0
+close(3)                                = -1 EBADF (Bad file descriptor)
++++ exited with 0 +++
++ ./fd_naive reuse
+a=3 b=3
+other file got fd 3
+read(other) failed: Bad file descriptor
++ strace -e trace=openat,close,read ./fd_naive reuse
++ sed -n /dev\/null/,$p
+openat(AT_FDCWD, "/dev/null", O_RDONLY) = 3
+close(3)                                = 0
+openat(AT_FDCWD, "/etc/hostname", O_RDONLY) = 3
+close(3)                                = 0
+read(3, 0x7ffc6780d1e0, 1)              = -1 EBADF (Bad file descriptor)
++++ exited with 0 +++
++ g++ -std=c++20 -O0 -g -Wall -Wextra fd_three.cpp -o fd_three
++ ./fd_three
+a=3 b=4 c=6
++ strace -e trace=openat,dup,close ./fd_three
++ sed -n /dev\/null/,$p
+openat(AT_FDCWD, "/dev/null", O_RDONLY) = 3
+dup(3)                                  = 4
+openat(AT_FDCWD, "/etc/hostname", O_RDONLY) = 5
+dup(3)                                  = 6
+close(5)                                = 0
+close(6)                                = 0
+close(4)                                = 0
+close(3)                                = 0
++++ exited with 0 +++
++ g++ -std=c++20 -O0 -g -Wall -Wextra fd_five.cpp -o fd_five
++ ./fd_five
+nothrow move: 1
+after move: a=-1 b=3
+v[0]=3 v[1]=4
++ strace -e trace=openat,dup,close ./fd_five
++ sed -n /dev\/null/,$p
+openat(AT_FDCWD, "/dev/null", O_RDONLY) = 3
+openat(AT_FDCWD, "/etc/hostname", O_RDONLY) = 4
+close(3)                                = 0
+close(4)                                = 0
++++ exited with 0 +++
++ g++ -std=c++20 -O0 -g -Wall -Wextra -DMOVE_NOEXCEPT= fd_five.cpp -o fd_five_throwing
++ ./fd_five_throwing
+nothrow move: 0
+after move: a=-1 b=3
+v[0]=5 v[1]=4
++ strace -e trace=openat,dup,close ./fd_five_throwing
++ sed -n /dev\/null/,$p
+openat(AT_FDCWD, "/dev/null", O_RDONLY) = 3
+openat(AT_FDCWD, "/etc/hostname", O_RDONLY) = 4
+dup(3)                                  = 5
+close(3)                                = 0
+close(5)                                = 0
+close(4)                                = 0
++++ exited with 0 +++
++ g++ -std=c++20 -O0 -g -Wall -Wextra fd_zero.cpp -o fd_zero
++ ./fd_zero
+a.fd=-1 b.fd=3
+sizeof(UniqueFd)=4 sizeof(int)=4
++ strace -e trace=openat,close ./fd_zero
++ sed -n /dev\/null/,$p
+openat(AT_FDCWD, "/dev/null", O_RDONLY) = 3
+close(3)                                = 0
++++ exited with 0 +++
++ g++ -std=c++20 -O0 -g -Wall -Wextra -DTRY_COPY fd_zero.cpp -o fd_zero_err
++ grep -E error|note
++ head -6
+fd_zero.cpp:37:16: error: use of deleted function ‘Logger::Logger(const Logger&)’
+fd_zero.cpp:24:8: note: ‘Logger::Logger(const Logger&)’ is implicitly deleted because the default definition would be ill-formed:
+fd_zero.cpp:24:8: error: use of deleted function ‘std::unique_ptr<_Tp, _Dp>::unique_ptr(const std::unique_ptr<_Tp, _Dp>&) [with _Tp = int; _Dp = FdCloser]’
+/usr/include/c++/13/bits/unique_ptr.h:522:7: note: declared here
++ rm -f traits traits_err fd_naive fd_three fd_five fd_five_throwing fd_zero fd_zero_err

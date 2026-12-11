@@ -1,0 +1,72 @@
+==> out/env.txt <==
+6.18.33.2-microsoft-standard-WSL2
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+==> out/forkbasic.txt <==
+before fork: pid=1408
+child : fork returned 0, pid=1410 ppid=1408, x=11 at 0x5dfc57b4a010
+parent: fork returned 1410, pid=1408, x=10 at 0x5dfc57b4a010
+==> out/buffer.txt <==
+$ ./buffer          # stdout is a terminal
+hello from 1413
+$ ./buffer | cat    # stdout is a pipe
+hello from 1415
+hello from 1415
+==> out/cow.txt <==
+parent: 256 MiB touched = 65536 pages of 4096 bytes
+child : fork took 5.24 ms
+child : 1st write pass -> 65536 page faults, 226.9 ms
+child : 2nd write pass -> 0 page faults, 1.1 ms
+parent: buf[0] is still 1
+==> out/zombie.txt <==
+child 1423 has exited, the parent has not waited:
+    PID    PPID STAT COMMAND
+   1421    1368 S+   zombie
+   1423    1421 Z+   zombie
+   1426    1421 S+   sh
+waitpid -> exit code 7. After the wait:
+    PID    PPID STAT COMMAND
+   1421    1368 S+   zombie
+   1428    1421 S+   sh
+==> out/orphan.txt <==
+$ ./orphan | cat
+grandparent: pid=1430
+grandchild : ppid=1432 (the middle process)
+grandchild : 1432 is gone, ppid=1124 (Relay(1125))
+grandparent: waitpid(-1, WNOHANG) -> -1
+$ ./orphan sub | cat
+grandparent: pid=1461
+grandchild : ppid=1463 (the middle process)
+grandchild : 1463 is gone, ppid=1461 (orphan)
+grandparent: waitpid(-1, WNOHANG) -> 1464
+==> out/status.txt <==
+exit(3)    status 0x0300: exited, code 3
+exit(258)  status 0x0200: exited, code 2
+NULL read  status 0x008b: signal 11 (Segmentation fault)
+SIGKILL    status 0x0009: signal 9 (Killed)
+==> out/minish.txt <==
+minish$ hello world
+[pid 1478 exited with 0]
+minish$ ls: cannot access '/nope': No such file or directory
+/etc
+[pid 1479 exited with 2]
+minish$ minish: nosuchcmd: No such file or directory
+[pid 1480 exited with 127]
+minish$ [pid 1481 killed by signal 15]
+minish$ 
+==> out/strace.txt <==
+execve("./minish", ["./minish"], 0x7fff3d506a08 /* 22 vars */) = 0
+minish$ clone(child_stack=NULL, flags=CLONE_CHILD_CLEARTID|CLONE_CHILD_SETTID|SIGCHLDstrace: Process 1490 attached
+, child_tidptr=0x712b4d496a10) = 1490
+[pid  1489] wait4(1490,  <unfinished ...>
+[pid  1490] execve("/usr/local/sbin/true", ["true"], 0x7ffc7e7a03f8 /* 22 vars */) = -1 ENOENT (No such file or directory)
+[pid  1490] execve("/usr/local/bin/true", ["true"], 0x7ffc7e7a03f8 /* 22 vars */) = -1 ENOENT (No such file or directory)
+[pid  1490] execve("/usr/sbin/true", ["true"], 0x7ffc7e7a03f8 /* 22 vars */) = -1 ENOENT (No such file or directory)
+[pid  1490] execve("/usr/bin/true", ["true"], 0x7ffc7e7a03f8 /* 22 vars */) = 0
+[pid  1490] exit_group(0)               = ?
+[pid  1490] +++ exited with 0 +++
+<... wait4 resumed>[{WIFEXITED(s) && WEXITSTATUS(s) == 0}], 0, NULL) = 1490
+--- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=1490, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+[pid 1490 exited with 0]
+minish$ 
+exit_group(0)                           = ?
++++ exited with 0 +++
