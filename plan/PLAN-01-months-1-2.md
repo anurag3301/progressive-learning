@@ -107,11 +107,11 @@ data structures & algorithms 8, tools 5, networking 5.
 ## Week 5: generic code and errors
 **Mon**
 - [x] `cpp19_concepts`: **Concepts.** `requires` clauses, standard concepts, much better error messages. Demo: constrain a generic `checksum()` and compare the error messages.
-- [ ] `linux05_pipes_ipc`: **Pipes, FIFOs and an IPC overview.** Pipe buffers, `SIGPIPE`, a tour of IPC options. Demo: `ls | wc` built by hand.
+- [x] `linux05_pipes_ipc`: **Pipes, FIFOs and an IPC overview.** Pipe buffers, `SIGPIPE`, a tour of IPC options. Demo: `ls | wc` built by hand.
 
 **Tue**
-- [ ] `cpp20_variadic_templates`: **Variadic templates and fold expressions.** Parameter packs, `sizeof...`, folds. Demo: a type-safe `log(fmt, args...)`.
-- [ ] `arch05_linux_boot`: **How a Linux system boots.** Boot ROM, bootloader, kernel, initramfs, init/systemd. Demo: annotated boot logs (builds on my BSP work).
+- [x] `cpp20_variadic_templates`: **Variadic templates and fold expressions.** Parameter packs, `sizeof...`, folds. Demo: a type-safe `log(fmt, args...)`.
+- [x] `arch05_linux_boot`: **How a Linux system boots.** Boot ROM, bootloader, kernel, initramfs, init/systemd. Demo: annotated boot logs (builds on my BSP work).
 
 **Wed**
 - [ ] `cpp21_exceptions`: **How exceptions work.** Throwing, unwinding tables (the zero-cost model), exception safety guarantees. Demo: `readelf --debug-dump=frames` and the cost of a throw.
