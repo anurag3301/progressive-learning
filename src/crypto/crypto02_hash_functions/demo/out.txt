@@ -1,0 +1,63 @@
++ sha256sum --version
++ head -1
+sha256sum (GNU coreutils) 9.4
++ openssl version
+OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)
++ python3 --version
+Python 3.12.3
++ cat order.txt
+pay 100 EUR to alice
++ sha256sum order.txt
+02d442291398a9e337df70ada77491c894253bed6d7f13a8b8066f890df88cb1  order.txt
++ printf pay 100 EUR to alice\n
++ sha256sum
+02d442291398a9e337df70ada77491c894253bed6d7f13a8b8066f890df88cb1  -
++ head -c 100000000 /dev/zero
++ sha256sum
+a993f8c574e0fea8c1cdcbcd9408d9e2e107ee6e4d120edcfa11decd53fa0cae  -
++ sha256sum
++ printf 
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  -
++ openssl dgst -sha256 order.txt
+SHA2-256(order.txt)= 02d442291398a9e337df70ada77491c894253bed6d7f13a8b8066f890df88cb1
++ python3 avalanche.py pay 100 EUR to alice
+'pay 100 EUR to alice'   744f935ce1d0f599db2b5476b9d805e715f8fa77045c2653ebfa7e69e17e0e94
+'pay 100 EUR to alicd'   dc5c8d481b96261f8e51ba26e2b2e19004838576d9b07e49fc944999e45a93a4
+input bits changed : 1 of 160
+output bits changed: 127 of 256
+10,000 random single-bit flips: mean 128.05, min 97, max 157
++ python3 sha256.py abc
+message      : 3 bytes
+padding      : 61 bytes = 80, 52 x 00, length 0000000000000018 (24 bits)
+blocks       : 1 x 64 bytes
+chain 0 (IV) : 6a09e667 bb67ae85 3c6ef372 a54ff53a 510e527f 9b05688c 1f83d9ab 5be0cd19
+chain 1      : ba7816bf 8f01cfea 414140de 5dae2223 b00361a3 96177a9c b410ff61 f20015ad
+digest       : ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+hashlib      : ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
++ python3 sha256.py pay 100 EUR to alice, and this line is long enough for two blocks
+message      : 65 bytes
+padding      : 63 bytes = 80, 54 x 00, length 0000000000000208 (520 bits)
+blocks       : 2 x 64 bytes
+chain 0 (IV) : 6a09e667 bb67ae85 3c6ef372 a54ff53a 510e527f 9b05688c 1f83d9ab 5be0cd19
+chain 1      : 512a3655 60bc7a31 4b8c1ab6 de4b266e 76e06ca3 c2b49968 e0136718 ec52d1a1
+chain 2      : cf765b05 9f2d66ae 866a1679 ca318364 79405a88 bcd71928 71d6ccd2 f0cbb559
+digest       : cf765b059f2d66ae866a1679ca31836479405a88bcd7192871d6ccd2f0cbb559
+hashlib      : cf765b059f2d66ae866a1679ca31836479405a88bcd7192871d6ccd2f0cbb559
++ python3 birthday.py 16 20 24
+bits  preimage tries        2^n  collision tries   2^(n/2)
+  16          27,912     65,536               94       256   (preimage 0.0 s)
+  20         288,486  1,048,576              852     1,024   (preimage 0.3 s)
+  24       1,409,102 16,777,216            5,076     4,096   (preimage 1.4 s)
++ python3 length_ext.py
+observed message : to=alice&amount=100
+observed tag     : cfceedfbdd51126888231657932a6d7139197cd2b45be1a3fe2efa0cd2ad4077
+glue padding     : 8000000000000000000000000000000000000160  (20 bytes)
+forged message   : b'to=alice&amount=100\x80\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x01`&to=mallory&amount=1000000'
+forged tag       : 8386cca205981c26b4c6053fb16dcba3c7627acbe61614d452867e195a324dda
+naive server     : ACCEPTED
+HMAC server      : rejected
++ openssl dgst -sha3-256 order.txt
+SHA3-256(order.txt)= af459d9d797f014fae2b45547d6a65cc4a3ea5c4b97664e61208c95af1d76451
++ openssl dgst -sha512-256 order.txt
+SHA2-512/256(order.txt)= 4423a0f9ecb272d0c4d1acfac8c1c6749ede76a09f859067286f59c005be69b2
++ rm -rf __pycache__

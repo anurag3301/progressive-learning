@@ -1,0 +1,76 @@
+6.18.33.2-microsoft-standard-WSL2
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+--- 1. signal numbers
+ 1) SIGHUP	 2) SIGINT	 3) SIGQUIT	 4) SIGILL	 5) SIGTRAP
+ 6) SIGABRT	 7) SIGBUS	 8) SIGFPE	 9) SIGKILL	10) SIGUSR1
+11) SIGSEGV	12) SIGUSR2	13) SIGPIPE	14) SIGALRM	15) SIGTERM
+16) SIGSTKFLT	17) SIGCHLD	18) SIGCONT	19) SIGSTOP	20) SIGTSTP
+--- 2. default actions
+child 1: SIGTERM           killed by signal 15 (TERM)
+child 2: *NULL = 1         killed by signal 11 (SEGV), core dumped
+child 3: write, no reader  killed by signal 13 (PIPE)
+Terminated
+shell: exit status 143
+--- 3. a handler, and what strace sees
+my pid is 1560, sending myself SIGUSR1
+back in main: handler saw signal 10 (USR1) from pid 1560
+rt_sigaction(SIGUSR1, {sa_handler=0x6190f92d0320, sa_mask=[], sa_flags=SA_RESTORER|SA_SIGINFO, sa_restorer=0x74d7c5645330}, NULL, 8) = 0
+kill(1566, SIGUSR1)                     = 0
+--- SIGUSR1 {si_signo=SIGUSR1, si_code=SI_USER, si_pid=1566, si_uid=1000} ---
+rt_sigreturn({mask=[]})                 = 0
++++ exited with 0 +++
+--- 4. EINTR and SA_RESTART
+no SA_RESTART:  read returned -1, errno=EINTR (Interrupted system call) after 1 signal(s)
+SA_RESTART:     read returned 1 ('!') after 3 signal(s)
+--- 5a. malloc in a handler, single-threaded (glibc skips the lock)
+128000000 allocations, 57240 signals handled
+exit status 0 (of tail; unsafe was stopped by timeout)
+Program received signal SIGINT, Interrupt.
+#0  0x00005555555552e0 in on_alarm ()
+#1  <signal handler called>
+#2  0x00007ffff7cab7a8 in _int_malloc
+#3  0x00007ffff7cad8d2 in __GI___libc_malloc (bytes=<optimized out>) at ./malloc/malloc.c:3328
+#4  0x00005555555551a6 in main ()
+=== gdb run 1 done
+Program received signal SIGINT, Interrupt.
+#0  0x00005555555552e0 in on_alarm ()
+#1  <signal handler called>
+#2  0x00007ffff7caac01 in _int_free_maybe_consolidate
+#3  0x00007ffff7cade8e in __GI___libc_free (mem=0x55555555a2b0) at ./malloc/malloc.c:3398
+#4  0x00005555555551ae in main ()
+=== gdb run 2 done
+Program received signal SIGINT, Interrupt.
+#0  0x00005555555552e0 in on_alarm ()
+#1  <signal handler called>
+#2  0x00007ffff7cabd9f in _int_malloc
+#3  0x00007ffff7cad8d2 in __GI___libc_malloc (bytes=<optimized out>) at ./malloc/malloc.c:3328
+#4  0x00005555555551a6 in main ()
+=== gdb run 3 done
+--- 5b. the same with one idle thread: deadlock
+exit status 124 (124 = killed by timeout)
+Thread 1 "unsafe2" received signal SIGINT, Interrupt.
+#0  futex_wait (private=0, expected=2, futex_word=0x7ffff7e04ac0 <main_arena>) at ../sysdeps/nptl/futex-internal.h:146
+#1  __GI___lll_lock_wait_private (futex=futex@entry=0x7ffff7e04ac0 <main_arena>) at ./nptl/lowlevellock.c:34
+#2  0x00007ffff7cada00 in __GI___libc_malloc (bytes=5000) at ./malloc/malloc.c:3334
+#3  0x00005555555553c2 in on_alarm ()
+#4  <signal handler called>
+#5  0x00007ffff7caaeb0 in _int_free_maybe_consolidate (av=<optimized out>, size=<optimized out>) at ./malloc/malloc.c:4798
+#6  0x00007ffff7cab4fa in _int_free (av=0x7ffff7e04ac0 <main_arena>, p=<optimized out>, have_lock=<optimized out>) at ./malloc/malloc.c:4646
+#7  0x00007ffff7cade8e in __GI___libc_free (mem=0x5555555593c0) at ./malloc/malloc.c:3398
+#8  0x000055555555527e in main ()
+--- 6. masks and pending signals
+sent 3 x SIGUSR1 and 3 x SIGRTMIN (34) while blocked
+pending: SIGUSR1=1 SIGRTMIN=1, handled so far: 0 and 0
+after unblocking: SIGUSR1 handled 1 time(s), SIGRTMIN handled 3 time(s)
+--- 7. shutdown: naive
+Terminated
+exit status 143
+0 naive.log
+--- 8. shutdown: graceful
+2418
+sizeof(struct signalfd_siginfo) = 128
+exit status 0
+11 graceful.log
+record 10
+got TERM from pid 1505 after 10 records: shutting down
+ls: cannot access 'graceful.pid': No such file or directory

@@ -1,0 +1,78 @@
++ openssl version
+OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)
++ cat order.txt
+TO: alice   AMOUNT: 00000100 EUR
++ od -An -c order.txt
++ head -2
+   T   O   :       a   l   i   c   e               A   M   O   U
+   N   T   :       0   0   0   0   0   1   0   0       E   U   R
++ openssl enc -aes-256-ctr -pbkdf2 -pass pass:correct-horse -in order.txt -out order.enc
++ wc -c order.txt order.enc
+33 order.txt
+49 order.enc
+82 total
++ xxd order.enc
+00000000: 5361 6c74 6564 5f5f 8ade 0f11 384a bb37  Salted__....8J.7
+00000010: c54f 17d8 4cc2 75b9 e5a1 a83d 0ad4 dfc3  .O..L.u....=....
+00000020: 5dd3 d59e 9cbf b0f1 a3b3 537b 2385 f1a4  ].........S{#...
+00000030: 74                                       t
++ cp order.enc order.orig.enc
++ python3 flip.py order.enc 36 00000100 99000100
+flipped 8 bytes at offset 36: '00000100' -> '99000100'
++ python3 flip.py order.enc 20 alice mallo
+flipped 5 bytes at offset 20: 'alice' -> 'mallo'
++ cmp -l order.orig.enc order.enc
++ wc -l
+7
++ openssl enc -d -aes-256-ctr -pbkdf2 -pass pass:correct-horse -in order.enc
+TO: mallo   AMOUNT: 99000100 EUR
++ echo exit status 0
+exit status 0
++ openssl enc -aes-256-cbc -pbkdf2 -pass pass:correct-horse -in order.txt -out cbc.enc
++ python3 flip.py cbc.enc 20 0 9
+flipped 1 bytes at offset 20: '0' -> '9'
++ openssl enc -d -aes-256-cbc -pbkdf2 -pass pass:correct-horse -in cbc.enc
++ od -An -c
+ 032 263 332 302   Z 223   V   $ 274 304   w 377   '   ,   m   M
+   N   T   :       9   0   0   0   0   1   0   0       E   U   R
+  \n
++ echo exit status 0
+exit status 0
++ cp order.orig.enc order.enc
++ sha256sum order.enc
++ python3 flip.py order.enc 36 00000100 99000100
+flipped 8 bytes at offset 36: '00000100' -> '99000100'
++ sha256sum -c order.enc.sha256
+order.enc: FAILED
+sha256sum: WARNING: 1 computed checksum did NOT match
++ sha256sum order.enc
++ sha256sum -c order.enc.sha256
+order.enc: OK
++ MK=6d61632d6b65792d6e6f742d7468652d656e632d6b65792d6465616d6f2121
++ cp order.orig.enc order.enc
++ openssl dgst -sha256 -mac HMAC -macopt hexkey:6d61632d6b65792d6e6f742d7468652d656e632d6b65792d6465616d6f2121 order.enc
++ tee order.enc.mac
+HMAC-SHA2-256(order.enc)= 807d80bd0d6762321a94cb3f2a89bc0fd9a9462182f097c06f04dc40607e0c60
++ python3 flip.py order.enc 36 00000100 99000100
+flipped 8 bytes at offset 36: '00000100' -> '99000100'
++ openssl dgst -sha256 -mac HMAC -macopt hexkey:6d61632d6b65792d6e6f742d7468652d656e632d6b65792d6465616d6f2121 order.enc
+HMAC-SHA2-256(order.enc)= 966af215e62caafa05d94054613015e72d49d7ba0b60d795748c7182eea71f48
++ openssl dgst -sha256 -mac HMAC -macopt hexkey:6d61632d6b65792d6e6f742d7468652d656e632d6b65792d6465616d6f2121 order.enc
++ cmp -s - order.enc.mac
++ echo MAC MISMATCH: reject, do not decrypt
+MAC MISMATCH: reject, do not decrypt
++ openssl enc -aes-256-gcm -pbkdf2 -pass pass:correct-horse -in order.txt -out gcm.enc
+enc: AEAD ciphers not supported
+enc: Use -help for summary.
++ echo exit status 1
+exit status 1
++ python3 homebrew.py enc K3yS3cr3 order.txt order.hb
++ python3 homebrew.py enc K3yS3cr3 memo.txt memo.hb
++ xxd memo.hb
++ head -2
+00000000: 1f5b 1c73 4302 0b41 245f 1573 4116 1c13  .[.sC..A$_.sA...
+00000010: 265c 0f36 4043 065c 6b75 0b3a 5702 0b1d  &\.6@C.\ku.:W...
++ python3 homebrew.py crack order.txt order.hb memo.hb
+key length 8, key = b'K3yS3cr3'
+second message: The payroll run moves to Friday. Keep this quiet.
++ set +x

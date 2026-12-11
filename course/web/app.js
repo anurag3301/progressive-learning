@@ -347,6 +347,115 @@ function renderTranscript(md) {
   return out.join("");
 }
 
+// ------------------------------------------------------------------ code slides
+// src/<topic>/<id>/slides.md: slides separated by a line "---"; fenced blocks are
+// ```cpp name.cpp (a file), ```sh (commands), ```output (what they printed).
+function parseSlides(text) {
+  text = text.replace(/\r\n?/g, "\n").replace(/<!--[\s\S]*?-->/g, "");
+  const slides = [];
+  let cur = [], fence = false;
+  for (const line of text.split("\n")) {
+    if (/^\s*(```|~~~)/.test(line)) fence = !fence;
+    if (!fence && /^---\s*$/.test(line)) { slides.push(cur.join("\n")); cur = []; }
+    else cur.push(line);
+  }
+  slides.push(cur.join("\n"));
+  return slides.map((s) => s.trim()).filter(Boolean);
+}
+
+const inl = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+const LANG_LABEL = { sh: "shell", bash: "shell", console: "shell", output: "output", text: "text" };
+
+// one slide's markdown -> {title, html, blocks:[code text]}
+function renderSlide(src) {
+  const out = [], blocks = [];
+  let title = "", para = [], list = [];
+  const flush = () => {
+    if (para.length) { out.push(`<p>${inl(para.join(" "))}</p>`); para = []; }
+    if (list.length) { out.push(`<ul>${list.map((x) => `<li>${inl(x)}</li>`).join("")}</ul>`); list = []; }
+  };
+  const lines = src.split("\n");
+  for (let k = 0; k < lines.length; k++) {
+    const line = lines[k];
+    const f = line.match(/^\s*```\s*([\w+-]*)\s*(.*)$/);
+    if (f) {
+      flush();
+      const body = [];
+      while (++k < lines.length && !/^\s*```\s*$/.test(lines[k])) body.push(lines[k]);
+      const lang = f[1].toLowerCase(), name = f[2].trim(), n = blocks.push(body.join("\n")) - 1;
+      const kind = lang === "output" || lang === "text" ? "out" : lang === "sh" || lang === "bash" || lang === "console" ? "cmd" : "src";
+      const label = name || LANG_LABEL[lang] || lang || "code";
+      out.push(`<div class="cb ${kind}"><div class="cb-h"><span>${kind === "cmd" ? "$ " : ""}${esc(label)}</span>
+        <button class="copy" data-b="${n}" title="Copy">copy</button></div><pre><code>${window.highlight ? highlight(body.join("\n"), lang) : esc(body.join("\n"))}</code></pre></div>`);
+      continue;
+    }
+    const h = line.match(/^#{1,3}\s+(.*)/);
+    if (h) { flush(); if (!title) title = h[1]; else out.push(`<h4>${inl(h[1])}</h4>`); continue; }
+    const li = line.match(/^\s*[-*]\s+(.*)/);
+    if (li) { if (para.length) { const l = list; list = []; flush(); list = l; } list.push(li[1]); continue; }
+    if (!line.trim()) { flush(); continue; }
+    if (list.length && /^\s+\S/.test(line)) { list[list.length - 1] += " " + line.trim(); continue; }
+    if (list.length) flush();
+    para.push(line.trim());
+  }
+  flush();
+  return { title, html: out.join(""), blocks };
+}
+
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch (e) {
+    const ta = Object.assign(document.createElement("textarea"), { value: t });
+    ta.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand("copy"); ta.remove(); return ok;
+  }
+}
+
+function wireSlides(box, id, slides) {
+  if (!slides.length) { box.remove(); return; }
+  const key = `slide:${id}`;
+  const parts = slides.map(renderSlide);
+  let n = Math.min(+(localStorage.getItem(key) || 0) || 0, slides.length - 1), all = false;
+  const slideHtml = (k) => `<article class="slide" data-k="${k}">
+      ${parts[k].title ? `<h3><span class="sn">${k + 1}</span>${inl(parts[k].title)}</h3>` : ""}${parts[k].html}</article>`;
+  const draw = () => {
+    box.innerHTML = `<div class="sl-h"><b>Code slides</b><span class="sl-n">${all ? `${slides.length} slides` : `${n + 1} / ${slides.length}`}</span>
+        <span class="spacer"></span>
+        <button class="btn sm" data-a="md" title="Copy this slide as Markdown">copy as markdown</button>
+        <button class="btn sm" data-a="all">${all ? "one at a time" : "show all"}</button></div>
+      ${all ? "" : `<div class="sl-dots">${slides.map((_, k) => `<button data-go="${k}" class="${k === n ? "on" : ""}" title="${esc(parts[k].title)}"></button>`).join("")}</div>`}
+      <div class="sl-body">${all ? parts.map((_, k) => slideHtml(k)).join("") : slideHtml(n)}</div>
+      ${all ? "" : `<div class="sl-nav"><button class="btn" data-a="prev" ${n === 0 ? "disabled" : ""}>← prev</button>
+        <span class="sl-t">${n + 1 < slides.length ? `next: ${inl(parts[n + 1].title)}` : "last slide"}</span>
+        <button class="btn" data-a="next" ${n === slides.length - 1 ? "disabled" : ""}>next →</button></div>`}`;
+  };
+  const go = (k, scroll) => {
+    n = Math.max(0, Math.min(slides.length - 1, k)); localStorage.setItem(key, n); draw();
+    if (scroll && box.getBoundingClientRect().top < 0) box.scrollIntoView({ block: "start" });
+  };
+  box.addEventListener("click", async (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.go) return go(+b.dataset.go);
+    const a = b.dataset.a;
+    if (a === "prev") return go(n - 1, true);
+    if (a === "next") return go(n + 1, true);
+    if (a === "all") { all = !all; return draw(); }
+    let text;
+    if (a === "md") text = all ? slides.join("\n\n---\n\n") : slides[n];
+    else if (b.classList.contains("copy")) text = parts[+b.closest(".slide").dataset.k].blocks[+b.dataset.b];
+    else return;
+    const ok = await copyText(text + "\n");
+    const was = b.textContent; b.textContent = ok ? "copied" : "copy failed"; b.classList.add("done");
+    setTimeout(() => { b.textContent = was; b.classList.remove("done"); }, 1200);
+  });
+  box.addEventListener("keydown", (e) => {          // arrows only while the slides have focus, so the video keeps its keys
+    if (all || e.target.closest("button:not([data-a]):not([data-go])")) return;
+    if (e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); go(n + 1); box.focus(); }
+    if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); go(n - 1); box.focus(); }
+  });
+  draw();
+}
+
 function viewWatch(id) {
   const i = info(id);
   if (!i.rendered) return `<h1>Not rendered yet</h1><p class="sub">${esc(i.title)} is ${esc(i.when || "in the plan")} and not rendered yet.</p>`;
@@ -370,7 +479,8 @@ function viewWatch(id) {
         ${prevId ? `<a class="btn" href="#/watch/${encodeURIComponent(prevId)}">← Previous</a>` : ""}
         ${nextId ? `<a class="btn" href="#/watch/${encodeURIComponent(nextId)}">Next →</a>` : ""}
       </div>
-      ${i.v.transcript ? `<details class="tx"><summary>Transcript</summary><div id="tx">Loading…</div></details>` : ""}
+      ${i.v.slides ? `<section class="slides" id="slides" tabindex="0" aria-label="Code slides"><div class="loading">Loading slides…</div></section>`
+        : i.v.transcript ? `<details class="tx"><summary>Transcript</summary><div id="tx">Loading…</div></details>` : ""}
     </div>
     <div class="up"><h3 id="up-h">${upHeader(topic, list)}</h3><div class="up-list" id="up-list">${side}</div></div></div>`;
 }
@@ -422,6 +532,9 @@ function wireWatch(id) {
     await saveProgress(id, { watched: w });
     setBtn();
   });
+  const sl = document.getElementById("slides");
+  if (sl) fetch(`api/slides/${i.topic}/${id}`).then((r) => r.ok ? r.text() : Promise.reject(r.status))
+    .then((t) => wireSlides(sl, id, parseSlides(t))).catch(() => { sl.innerHTML = `<div class="loading">Slides not available.</div>`; });
   const tx = document.getElementById("tx");
   if (tx) fetch(`api/transcript/${i.topic}/${id}`).then((r) => r.text()).then((t) => { tx.innerHTML = renderTranscript(t); });
   player = () => {

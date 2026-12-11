@@ -1,0 +1,63 @@
++ mkdir -p out
++ g++ --version
++ head -1
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
++ perf --version
+run.sh: 11: perf: Permission denied
++ cat /proc/sys/kernel/perf_event_paranoid
+2
++ perf stat -e task-clock true
++ head -3
+run.sh: 13: perf: Permission denied
++ g++ -O2 -g -fno-omit-frame-pointer -rdynamic -o logstats logstats.cpp
++ gcc -O2 -shared -fPIC -o libsampler.so sampler.c
++ ./logstats 100000 slow
+100000 lines, 6000 unique IPs, 2015 errors (slow)
+make 19 ms, parse 22 ms, unique 761 ms, errors 0.4 ms
++ LD_PRELOAD=./libsampler.so SAMPLER_OUT=out/samples_slow.txt ./logstats 100000 slow
+sampler: 185 samples
+100000 lines, 6000 unique IPs, 2015 errors (slow)
+make 18 ms, parse 21 ms, unique 704 ms, errors 0.4 ms
++ python3 fold.py out/samples_slow.txt out/slow.folded
+185 samples, 12 distinct stacks
+ children    self  symbol
+    65.9%   65.9%  [libc.so.6]
+    95.1%   28.6%  count_unique_slow
+     2.2%    1.6%  [logstats]
+     0.5%    0.5%  void std::vector::_M_realloc_insert
+     0.5%    0.5%  __libc_free
+     0.5%    0.5%  std::ios_base::_M_init
++ head -3 out/slow.folded
+main 1
+main;count_unique_slow 53
+main;count_unique_slow;[libc.so.6] 120
++ valgrind --tool=callgrind --callgrind-out-file=cg.out ./logstats 20000 slow
++ grep -E refs|lines
+20000 lines, 5776 unique IPs, 424 errors (slow)
+==2459== I   refs:      1,120,394,156
++ callgrind_annotate cg.out
++ grep -E PROGRAM TOTALS|count_unique|parse|memcmp|find
++ head -6
+1,120,394,156 (100.0%)  PROGRAM TOTALS
+543,145,660 (48.48%)  ./string/../sysdeps/x86_64/multiarch/memcmp-avx2-movbe.S:__memcmp_avx2_movbe [/usr/lib/x86_64-linux-gnu/libc.so.6]
+245,684,889 (21.93%)  /usr/include/c++/13/bits/basic_string.h:count_unique_slow(std::vector<Entry, std::allocator<Entry> > const&)
+124,716,059 (11.13%)  /usr/include/c++/13/bits/char_traits.h:count_unique_slow(std::vector<Entry, std::allocator<Entry> > const&)
+ 31,549,155 ( 2.82%)  /usr/include/c++/13/bits/stl_iterator.h:count_unique_slow(std::vector<Entry, std::allocator<Entry> > const&)
+ 25,579,269 ( 2.28%)  /usr/include/c++/13/bits/stl_algobase.h:count_unique_slow(std::vector<Entry, std::allocator<Entry> > const&)
++ ./logstats 100000 fast
+100000 lines, 6000 unique IPs, 2015 errors (fast)
+make 19 ms, parse 21 ms, unique 3 ms, errors 0.2 ms
++ LD_PRELOAD=./libsampler.so SAMPLER_OUT=out/samples_fast.txt ./logstats 100000 fast
+sampler: 10 samples
+100000 lines, 6000 unique IPs, 2015 errors (fast)
+make 18 ms, parse 21 ms, unique 3 ms, errors 0.4 ms
++ python3 fold.py out/samples_fast.txt out/fast.folded
+10 samples, 8 distinct stacks
+ children    self  symbol
+    40.0%   40.0%  [libc.so.6]
+    20.0%   10.0%  std::basic_istream& std::operator>>
+    10.0%   10.0%  std::istreambuf_iterator std::num_get::_M_extract_int
+    50.0%   10.0%  parse
+    10.0%   10.0%  std::basic_istream::sentry::sentry
+    10.0%   10.0%  [libstdc++.so.6]
++ rm -f logstats libsampler.so cg.out out/samples_slow.txt out/samples_fast.txt

@@ -1,0 +1,145 @@
++ gcc --version
++ head -1
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
++ CC=gcc -O2 -Wall -Wextra
++ gcc -O2 -Wall -Wextra echo_server.c -o echo_server
++ gcc -O2 -Wall -Wextra echo_client.c -o echo_client
++ gcc -O2 -Wall -Wextra byteorder.c -o byteorder
++ gcc -O2 -Wall -Wextra resolve.c -o resolve
++ ./byteorder
+5555 = 0x15b3
+port in memory (host order): b3 15
+htons(5555) in memory:       15 b3
+inet_pton("127.0.0.1"):      7f 00 00 01
+ntohs(htons(5555)) = 5555
++ ./resolve localhost
+localhost -> AF_INET   127.0.0.1 port 5555  (addrlen 16)
++ cat /proc/sys/net/ipv4/ip_local_port_range /proc/sys/net/core/somaxconn /proc/sys/net/ipv4/ip_unprivileged_port_start
+32768	60999
+4096
+1024
++ sleep 0.3
++ ./echo_server 5555 2
+server: listening on 127.0.0.1:5555 (fd 3)
++ ./echo_client 5555 hello,  socket
+client: connected from 127.0.0.1:48470
+server: accepted 127.0.0.1:48470 as fd 4
+server: read 13 bytes
+server: read returned 0, closing fd 4
+client: got 13 bytes: "hello, socket"
+client: EOF after 13 bytes
++ ./echo_client 5555 second client
+server: accepted 127.0.0.1:48482 as fd 4
+client: connected from 127.0.0.1:48482
+server: read 13 bytes
+client: got 13 bytes: "second client"
+server: read returned 0, closing fd 4
+client: EOF after 13 bytes
++ wait
++ sleep 0.3
++ ./echo_server 5556 1
+server: listening on 127.0.0.1:5556 (fd 3)
++ sleep 0.4
++ HOLD=1 ./echo_client 5556 hi
+client: connected from 127.0.0.1:38670
+server: accepted 127.0.0.1:38670 as fd 4
++ ss -tan ( sport = :5556 or dport = :5556 )
+State  Recv-Q Send-Q Local Address:Port  Peer Address:Port Process
+LISTEN 0      16         127.0.0.1:5556       0.0.0.0:*           
+ESTAB  0      0          127.0.0.1:5556     127.0.0.1:38670       
+ESTAB  0      0          127.0.0.1:38670    127.0.0.1:5556        
++ wait
+server: read 2 bytes
+client: got 2 bytes: "hi"
+server: read returned 0, closing fd 4
+client: EOF after 2 bytes
++ sleep 0.5
++ strace -o server.strace -e trace=socket,setsockopt,bind,listen,accept,read,write,close ./echo_server 5557 1
++ strace -o client.strace -e trace=socket,connect,getsockname,write,shutdown,read,close ./echo_client 5557 ping
++ wait
++ sed -n /socket(/,$p server.strace
++ grep -v write(1,
+socket(AF_INET, SOCK_STREAM, IPPROTO_IP) = 3
+setsockopt(3, SOL_SOCKET, SO_REUSEADDR, [1], 4) = 0
+bind(3, {sa_family=AF_INET, sin_port=htons(5557), sin_addr=inet_addr("127.0.0.1")}, 16) = 0
+listen(3, 16)                           = 0
+accept(3, {sa_family=AF_INET, sin_port=htons(35074), sin_addr=inet_addr("127.0.0.1")}, [16]) = 4
+read(4, "ping", 4096)                   = 4
+write(4, "ping", 4)                     = 4
+read(4, "", 4096)                       = 0
+close(4)                                = 0
+close(3)                                = 0
++++ exited with 0 +++
++ sed -n /socket(/,$p client.strace
++ grep -v write(1,
+socket(AF_INET, SOCK_STREAM, IPPROTO_IP) = 3
+connect(3, {sa_family=AF_INET, sin_port=htons(5557), sin_addr=inet_addr("127.0.0.1")}, 16) = 0
+getsockname(3, {sa_family=AF_INET, sin_port=htons(35074), sin_addr=inet_addr("127.0.0.1")}, [16]) = 0
+write(3, "ping", 4)                     = 4
+shutdown(3, SHUT_WR)                    = 0
+read(3, "ping", 4096)                   = 4
+read(3, "", 4096)                       = 0
+close(3)                                = 0
++++ exited with 0 +++
++ sleep 0.3
++ ./echo_server 5558 1 slow
+server: listening on 127.0.0.1:5558 (fd 3)
++ ./echo_client 5558 one  two  three
+server: accepted 127.0.0.1:35864 as fd 4
+client: connected from 127.0.0.1:35864
+server: read 13 bytes
+server: read returned 0, closing fd 4
+client: got 13 bytes: "one two three"
+client: EOF after 13 bytes
++ wait
++ ./echo_client 5559 nobody home
+connect: Connection refused
++ sleep 0.3
++ ./echo_server 5560 1
+server: listening on 127.0.0.1:5560 (fd 3)
++ ./echo_server 5560 1
+bind: Address already in use
++ ./echo_client 5560 x
+server: accepted 127.0.0.1:59572 as fd 4
+server: read 1 bytes
+server: read returned 0, closing fd 4
++ wait
++ ./echo_server 80 1
+bind: Permission denied
++ zcat /usr/share/man/man2/listen.2.gz
++ grep -n -B3 -A6 somaxconn
++ head -24
+134-If the
+135-.I backlog
+136-argument is greater than the value in
+137:.IR /proc/sys/net/core/somaxconn ,
+138-then it is silently capped to that value.
+139-Since Linux 5.4, the default in this file is 4096;
+140-in earlier kernels, the default value is 128.
+141-Before Linux 2.4.25, this limit was a hard coded value,
+142-.BR SOMAXCONN ,
+143-with the value 128.
++ zcat /usr/share/man/man2/listen.2.gz
++ grep -n -B4 -A4 established
++ head -20
+119-.I backlog
+120-argument on TCP sockets changed with Linux 2.2.
+121-Now it specifies the queue length for
+122-.I completely
+123:established sockets waiting to be accepted,
+124-instead of the number of incomplete connection requests.
+125-The maximum length of the queue for incomplete sockets
+126-can be set using
+127-.IR /proc/sys/net/ipv4/tcp_max_syn_backlog .
++ zcat /usr/share/man/man2/accept.2.gz
++ grep -n -B1 -A6 extracts the first connection request
++ head -10
+37-.BR SOCK_SEQPACKET ).
+38:It extracts the first connection request on the queue of pending
+39-connections for the listening socket,
+40-.IR sockfd ,
+41-creates a new connected socket, and returns a new file
+42-descriptor referring to that socket.
+43-The newly created socket is not in the listening state.
+44-The original socket
++ rm -f echo_server echo_client byteorder resolve server.strace client.strace

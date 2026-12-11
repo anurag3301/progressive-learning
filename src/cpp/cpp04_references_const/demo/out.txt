@@ -1,0 +1,210 @@
++ g++ --version
++ head -1
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
++ g++ -O2 -S refptr.cpp -o -
++ grep -v ^\s*\.\(cfi\|file\|ident\|section\|size\|type\|p2align\|globl\|text\)
+_Z7inc_refRi:
+.LFB0:
+	endbr64
+	addl	$1, (%rdi)
+	ret
+.LFE0:
+_Z7inc_ptrPi:
+.LFB1:
+	endbr64
+	addl	$1, (%rdi)
+	ret
+.LFE1:
+	.align 8
+	.long	1f - 0f
+	.long	4f - 1f
+	.long	5
+0:
+	.string	"GNU"
+1:
+	.align 8
+	.long	0xc0000002
+	.long	3f - 2f
+2:
+	.long	0x3
+3:
+	.align 8
+4:
++ g++ -std=c++20 -c bind.cpp -o /dev/null
+bind.cpp: In function ‘int main()’:
+bind.cpp:7:15: error: cannot bind non-const lvalue reference of type ‘int&’ to an rvalue of type ‘int’
+    7 |     int& r2 = 42;             // error: 42 is not an lvalue
+      |               ^~
+bind.cpp:8:17: error: cannot bind non-const lvalue reference of type ‘int&’ to an rvalue of type ‘int’
+    8 |     int& r3 = a + 1;          // error: a + 1 is a temporary
+      |               ~~^~~
+bind.cpp:10:27: error: cannot bind non-const lvalue reference of type ‘std::string&’ {aka ‘std::__cxx11::basic_string<char>&’} to an rvalue of type ‘std::string’ {aka ‘std::__cxx11::basic_string<char>’}
+   10 |     std::string& s1 = make(); // error
+      |                       ~~~~^~
++ g++ -std=c++20 -Wall extend.cpp -o extend
++ ./extend
+temporary temporary!
++ g++ -std=c++20 -Wall -g -fsanitize=address extend2.cpp -o extend2
++ ./extend2
++ head -6
+=================================================================
+==1645==ERROR: AddressSanitizer: stack-use-after-scope on address 0x767508a00030 at pc 0x76750b27f05f bp 0x7ffde5348030 sp 0x7ffde53477d8
+READ of size 9 at 0x767508a00030 thread T0
+    #0 0x76750b27f05e in fwrite ../../../../src/libsanitizer/sanitizer_common/sanitizer_common_interceptors.inc:1110
+    #1 0x76750af56dc3 in std::basic_ostream<char, std::char_traits<char> >& std::__ostream_insert<char, std::char_traits<char> >(std::basic_ostream<char, std::char_traits<char> >&, char const*, long) (/lib/x86_64-linux-gnu/libstdc++.so.6+0x156dc3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+    #2 0x5f3b2df306da in main /tmp/sl_cpp04_references_const/extend2.cpp:9
++ g++ -std=c++20 -Wall -O0 dangle_local.cpp -o dangle_local
+dangle_local.cpp: In function ‘int& bad()’:
+dangle_local.cpp:5:12: warning: reference to local variable ‘x’ returned [-Wreturn-local-addr]
+    5 |     return x;          // returns a reference to a dead local
+      |            ^
+dangle_local.cpp:4:9: note: declared here
+    4 |     int x = 42;
+      |         ^
++ stdbuf -o0 ./dangle_local
+Segmentation fault (core dumped)
++ echo exit 139
+exit 139
++ g++ -std=c++20 -Wall -O2 dangle_local.cpp -o dangle_local2
+dangle_local.cpp: In function ‘int& bad()’:
+dangle_local.cpp:5:12: warning: reference to local variable ‘x’ returned [-Wreturn-local-addr]
+    5 |     return x;          // returns a reference to a dead local
+      |            ^
+dangle_local.cpp:4:9: note: declared here
+    4 |     int x = 42;
+      |         ^
++ ./dangle_local2
+Segmentation fault (core dumped)
++ echo exit 139
+exit 139
++ g++ -O2 -S dangle_local.cpp -o -
++ grep -A5 ^_Z3badv:
++ grep -v cfi
+_Z3badv:
+.LFB2057:
+	endbr64
+	xorl	%eax, %eax
+	ret
++ g++ -std=c++20 -Wall -O2 vec_dangle.cpp -o vec_plain
++ ./vec_plain
+capacity 3
+capacity 6
+-1122576816
++ g++ -std=c++20 -Wall -g -fsanitize=address vec_dangle.cpp -o vec_asan
++ ./vec_asan
+=================================================================
+==1917==ERROR: AddressSanitizer: heap-use-after-free on address 0x502000000010 at pc 0x5be20bbf175d bp 0x7ffcce8ea240 sp 0x7ffcce8ea230
+READ of size 4 at 0x502000000010 thread T0
+    #0 0x5be20bbf175c in main /tmp/sl_cpp04_references_const/vec_dangle.cpp:10
+    #1 0x796e51e2a1c9 in __libc_start_call_main ../sysdeps/nptl/libc_start_call_main.h:58
+    #2 0x796e51e2a28a in __libc_start_main_impl ../csu/libc-start.c:360
+    #3 0x5be20bbf1364 in _start (/tmp/sl_cpp04_references_const/vec_asan+0x2364) (BuildId: ac130e23f513c9f8a213f5b37527a0aa7f93298e)
+
+0x502000000010 is located 0 bytes inside of 12-byte region [0x502000000010,0x50200000001c)
+freed by thread T0 here:
+    #0 0x796e526ff5e8 in operator delete(void*, unsigned long) ../../../../src/libsanitizer/asan/asan_new_delete.cpp:164
+    #1 0x5be20bbf3dde in std::__new_allocator<int>::deallocate(int*, unsigned long) /usr/include/c++/13/bits/new_allocator.h:172
+    #2 0x5be20bbf28ec in std::allocator<int>::deallocate(int*, unsigned long) /usr/include/c++/13/bits/allocator.h:210
+    #3 0x5be20bbf28ec in std::allocator_traits<std::allocator<int> >::deallocate(std::allocator<int>&, int*, unsigned long) /usr/include/c++/13/bits/alloc_traits.h:517
+    #4 0x5be20bbf28ec in std::_Vector_base<int, std::allocator<int> >::_M_deallocate(int*, unsigned long) /usr/include/c++/13/bits/stl_vector.h:390
+    #5 0x5be20bbf360f in void std::vector<int, std::allocator<int> >::_M_realloc_insert<int>(__gnu_cxx::__normal_iterator<int*, std::vector<int, std::allocator<int> > >, int&&) /usr/include/c++/13/bits/vector.tcc:519
+    #6 0x5be20bbf2ae0 in int& std::vector<int, std::allocator<int> >::emplace_back<int>(int&&) /usr/include/c++/13/bits/vector.tcc:123
+    #7 0x5be20bbf286b in std::vector<int, std::allocator<int> >::push_back(int&&) /usr/include/c++/13/bits/stl_vector.h:1299
+    #8 0x5be20bbf16c6 in main /tmp/sl_cpp04_references_const/vec_dangle.cpp:8
+    #9 0x796e51e2a1c9 in __libc_start_call_main ../sysdeps/nptl/libc_start_call_main.h:58
+    #10 0x796e51e2a28a in __libc_start_main_impl ../csu/libc-start.c:360
+    #11 0x5be20bbf1364 in _start (/tmp/sl_cpp04_references_const/vec_asan+0x2364) (BuildId: ac130e23f513c9f8a213f5b37527a0aa7f93298e)
+
+previously allocated by thread T0 here:
+    #0 0x796e526fe548 in operator new(unsigned long) ../../../../src/libsanitizer/asan/asan_new_delete.cpp:95
+    #1 0x5be20bbf271f in std::__new_allocator<int>::allocate(unsigned long, void const*) /usr/include/c++/13/bits/new_allocator.h:151
+    #2 0x5be20bbf250d in std::allocator<int>::allocate(unsigned long) /usr/include/c++/13/bits/allocator.h:198
+    #3 0x5be20bbf250d in std::allocator_traits<std::allocator<int> >::allocate(std::allocator<int>&, unsigned long) /usr/include/c++/13/bits/alloc_traits.h:482
+    #4 0x5be20bbf250d in std::_Vector_base<int, std::allocator<int> >::_M_allocate(unsigned long) /usr/include/c++/13/bits/stl_vector.h:381
+    #5 0x5be20bbf1dfb in void std::vector<int, std::allocator<int> >::_M_range_initialize<int const*>(int const*, int const*, std::forward_iterator_tag) /usr/include/c++/13/bits/stl_vector.h:1692
+    #6 0x5be20bbf1a0e in std::vector<int, std::allocator<int> >::vector(std::initializer_list<int>, std::allocator<int> const&) /usr/include/c++/13/bits/stl_vector.h:682
+    #7 0x5be20bbf15d8 in main /tmp/sl_cpp04_references_const/vec_dangle.cpp:5
+    #8 0x796e51e2a1c9 in __libc_start_call_main ../sysdeps/nptl/libc_start_call_main.h:58
+    #9 0x796e51e2a28a in __libc_start_main_impl ../csu/libc-start.c:360
+    #10 0x5be20bbf1364 in _start (/tmp/sl_cpp04_references_const/vec_asan+0x2364) (BuildId: ac130e23f513c9f8a213f5b37527a0aa7f93298e)
+
+SUMMARY: AddressSanitizer: heap-use-after-free /tmp/sl_cpp04_references_const/vec_dangle.cpp:10 in main
+Shadow bytes around the buggy address:
+  0x501ffffffd80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x501ffffffe00: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x501ffffffe80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x501fffffff00: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x501fffffff80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+=>0x502000000000: fa fa[fd]fd fa fa fa fa fa fa fa fa fa fa fa fa
+  0x502000000080: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0x502000000100: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0x502000000180: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0x502000000200: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0x502000000280: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+Shadow byte legend (one shadow byte represents 8 application bytes):
+  Addressable:           00
+  Partially addressable: 01 02 03 04 05 06 07 
+  Heap left redzone:       fa
+  Freed heap region:       fd
+  Stack left redzone:      f1
+  Stack mid redzone:       f2
+  Stack right redzone:     f3
+  Stack after return:      f5
+  Stack use after scope:   f8
+  Global redzone:          f9
+  Global init order:       f6
+  Poisoned by user:        f7
+  Container overflow:      fc
+  Array cookie:            ac
+  Intra object redzone:    bb
+  ASan internal:           fe
+  Left alloca redzone:     ca
+  Right alloca redzone:    cb
+==1917==ABORTING
++ echo exit 1
+exit 1
++ g++ -std=c++20 -c ptrconst.cpp -o /dev/null
+ptrconst.cpp: In function ‘int main()’:
+ptrconst.cpp:6:8: error: assignment of read-only location ‘* p’
+    6 |     *p = 3;                  // error: the pointee is const through p
+      |     ~~~^~~
+ptrconst.cpp:8:7: error: assignment of read-only variable ‘q’
+    8 |     q = &b;                  // error: q itself is const
+      |     ~~^~~~
++ g++ -std=c++20 -c constmem.cpp -o /dev/null
+constmem.cpp: In member function ‘void Counter::oops() const’:
+constmem.cpp:10:27: error: increment of member ‘Counter::n’ in read-only object
+   10 |     void oops() const { ++n; }          // error: this is const Counter*
+      |                           ^
+constmem.cpp: In function ‘int main()’:
+constmem.cpp:16:11: error: passing ‘const Counter’ as ‘this’ argument discards qualifiers [-fpermissive]
+   16 |     c.bump();                           // error: bump is not const
+      |     ~~~~~~^~
+constmem.cpp:5:10: note:   in call to ‘void Counter::bump()’
+    5 |     void bump() { ++n; }
+      |          ^~~~
++ g++ -std=c++20 -Wall overload.cpp -o overload
++ ./overload
+non-const operator[]
+const operator[]
+b[1] = 99
++ g++ -std=c++20 -Wall cache.cpp -o cache
++ ./cache
+counting...
+7 words
+7 words
++ g++ -std=c++20 -Wall -O0 constcast.cpp -o cc0
++ stdbuf -o0 ./cc0
+plain = 5
+local = 1, *p = 2
+Segmentation fault (core dumped)
++ echo exit 139
+exit 139
++ g++ -std=c++20 -Wall -O2 constcast.cpp -o cc2
++ ./cc2
+plain = 5
+local = 1, *p = 2
+global = 1
++ echo exit 0
+exit 0
++ rm -f extend2 extend dangle_local dangle_local2 vec_plain vec_asan overload cache cc0 cc2

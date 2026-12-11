@@ -1,0 +1,99 @@
++ g++ --version
++ head -1
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
++ g++ -std=c++17 category.cpp -o category
++ ./category
+x                        lvalue
+42                       prvalue
+x + 1                    prvalue
+++x                      lvalue
+x++                      prvalue
+a[0]                     lvalue
+"hi"                     lvalue
+val()                    prvalue
+ref()                    lvalue
+rref()                   xvalue
+std::move(x)             xvalue
+static_cast<int&&>(x)    xvalue
+s.m                      lvalue
+S{}.m                    xvalue
+std::move(s).m           xvalue
+r                        lvalue
++ g++ -std=c++17 overloads.cpp -o overloads
++ ./overloads
+f(w)
+  -> f(Widget&)
+f(cw)
+  -> f(const Widget&)
+f(Widget{})
+  -> f(Widget&&)
+f(make())
+  -> f(Widget&&)
+f(std::move(w))
+  -> f(Widget&&)
+f(std::move(cw))
+  -> f(const Widget&)
+inside sink: f(w)
+  -> f(Widget&)
+inside sink: f(std::move(w))
+  -> f(Widget&&)
++ g++ -std=c++17 two.cpp -o two
++ ./two
+g(w)
+  -> g(const Widget&)  (copy)
+g(Widget{})
+  -> g(Widget&&)       (move)
+g(std::move(w))
+  -> g(Widget&&)       (move)
++ g++ -std=c++17 bad_bind.cpp -o bad_bind
+bad_bind.cpp: In function ‘int main()’:
+bad_bind.cpp:7:7: error: cannot bind non-const lvalue reference of type ‘Widget&’ to an rvalue of type ‘Widget’
+    7 |     h(Widget{});
+      |       ^~~~~~~~
+bad_bind.cpp:4:8: note:   initializing argument 1 of ‘void h(Widget&)’
+    4 | void h(Widget&) {}
+      |        ^~~~~~~
++ g++ -std=c++17 elision.cpp -o elision
++ ./elision
+Pinned()
+Pinned()
+p.v = 7
+Pinned()
+r.v = 7, then main ends
+~Pinned()
+~Pinned()
+~Pinned()
++ g++ -std=c++14 elision.cpp -o elision14
+elision.cpp: In function ‘Pinned make()’:
+elision.cpp:12:24: error: use of deleted function ‘Pinned::Pinned(Pinned&&)’
+   12 | Pinned make() { return Pinned{}; }
+      |                        ^~~~~~~~
+elision.cpp:7:5: note: declared here
+    7 |     Pinned(Pinned&&)      = delete;
+      |     ^~~~~~
+elision.cpp: In function ‘int main()’:
+elision.cpp:15:21: error: use of deleted function ‘Pinned::Pinned(Pinned&&)’
+   15 |     Pinned p = make();
+      |                     ^
+elision.cpp:7:5: note: declared here
+    7 |     Pinned(Pinned&&)      = delete;
+      |     ^~~~~~
+elision.cpp:16:38: error: use of deleted function ‘Pinned::Pinned(Pinned&&)’
+   16 |     Pinned q = Pinned(Pinned(Pinned()));
+      |                                      ^
+elision.cpp:7:5: note: declared here
+    7 |     Pinned(Pinned&&)      = delete;
+      |     ^~~~~~
++ grep -n -B3 -A1 move(_Tp&& __t) /usr/include/c++/13/bits/move.h
+94-  template<typename _Tp>
+95-    _GLIBCXX_NODISCARD
+96-    constexpr typename std::remove_reference<_Tp>::type&&
+97:    move(_Tp&& __t) noexcept
+98-    { return static_cast<typename std::remove_reference<_Tp>::type&&>(__t); }
++ g++ -std=c++17 -Wall -c pessimize.cpp -o pessimize.o
+pessimize.cpp: In function ‘std::string build()’:
+pessimize.cpp:7:21: warning: moving a local object in a return statement prevents copy elision [-Wpessimizing-move]
+    7 |     return std::move(s);
+      |            ~~~~~~~~~^~~
+pessimize.cpp:7:21: note: remove ‘std::move’ call
++ rm -f category overloads two bad_bind elision elision14 pessimize.o
