@@ -1,0 +1,1 @@
+Tools 04: Tracing (strace -c finds a one-byte read loop, -e/-T/-y/-Z/-k/-f, how ptrace stops work, 100x overhead and --seccomp-bpf, ltrace and PLT breakpoints, Yama blocks strace -p, ftrace and tracefs, eBPF and the verifier, a bpftrace openat one-liner without root)
