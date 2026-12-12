@@ -1,0 +1,1 @@
+Net 06: IP, routing and the MTU (prefixes and CIDR, the routing table and ip rule, longest prefix match, ip route get, ARP and neighbour states, MTU 1500 and ping -M do, IPv4 fragmentation, IP_MTU_DISCOVER and EMSGSIZE, path MTU discovery and black holes, IPv6 Packet Too Big)

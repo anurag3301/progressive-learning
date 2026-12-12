@@ -1,0 +1,144 @@
+$ ip -V
+ip utility, iproute2-6.1.0, libbpf 1.3.0
+
+$ ip -br addr | python3 mask.py
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+eth0             UP             10.20.205.48/23 fe80::masked/64 
+
+$ ip route | python3 mask.py
+default via 10.20.204.1 dev eth0 proto static 
+10.20.204.0/23 dev eth0 proto kernel scope link src 10.20.205.48 
+
+$ ip rule
+0:	from all lookup local
+32766:	from all lookup main
+32767:	from all lookup default
+
+$ ip route show table local dev lo
+local 127.0.0.0/8 proto kernel scope host src 127.0.0.1 
+local 127.0.0.1 proto kernel scope host src 127.0.0.1 
+broadcast 127.255.255.255 proto kernel scope link src 127.0.0.1 
+
+$ ip route get 127.0.0.2
+local 127.0.0.2 dev lo src 127.0.0.1 uid 1000 
+    cache <local> 
+
+$ ip route get 1.1.1.1 | python3 mask.py
+1.1.1.1 via 10.20.204.1 dev eth0 src 10.20.205.48 uid 1000 
+    cache 
+
+$ ip route get 192.0.2.1 | python3 mask.py
+192.0.2.1 via 10.20.204.1 dev eth0 src 10.20.205.48 uid 1000 
+    cache 
+
+$ ip neigh show dev eth0 | python3 mask.py
+10.20.205.218 lladdr 02:00:00:00:42:b4 STALE 
+10.20.204.194 lladdr 02:00:00:00:6f:57 STALE 
+10.20.204.1 lladdr 02:00:00:00:a3:43 REACHABLE 
+10.20.205.49 FAILED 
+10.20.205.248 lladdr 02:00:00:00:8c:32 STALE 
+fe80::masked router FAILED 
+
+$ cat /proc/sys/net/ipv4/neigh/eth0/base_reachable_time_ms /proc/sys/net/ipv4/neigh/eth0/gc_stale_time
+30000
+60
+
+$ ip -d link show eth0 | grep -o 'mtu [0-9]*\|minmtu [0-9]*\|maxmtu [0-9]*'
+mtu 1500
+minmtu 68
+maxmtu 65535
+
+$ ip link show lo | head -1
+1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN mode DEFAULT group default qlen 1000
+
+$ ping -c1 -W2 -M do -s 1472 1.1.1.1
+PING 1.1.1.1 (1.1.1.1) 1472(1500) bytes of data.
+1480 bytes from 1.1.1.1: icmp_seq=1 ttl=55 time=3.26 ms
+
+--- 1.1.1.1 ping statistics ---
+1 packets transmitted, 1 received, 0% packet loss, time 0ms
+rtt min/avg/max/mdev = 3.264/3.264/3.264/0.000 ms
+
+$ ping -c1 -W2 -M do -s 1473 1.1.1.1
+PING 1.1.1.1 (1.1.1.1) 1473(1501) bytes of data.
+ping: local error: message too long, mtu=1500
+
+--- 1.1.1.1 ping statistics ---
+1 packets transmitted, 0 received, +1 errors, 100% packet loss, time 0ms
+
+
+$ tracepath -n -m 2 1.1.1.1 | python3 mask.py
+ 1?: [LOCALHOST]                      pmtu 1500
+ 1:  10.20.204.1                                         1.048ms 
+ 1:  10.20.204.1                                         0.579ms 
+ 2:  no reply
+     Too many hops: pmtu 1500
+     Resume: pmtu 1500 
+
+$ cat /proc/sys/net/ipv4/ip_no_pmtu_disc /proc/sys/net/ipv4/tcp_mtu_probing
+0
+0
+
+$ gcc -O2 -Wall udp_mtu.c -o udp_mtu
+
+$ ./udp_mtu
+192.0.2.1 DO   IP_MTU  1500  send  1472 bytes: ok, fragments created: 0
+192.0.2.1 DO   IP_MTU  1500  send  1473 bytes: Message too long
+192.0.2.1 WANT IP_MTU  1500  send  3000 bytes: ok, fragments created: 3
+192.0.2.1 DONT IP_MTU  1500  send  3000 bytes: ok, fragments created: 3
+127.0.0.1 DO   IP_MTU 65535  send  3000 bytes: ok, fragments created: 0
+127.0.0.1 DO   IP_MTU 65535  send 65507 bytes: ok, fragments created: 0
+127.0.0.1 DO   IP_MTU 65535  send 65508 bytes: Message too long
+
+$ python3 lpm.py
+route get 10.8.3.7
+      0.0.0.0/0       /0  via 203.0.113.1 dev eth0
+      10.0.0.0/8      /8  via 203.0.113.254 dev eth0
+      10.8.0.0/16     /16 directly connected dev wg0
+   -> 10.8.3.7/32     /32 via 10.8.0.1 dev wg0
+   send to 10.8.0.1 on wg0  (ARP for the gateway)
+route get 10.8.9.9
+      0.0.0.0/0       /0  via 203.0.113.1 dev eth0
+      10.0.0.0/8      /8  via 203.0.113.254 dev eth0
+   -> 10.8.0.0/16     /16 directly connected dev wg0
+   send to 10.8.9.9 on wg0  (ARP for the host itself)
+route get 10.1.2.3
+      0.0.0.0/0       /0  via 203.0.113.1 dev eth0
+   -> 10.0.0.0/8      /8  via 203.0.113.254 dev eth0
+   send to 203.0.113.254 on eth0  (ARP for the gateway)
+route get 203.0.113.50
+      0.0.0.0/0       /0  via 203.0.113.1 dev eth0
+   -> 203.0.113.0/24  /24 directly connected dev eth0
+   send to 203.0.113.50 on eth0  (ARP for the host itself)
+route get 8.8.8.8
+   -> 0.0.0.0/0       /0  via 203.0.113.1 dev eth0
+   send to 203.0.113.1 on eth0  (ARP for the gateway)
+
+fragment: 4000 bytes of payload, MTU 1500: up to 1480 data bytes per fragment
+   offset     0 bytes =    0 units  data 1480  total length 1500  MF=1
+   offset  1480 bytes =  185 units  data 1480  total length 1500  MF=1
+   offset  2960 bytes =  370 units  data 1040  total length 1060  MF=0
+fragment: 4000 bytes of payload, MTU 1400: up to 1376 data bytes per fragment
+   offset     0 bytes =    0 units  data 1376  total length 1396  MF=1
+   offset  1376 bytes =  172 units  data 1376  total length 1396  MF=1
+   offset  2752 bytes =  344 units  data 1248  total length 1268  MF=0
+
+path MTU discovery: A -1500- R1 -1400- R2 -1500- B
+   1500 bytes, DF: R1 cannot forward to R2 (MTU 1400) -> ICMP 'fragmentation needed', next-hop MTU 1400
+   host A caches path MTU 1400 for host B and resends
+   1400 bytes, DF: delivered to host B
+   path MTU to host B: 1400
+path MTU discovery with ICMP blocked: A -1500- R1 -1400- R2 -1500- B
+   1500 bytes, DF: R1 cannot forward to R2 (MTU 1400); ICMP dropped by a firewall: silence
+   1500 bytes, DF: R1 cannot forward to R2 (MTU 1400); ICMP dropped by a firewall: silence
+   1500 bytes, DF: R1 cannot forward to R2 (MTU 1400); ICMP dropped by a firewall: silence
+   3 attempts, nothing arrived: a PMTU black hole
+
+$ ping -6 -c1 -W2 -M do -s 1453 2606:4700:4700::1111
+PING 2606:4700:4700::1111 (2606:4700:4700::1111) 1453 data bytes
+ping: local error: message too long, mtu: 1500
+
+--- 2606:4700:4700::1111 ping statistics ---
+1 packets transmitted, 0 received, +1 errors, 100% packet loss, time 0ms
+
+
