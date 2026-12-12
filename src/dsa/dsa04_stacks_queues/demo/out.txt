@@ -1,0 +1,43 @@
+$ rustc --version
+rustc 1.75.0 (82e1608df 2023-12-21) (built from a source tarball)
+
+$ rustc -O --edition 2021 ring.rs -o ring
+
+$ ./ring stack > out/stack.txt; grep -v TRACE out/stack.txt
+{[()()]} balanced: true
+([)] balanced: false
+
+$ ./ring naive > out/naive.txt; grep -v TRACE out/naive.txt
+popped 10, queue now [20, 30, 40, 50, 60]
+popped 20, queue now [30, 40, 50, 60]
+2 pops moved 9 elements
+
+$ ./ring ring > out/ring.txt; grep -v TRACE out/ring.txt
+[10 20 30 40 50 60 · ·]  head=0 tail=6 len=6 cap=8
+[· · · · 50 60 · ·]  head=4 tail=6 len=2 cap=8
+[90 100 110 · 50 60 70 80]  head=4 tail=3 len=7 cap=8
+[50 60 70 80 90 100 110 120 130 · · · · · · ·]  head=0 tail=9 len=9 cap=16
+
+$ ./ring deque | tee out/deque.txt
+size_of VecDeque<u32> = 32 bytes
+with_capacity(8): capacity 8
+[50, 60, 70, 80, 90, 100, 110]  as_slices ([50, 60, 70, 80], [90, 100, 110])
+len 8 capacity 8  as_slices ([50, 60, 70, 80], [90, 100, 110, 120])
+len 9 capacity 16  as_slices ([50, 60, 70, 80], [90, 100, 110, 120, 130])
+push_front(5): as_slices ([5, 50, 60, 70, 80], [90, 100, 110, 120, 130])
+make_contiguous: as_slices ([5, 50, 60, 70, 80, 90, 100, 110, 120, 130], [])
+
+$ ./ring counters | tee out/counters.txt
+in=4294967293 out=4294967291  len=in-out=2  in&mask=5  full=false
+in=4294967294 out=4294967291  len=in-out=3  in&mask=6  full=false
+in=4294967295 out=4294967291  len=in-out=4  in&mask=7  full=false
+in=         0 out=4294967291  len=in-out=5  in&mask=0  full=false
+
+$ NO_TRACE=1 ./ring time | tee out/time.txt
+FIFO, steady state: queue holds `size` items, then `ops` push+pop pairs
+    size  Vec remove(0)       VecDeque           Ring
+      16        10.0 ns         4.7 ns        11.5 ns
+    1000       210.5 ns         5.9 ns        14.5 ns
+  100000     43850.8 ns         4.8 ns        12.6 ns
+stack: Vec push + pop, 1000000 items: 8.1 ns per item
+

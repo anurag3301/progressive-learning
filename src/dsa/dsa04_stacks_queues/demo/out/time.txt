@@ -1,0 +1,6 @@
+FIFO, steady state: queue holds `size` items, then `ops` push+pop pairs
+    size  Vec remove(0)       VecDeque           Ring
+      16        10.0 ns         4.7 ns        11.5 ns
+    1000       210.5 ns         5.9 ns        14.5 ns
+  100000     43850.8 ns         4.8 ns        12.6 ns
+stack: Vec push + pop, 1000000 items: 8.1 ns per item

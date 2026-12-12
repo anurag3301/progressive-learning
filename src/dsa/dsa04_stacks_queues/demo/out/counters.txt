@@ -1,0 +1,4 @@
+in=4294967293 out=4294967291  len=in-out=2  in&mask=5  full=false
+in=4294967294 out=4294967291  len=in-out=3  in&mask=6  full=false
+in=4294967295 out=4294967291  len=in-out=4  in&mask=7  full=false
+in=         0 out=4294967291  len=in-out=5  in&mask=0  full=false

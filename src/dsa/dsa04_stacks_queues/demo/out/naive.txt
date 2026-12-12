@@ -1,0 +1,24 @@
+TRACE {"op":"set","i":0,"v":10}
+TRACE {"op":"set","i":1,"v":20}
+TRACE {"op":"set","i":2,"v":30}
+TRACE {"op":"set","i":3,"v":40}
+TRACE {"op":"set","i":4,"v":50}
+TRACE {"op":"set","i":5,"v":60}
+TRACE {"op":"note","text":"pop front: remove(0)"}
+TRACE {"op":"cmp","i":0}
+TRACE {"op":"set","i":0,"v":20}
+TRACE {"op":"set","i":1,"v":30}
+TRACE {"op":"set","i":2,"v":40}
+TRACE {"op":"set","i":3,"v":50}
+TRACE {"op":"set","i":4,"v":60}
+TRACE {"op":"mark","i":5,"tag":"dim"}
+popped 10, queue now [20, 30, 40, 50, 60]
+TRACE {"op":"note","text":"pop front: remove(0)"}
+TRACE {"op":"cmp","i":0}
+TRACE {"op":"set","i":0,"v":30}
+TRACE {"op":"set","i":1,"v":40}
+TRACE {"op":"set","i":2,"v":50}
+TRACE {"op":"set","i":3,"v":60}
+TRACE {"op":"mark","i":4,"tag":"dim"}
+popped 20, queue now [30, 40, 50, 60]
+2 pops moved 9 elements

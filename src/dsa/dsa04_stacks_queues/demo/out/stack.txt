@@ -1,0 +1,35 @@
+TRACE {"op":"note","text":"read {"}
+TRACE {"op":"set","i":0,"v":"{"}
+TRACE {"op":"mark","i":0,"tag":"base"}
+TRACE {"op":"ptr","name":"top","i":1}
+TRACE {"op":"note","text":"read ["}
+TRACE {"op":"set","i":1,"v":"["}
+TRACE {"op":"mark","i":1,"tag":"base"}
+TRACE {"op":"ptr","name":"top","i":2}
+TRACE {"op":"note","text":"read ("}
+TRACE {"op":"set","i":2,"v":"("}
+TRACE {"op":"mark","i":2,"tag":"base"}
+TRACE {"op":"ptr","name":"top","i":3}
+TRACE {"op":"note","text":"read )"}
+TRACE {"op":"cmp","i":2}
+TRACE {"op":"mark","i":2,"tag":"dim"}
+TRACE {"op":"ptr","name":"top","i":2}
+TRACE {"op":"note","text":"read ("}
+TRACE {"op":"set","i":2,"v":"("}
+TRACE {"op":"mark","i":2,"tag":"base"}
+TRACE {"op":"ptr","name":"top","i":3}
+TRACE {"op":"note","text":"read )"}
+TRACE {"op":"cmp","i":2}
+TRACE {"op":"mark","i":2,"tag":"dim"}
+TRACE {"op":"ptr","name":"top","i":2}
+TRACE {"op":"note","text":"read ]"}
+TRACE {"op":"cmp","i":1}
+TRACE {"op":"mark","i":1,"tag":"dim"}
+TRACE {"op":"ptr","name":"top","i":1}
+TRACE {"op":"note","text":"read }"}
+TRACE {"op":"cmp","i":0}
+TRACE {"op":"mark","i":0,"tag":"dim"}
+TRACE {"op":"ptr","name":"top","i":0}
+TRACE {"op":"note","text":"end: stack empty, balanced"}
+{[()()]} balanced: true
+([)] balanced: false

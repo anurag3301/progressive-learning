@@ -1,0 +1,1 @@
+DSA 04: Stacks, queues and ring buffers (a Vec as a stack, bracket matching replayed, remove(0) shifting every element, head + len and the wrap-around, full vs empty, growing a ring, VecDeque's two slices, kfifo's free-running counters, timings on a small VPS)
