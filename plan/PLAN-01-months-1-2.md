@@ -121,8 +121,8 @@ data structures & algorithms 10, tools 10, networking 10.
 - [x] `arch05_linux_boot`: **How a Linux system boots.** Boot ROM, bootloader, kernel, initramfs, init/systemd. Demo: annotated boot logs (builds on my BSP work).
 
 **Wed**
-- [ ] `dsa03_linked_lists`: **Linked lists, and why Rust makes them hard.** A singly linked list with `Option<Box<Node>>`; push, pop and reverse with the pointer rewiring animated; against `Vec` on a real benchmark. Demo (Rust).
-- [ ] `tools03_valgrind_memory`: **Memory debugging.** Valgrind memcheck and massif vs ASan, and what each one catches. Demo: find a leak and an invalid read.
+- [x] `dsa03_linked_lists`: **Linked lists, and why Rust makes them hard.** A singly linked list with `Option<Box<Node>>`; push, pop and reverse with the pointer rewiring animated; against `Vec` on a real benchmark. Demo (Rust).
+- [x] `tools03_valgrind_memory`: **Memory debugging.** Valgrind memcheck and massif vs ASan, and what each one catches. Demo: find a leak and an invalid read.
 
 **Thu**
 - [ ] `net03_udp_dns_wireshark`: **UDP, DNS and Wireshark.** Datagrams, message boundaries, a DNS query on the wire. Demo: send a raw DNS query over UDP and decode the reply.
