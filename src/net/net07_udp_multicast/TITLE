@@ -1,0 +1,1 @@
+Net 07: UDP broadcast and multicast (one-to-many delivery, limited and directed broadcast, SO_BROADCAST and EACCES, 224.0.0.0/4 and the RFC 5771 blocks, the 01:00:5e MAC mapping, IP_ADD_MEMBERSHIP, IP_MULTICAST_IF/TTL/LOOP defaults, one sender and two receivers on lo, ip maddr and /proc/net/igmp, the 20-group limit, IGMP and snooping, the IP_MULTICAST_ALL surprise, reliability)

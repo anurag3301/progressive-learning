@@ -1,0 +1,87 @@
+$ gcc --version | head -1
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+
+$ uname -r
+6.8.0-31-generic
+
+$ gcc -O2 -Wall mcast.c -o mcast
+
+$ ./mcast defaults
+IP_MULTICAST_TTL  = 1
+IP_MULTICAST_LOOP = 1
+IP_MULTICAST_ALL  = 1
+
+$ ./mcast recv A 239.1.2.3 5007 & ./mcast recv B 239.1.2.3 5007 & sleep 0.3; ./mcast send 239.1.2.3 5007 3; wait
+sent 3 datagram(s) to 239.1.2.3:5007 (loop=1)
+A got "tick 1 to 239.1.2.3" from 127.0.0.1:52704
+A got "tick 2 to 239.1.2.3" from 127.0.0.1:52704
+A got "tick 3 to 239.1.2.3" from 127.0.0.1:52704
+B got "tick 1 to 239.1.2.3" from 127.0.0.1:52704
+B got "tick 2 to 239.1.2.3" from 127.0.0.1:52704
+B got "tick 3 to 239.1.2.3" from 127.0.0.1:52704
+A: 3 datagram(s)
+B: 3 datagram(s)
+
+$ ./mcast recv A 239.1.2.3 5007 >/dev/null & ./mcast recv B 239.1.2.3 5007 >/dev/null & sleep 0.3; ip maddr show dev lo; wait
+1:	lo
+	inet  239.1.2.3 users 2
+	inet  224.0.0.1
+	inet6 ff02::1
+	inet6 ff01::1
+
+$ ./mcast recv A 239.1.2.3 5007 >/dev/null & sleep 0.3; awk '/^[0-9]/ { p = ($2 == "lo") } p' /proc/net/igmp; wait
+1	lo        :     2      V3
+				030201EF     1 0:00000000		0
+				010000E0     1 0:00000000		0
+
+$ sysctl net.ipv4.igmp_max_memberships net.ipv4.conf.all.force_igmp_version
+net.ipv4.igmp_max_memberships = 20
+net.ipv4.conf.all.force_igmp_version = 0
+
+$ ./mcast many
+join #21 (239.9.0.21): No buffer space available
+
+$ ./mcast recv A 239.1.2.3 5007 & sleep 0.3; ./mcast send 239.1.2.3 5007 2 0; wait
+sent 2 datagram(s) to 239.1.2.3:5007 (loop=0)
+A got "tick 1 to 239.1.2.3" from 127.0.0.1:40684
+A got "tick 2 to 239.1.2.3" from 127.0.0.1:40684
+A: 2 datagram(s)
+
+$ ./mcast recv A 239.1.1.1 5008 any & ./mcast recv B 239.2.2.2 5008 any & sleep 0.3; ./mcast send 239.1.1.1 5008 1; wait
+sent 1 datagram(s) to 239.1.1.1:5008 (loop=1)
+A got "tick 1 to 239.1.1.1" from 127.0.0.1:55492
+B got "tick 1 to 239.1.1.1" from 127.0.0.1:55492
+B: 1 datagram(s)
+A: 1 datagram(s)
+
+$ ./mcast recv A 239.1.1.1 5008 any 0 & ./mcast recv B 239.2.2.2 5008 any 0 & sleep 0.3; ./mcast send 239.1.1.1 5008 1; wait
+sent 1 datagram(s) to 239.1.1.1:5008 (loop=1)
+A got "tick 1 to 239.1.1.1" from 127.0.0.1:56013
+B: 0 datagram(s)
+A: 1 datagram(s)
+
+$ ./mcast recv A 239.1.1.1 5008 group & ./mcast recv B 239.2.2.2 5008 group & sleep 0.3; ./mcast send 239.1.1.1 5008 1; wait
+sent 1 datagram(s) to 239.1.1.1:5008 (loop=1)
+A got "tick 1 to 239.1.1.1" from 127.0.0.1:36673
+B: 0 datagram(s)
+A: 1 datagram(s)
+
+$ ip route show table local dev lo
+local 127.0.0.0/8 proto kernel scope host src 127.0.0.1 
+local 127.0.0.1 proto kernel scope host src 127.0.0.1 
+broadcast 127.255.255.255 proto kernel scope link src 127.0.0.1 
+
+$ ./mcast brecv A 5009 & ./mcast brecv B 5009 & sleep 0.3; ./mcast bsend 127.255.255.255 5009 0; ./mcast bsend 127.255.255.255 5009 1; wait
+sendto 127.255.255.255: Permission denied (errno 13)
+sent "hello, everyone" to 127.255.255.255:5009
+A got "hello, everyone" from 127.0.0.1:53801
+B got "hello, everyone" from 127.0.0.1:53801
+B: 1 datagram(s)
+A: 1 datagram(s)
+
+$ ./mcast brecv A 5010 & ./mcast brecv B 5010 & sleep 0.3; ./mcast bsend 127.0.0.1 5010 0; wait
+B got "hello, everyone" from 127.0.0.1:47671
+sent "hello, everyone" to 127.0.0.1:5010
+A: 0 datagram(s)
+B: 1 datagram(s)
+
