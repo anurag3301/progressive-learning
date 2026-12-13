@@ -1,0 +1,16 @@
+size_of::<HashMap<u64, u64>>() = 48 bytes
+size_of::<std::collections::hash_map::RandomState>() = 16 bytes
+new(): capacity 0
+  len   1: capacity   0 ->   3
+  len   4: capacity   3 ->   7
+  len   8: capacity   7 ->  14
+  len  15: capacity  14 ->  28
+  len  29: capacity  28 ->  56
+  len  57: capacity  56 -> 112
+  len 113: capacity 112 -> 224
+  len 225: capacity 224 -> 448
+with_capacity(10).capacity() = 14
+with_capacity(100).capacity() = 112
+with_capacity(1000).capacity() = 1792
+map a keys: [8, 1, 6, 4, 7, 5, 2, 3]
+map b keys: [3, 1, 2, 5, 8, 7, 4, 6]

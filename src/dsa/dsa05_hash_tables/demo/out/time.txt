@@ -1,0 +1,5 @@
+ns per operation, random u64 keys (insert n keys, then look each one up)
+        n   ours insert  ours get   std insert  std get   std+mul insert  std+mul get
+     1000        52.6      17.0         96.8     29.2             31.5          5.1
+   100000       172.7      29.0        121.6     48.1             73.3         15.4
+  1000000       259.4      78.0        295.4    137.3            206.8         43.4

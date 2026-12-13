@@ -1,0 +1,7 @@
+linear probing, 65536 slots, Fibonacci hash, random keys
+  load   hit probes (Knuth)   miss probes (Knuth)   longest
+  0.250    1.17 (  1.17)         1.40 (   1.39)         11
+  0.500    1.51 (  1.50)         2.51 (   2.50)         27
+  0.750    2.53 (  2.50)         8.58 (   8.50)         93
+  0.875    4.68 (  4.50)        33.38 (  32.50)        336
+  0.950   10.48 ( 10.50)       168.47 ( 200.50)       1312

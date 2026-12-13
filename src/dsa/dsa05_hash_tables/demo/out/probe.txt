@@ -1,0 +1,132 @@
+TRACE {"op":"note","text":"insert 12: 12 % 8 = 4"}
+TRACE {"op":"ptr","name":"probe","i":4}
+TRACE {"op":"cmp","i":4}
+TRACE {"op":"set","i":4,"v":12}
+TRACE {"op":"mark","i":4,"tag":"base"}
+TRACE {"op":"note","text":"insert 20: 20 % 8 = 4"}
+TRACE {"op":"ptr","name":"probe","i":4}
+TRACE {"op":"cmp","i":4}
+TRACE {"op":"ptr","name":"probe","i":5}
+TRACE {"op":"cmp","i":5}
+TRACE {"op":"set","i":5,"v":20}
+TRACE {"op":"mark","i":5,"tag":"base"}
+TRACE {"op":"note","text":"insert 5: 5 % 8 = 5"}
+TRACE {"op":"ptr","name":"probe","i":5}
+TRACE {"op":"cmp","i":5}
+TRACE {"op":"ptr","name":"probe","i":6}
+TRACE {"op":"cmp","i":6}
+TRACE {"op":"set","i":6,"v":5}
+TRACE {"op":"mark","i":6,"tag":"base"}
+TRACE {"op":"note","text":"insert 28: 28 % 8 = 4"}
+TRACE {"op":"ptr","name":"probe","i":4}
+TRACE {"op":"cmp","i":4}
+TRACE {"op":"ptr","name":"probe","i":5}
+TRACE {"op":"cmp","i":5}
+TRACE {"op":"ptr","name":"probe","i":6}
+TRACE {"op":"cmp","i":6}
+TRACE {"op":"ptr","name":"probe","i":7}
+TRACE {"op":"cmp","i":7}
+TRACE {"op":"set","i":7,"v":28}
+TRACE {"op":"mark","i":7,"tag":"base"}
+TRACE {"op":"note","text":"insert 14: 14 % 8 = 6"}
+TRACE {"op":"ptr","name":"probe","i":6}
+TRACE {"op":"cmp","i":6}
+TRACE {"op":"ptr","name":"probe","i":7}
+TRACE {"op":"cmp","i":7}
+TRACE {"op":"ptr","name":"probe","i":0}
+TRACE {"op":"cmp","i":0}
+TRACE {"op":"set","i":0,"v":14}
+TRACE {"op":"mark","i":0,"tag":"base"}
+TRACE {"op":"note","text":"insert 3: 3 % 8 = 3"}
+TRACE {"op":"ptr","name":"probe","i":3}
+TRACE {"op":"cmp","i":3}
+TRACE {"op":"set","i":3,"v":3}
+TRACE {"op":"mark","i":3,"tag":"base"}
+[14 · · 3 12 20 5 28]  len=6 cap=8
+TRACE {"op":"note","text":"get 28: 28 % 8 = 4"}
+TRACE {"op":"ptr","name":"probe","i":4}
+TRACE {"op":"cmp","i":4}
+TRACE {"op":"ptr","name":"probe","i":5}
+TRACE {"op":"cmp","i":5}
+TRACE {"op":"ptr","name":"probe","i":6}
+TRACE {"op":"cmp","i":6}
+TRACE {"op":"ptr","name":"probe","i":7}
+TRACE {"op":"cmp","i":7}
+TRACE {"op":"mark","i":7,"tag":"done"}
+TRACE {"op":"mark","i":7,"tag":"base"}
+get(28) = Some(280) after 4 probes
+TRACE {"op":"note","text":"get 36: 36 % 8 = 4"}
+TRACE {"op":"ptr","name":"probe","i":4}
+TRACE {"op":"cmp","i":4}
+TRACE {"op":"ptr","name":"probe","i":5}
+TRACE {"op":"cmp","i":5}
+TRACE {"op":"ptr","name":"probe","i":6}
+TRACE {"op":"cmp","i":6}
+TRACE {"op":"ptr","name":"probe","i":7}
+TRACE {"op":"cmp","i":7}
+TRACE {"op":"ptr","name":"probe","i":0}
+TRACE {"op":"cmp","i":0}
+TRACE {"op":"ptr","name":"probe","i":1}
+TRACE {"op":"cmp","i":1}
+get(36) = None after 6 probes
+TRACE {"op":"note","text":"remove 20: leave a tombstone"}
+TRACE {"op":"ptr","name":"probe","i":4}
+TRACE {"op":"cmp","i":4}
+TRACE {"op":"ptr","name":"probe","i":5}
+TRACE {"op":"cmp","i":5}
+TRACE {"op":"set","i":5,"v":"DEL"}
+TRACE {"op":"mark","i":5,"tag":"dim"}
+[14 · · 3 12 DEL 5 28]  len=5 cap=8
+TRACE {"op":"note","text":"get 28 again: probe past DEL"}
+TRACE {"op":"ptr","name":"probe","i":4}
+TRACE {"op":"cmp","i":4}
+TRACE {"op":"ptr","name":"probe","i":5}
+TRACE {"op":"cmp","i":5}
+TRACE {"op":"ptr","name":"probe","i":6}
+TRACE {"op":"cmp","i":6}
+TRACE {"op":"ptr","name":"probe","i":7}
+TRACE {"op":"cmp","i":7}
+TRACE {"op":"mark","i":7,"tag":"done"}
+TRACE {"op":"mark","i":7,"tag":"base"}
+get(28) = Some(280) after 4 probes
+TRACE {"op":"note","text":"insert 21: 21 % 8 = 5, reuse DEL"}
+TRACE {"op":"ptr","name":"probe","i":5}
+TRACE {"op":"cmp","i":5}
+TRACE {"op":"ptr","name":"probe","i":6}
+TRACE {"op":"cmp","i":6}
+TRACE {"op":"ptr","name":"probe","i":7}
+TRACE {"op":"cmp","i":7}
+TRACE {"op":"ptr","name":"probe","i":0}
+TRACE {"op":"cmp","i":0}
+TRACE {"op":"ptr","name":"probe","i":1}
+TRACE {"op":"cmp","i":1}
+TRACE {"op":"set","i":5,"v":21}
+TRACE {"op":"mark","i":5,"tag":"base"}
+[14 · · 3 12 21 5 28]  len=6 cap=8
+TRACE {"op":"note","text":"insert 7: 7 % 8 = 7"}
+TRACE {"op":"ptr","name":"probe","i":7}
+TRACE {"op":"cmp","i":7}
+TRACE {"op":"ptr","name":"probe","i":0}
+TRACE {"op":"cmp","i":0}
+TRACE {"op":"ptr","name":"probe","i":1}
+TRACE {"op":"cmp","i":1}
+TRACE {"op":"note","text":"grow: 8 -> 16 slots, rehash"}
+TRACE {"op":"cmp","i":0}
+TRACE {"op":"set","i":14,"v":14}
+TRACE {"op":"cmp","i":3}
+TRACE {"op":"set","i":3,"v":3}
+TRACE {"op":"cmp","i":4}
+TRACE {"op":"set","i":12,"v":12}
+TRACE {"op":"cmp","i":5}
+TRACE {"op":"set","i":5,"v":21}
+TRACE {"op":"cmp","i":6}
+TRACE {"op":"set","i":6,"v":5}
+TRACE {"op":"cmp","i":7}
+TRACE {"op":"set","i":13,"v":28}
+TRACE {"op":"note","text":"retry insert 7 in 16 slots"}
+TRACE {"op":"ptr","name":"probe","i":7}
+TRACE {"op":"cmp","i":7}
+TRACE {"op":"set","i":7,"v":7}
+TRACE {"op":"mark","i":7,"tag":"base"}
+TRACE {"op":"note","text":"done"}
+[· · · 3 · 21 5 7 · · · · 12 28 14 ·]  len=7 cap=16

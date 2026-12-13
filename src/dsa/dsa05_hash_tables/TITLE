@@ -1,0 +1,1 @@
+DSA 05: Hash tables (key to home slot, collisions and the birthday problem, chaining vs open addressing, linear probing replayed from a trace, tombstones, growing and rehashing, load factor vs Knuth, primary clustering, a bad hash on patterned keys, hash flooding and SipHash, std's SwissTable, timings on a small VPS)
