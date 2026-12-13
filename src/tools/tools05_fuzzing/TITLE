@@ -1,0 +1,1 @@
+Tools 05: Fuzzing (coverage-guided fuzzing and the libFuzzer loop, a TLV parser that passes its unit tests, the harness, reading progress lines, a division by zero and a heap overflow found in seconds, crash minimization, compare tracing vs -use_cmp=0, why sanitizers matter, corpus, OSS-Fuzz, measured on a small VPS)

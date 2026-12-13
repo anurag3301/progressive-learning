@@ -1,0 +1,150 @@
+$ clang --version | head -1
+Ubuntu clang version 18.1.3 (1ubuntu1)
+
+$ clang -g -O1 test_tlv.c tlv.c -o test_tlv
+
+$ ./test_tlv
+name record                        ok
+average of 10 and 20               ok
+name + matching crc                ok
+bad magic is rejected              ok
+name longer than 31 is rejected    ok
+truncated record is rejected       ok
+0 failed
+
+$ clang -g -O1 -fdebug-prefix-map=$(pwd)=. -fsanitize=fuzzer,address fuzz_tlv.c tlv.c -o fuzz_tlv
+
+$ mkdir corpus
+
+$ ./fuzz_tlv -seed=1 -exact_artifact_path=crash1.bin corpus 2>&1 | grep -v -E '^ +#([2-9]|1[0-9]) '
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 1
+INFO: Loaded 1 modules   (25 inline 8-bit counters): 25 [0x652980a7cf00, 0x652980a7cf19), 
+INFO: Loaded 1 PC tables (25 PCs): 25 [0x652980a7cf20,0x652980a7d0b0), 
+INFO:        0 files found in corpus
+INFO: -max_len is not provided; libFuzzer will not generate inputs larger than 4096 bytes
+INFO: A corpus is not provided, starting from an empty corpus
+#2	INITED cov: 3 ft: 4 corp: 1/1b exec/s: 0 rss: 31Mb
+#12	NEW    cov: 4 ft: 5 corp: 2/5b lim: 4 exec/s: 0 rss: 32Mb L: 4/4 MS: 5 CrossOver-InsertByte-CopyPart-ChangeBit-CrossOver-
+#2696	NEW    cov: 6 ft: 7 corp: 3/26b lim: 29 exec/s: 0 rss: 33Mb L: 21/21 MS: 4 InsertRepeatedBytes-CopyPart-ChangeBinInt-CMP- DE: "TLV1"-
+#2699	NEW    cov: 10 ft: 11 corp: 4/39b lim: 29 exec/s: 0 rss: 33Mb L: 13/21 MS: 3 CMP-CMP-PersAutoDict- DE: "\005\000\000\000\000\000\000\000"-"TLV1"-"TLV1"-
+#2718	NEW    cov: 11 ft: 12 corp: 5/44b lim: 29 exec/s: 0 rss: 33Mb L: 5/21 MS: 4 CMP-ChangeBit-InsertByte-CrossOver- DE: "\001\000\000\000\000\000\000\000"-
+#2721	NEW    cov: 12 ft: 13 corp: 6/48b lim: 29 exec/s: 0 rss: 33Mb L: 4/21 MS: 3 ChangeBinInt-ShuffleBytes-PersAutoDict- DE: "TLV1"-
+#2762	REDUCE cov: 12 ft: 13 corp: 6/42b lim: 29 exec/s: 0 rss: 33Mb L: 7/21 MS: 1 EraseBytes-
+#2802	REDUCE cov: 12 ft: 13 corp: 6/36b lim: 29 exec/s: 0 rss: 33Mb L: 15/15 MS: 5 CrossOver-ChangeBit-CrossOver-CMP-EraseBytes- DE: "TTL)"-
+#2826	NEW    cov: 14 ft: 15 corp: 7/65b lim: 29 exec/s: 0 rss: 33Mb L: 29/29 MS: 4 EraseBytes-CrossOver-InsertRepeatedBytes-PersAutoDict- DE: "TLV1"-
+#2828	REDUCE cov: 14 ft: 15 corp: 7/55b lim: 29 exec/s: 0 rss: 33Mb L: 19/19 MS: 2 ChangeBinInt-EraseBytes-
+#2829	REDUCE cov: 16 ft: 20 corp: 8/74b lim: 29 exec/s: 0 rss: 33Mb L: 19/19 MS: 1 InsertRepeatedBytes-
+#2847	NEW    cov: 16 ft: 24 corp: 9/103b lim: 29 exec/s: 0 rss: 33Mb L: 29/29 MS: 3 ChangeByte-ShuffleBytes-CrossOver-
+#2854	REDUCE cov: 17 ft: 25 corp: 10/110b lim: 29 exec/s: 0 rss: 33Mb L: 7/29 MS: 2 CopyPart-CrossOver-
+#3170	REDUCE cov: 18 ft: 29 corp: 11/133b lim: 29 exec/s: 0 rss: 33Mb L: 23/29 MS: 1 PersAutoDict- DE: "\001\000\000\000\000\000\000\000"-
+#3194	REDUCE cov: 18 ft: 29 corp: 11/130b lim: 29 exec/s: 0 rss: 33Mb L: 12/29 MS: 4 ChangeByte-ShuffleBytes-ChangeByte-EraseBytes-
+#3231	NEW    cov: 18 ft: 30 corp: 12/153b lim: 29 exec/s: 0 rss: 33Mb L: 23/29 MS: 2 PersAutoDict-ChangeBinInt- DE: "TLV1"-
+#3252	REDUCE cov: 18 ft: 30 corp: 12/144b lim: 29 exec/s: 0 rss: 33Mb L: 14/29 MS: 1 EraseBytes-
+#3253	NEW    cov: 18 ft: 31 corp: 13/172b lim: 29 exec/s: 0 rss: 33Mb L: 28/29 MS: 1 CopyPart-
+#3276	NEW    cov: 18 ft: 32 corp: 14/200b lim: 29 exec/s: 0 rss: 33Mb L: 28/29 MS: 3 InsertByte-ChangeBit-EraseBytes-
+#3287	NEW    cov: 18 ft: 33 corp: 15/223b lim: 29 exec/s: 0 rss: 33Mb L: 23/29 MS: 1 EraseBytes-
+#3343	NEW    cov: 18 ft: 34 corp: 16/252b lim: 29 exec/s: 0 rss: 33Mb L: 29/29 MS: 1 CopyPart-
+#3370	NEW    cov: 19 ft: 35 corp: 17/280b lim: 29 exec/s: 0 rss: 33Mb L: 28/29 MS: 2 CopyPart-ChangeBit-
+#3386	REDUCE cov: 19 ft: 35 corp: 17/271b lim: 29 exec/s: 0 rss: 33Mb L: 20/29 MS: 1 EraseBytes-
+#3390	NEW    cov: 19 ft: 39 corp: 18/295b lim: 29 exec/s: 0 rss: 33Mb L: 24/29 MS: 4 ChangeBinInt-ChangeByte-InsertByte-CMP- DE: "\021\000\000\000\000\000\000\000"-
+#3411	REDUCE cov: 19 ft: 39 corp: 18/286b lim: 29 exec/s: 0 rss: 33Mb L: 19/29 MS: 1 CrossOver-
+#3432	NEW    cov: 20 ft: 40 corp: 19/310b lim: 29 exec/s: 0 rss: 33Mb L: 24/29 MS: 1 CMP- DE: "\015\000\000\000\000\000\000\000"-
+#3494	REDUCE cov: 20 ft: 40 corp: 19/304b lim: 29 exec/s: 0 rss: 33Mb L: 13/29 MS: 2 CopyPart-EraseBytes-
+#3623	NEW    cov: 20 ft: 41 corp: 20/333b lim: 29 exec/s: 0 rss: 33Mb L: 29/29 MS: 4 ChangeBit-ChangeBit-CopyPart-CrossOver-
+#3875	REDUCE cov: 20 ft: 41 corp: 20/331b lim: 29 exec/s: 0 rss: 34Mb L: 12/29 MS: 2 ChangeBit-EraseBytes-
+#3888	NEW    cov: 21 ft: 42 corp: 21/360b lim: 29 exec/s: 0 rss: 34Mb L: 29/29 MS: 3 CMP-CMP-ChangeBinInt- DE: "\001\000\000\000"-"\000\000\000\000"-
+#3980	REDUCE cov: 21 ft: 42 corp: 21/355b lim: 29 exec/s: 0 rss: 34Mb L: 14/29 MS: 2 InsertByte-EraseBytes-
+#4092	REDUCE cov: 21 ft: 42 corp: 21/351b lim: 29 exec/s: 0 rss: 34Mb L: 9/29 MS: 2 InsertByte-CrossOver-
+#4110	NEW    cov: 21 ft: 43 corp: 22/380b lim: 29 exec/s: 0 rss: 34Mb L: 29/29 MS: 3 ChangeBinInt-ChangeBinInt-CopyPart-
+#4226	REDUCE cov: 21 ft: 43 corp: 22/374b lim: 29 exec/s: 0 rss: 34Mb L: 6/29 MS: 1 EraseBytes-
+#4262	NEW    cov: 21 ft: 44 corp: 23/398b lim: 29 exec/s: 0 rss: 34Mb L: 24/29 MS: 1 ChangeBinInt-
+AddressSanitizer:DEADLYSIGNAL
+=================================================================
+==666435==ERROR: AddressSanitizer: FPE on unknown address 0x652980a368fb (pc 0x652980a368fb bp 0x7ffc55881730 sp 0x7ffc558816e0 T0)
+    #0 0x652980a368fb in tlv_parse tlv.c:45:30
+    #1 0x652980a36428 in LLVMFuzzerTestOneInput fuzz_tlv.c:7:5
+
+AddressSanitizer can not provide additional info.
+SUMMARY: AddressSanitizer: FPE tlv.c:45:30 in tlv_parse
+==666435==ABORTING
+MS: 2 CopyPart-ChangeBinInt-; base unit: 02ec13c872e3da58411d211fbfb014889b66f508
+0x54,0x4c,0x56,0x31,0x2,0x0,0x0,0x0,0x0,0x0,0xef,0xff,0x0,0x0,0x0,0x0,0xd,0x0,0x0,0x0,0x0,0x0,0x0,0x0,
+TLV1\002\000\000\000\000\000\357\377\000\000\000\000\015\000\000\000\000\000\000\000
+artifact_prefix='./'; Test unit written to crash1.bin
+Base64: VExWMQIAAAAAAO//AAAAAA0AAAAAAAAA
+
+$ xxd crash1.bin
+00000000: 544c 5631 0200 0000 0000 efff 0000 0000  TLV1............
+00000010: 0d00 0000 0000 0000                      ........
+
+$ ./fuzz_tlv crash1.bin 2>&1 | grep -E 'ERROR|#0|#1|SUMMARY'
+==666442==ERROR: AddressSanitizer: FPE on unknown address 0x60def46558fb (pc 0x60def46558fb bp 0x7fff546f11f0 sp 0x7fff546f11a0 T0)
+    #0 0x60def46558fb in tlv_parse tlv.c:45:30
+    #1 0x60def4655428 in LLVMFuzzerTestOneInput fuzz_tlv.c:7:5
+SUMMARY: AddressSanitizer: FPE tlv.c:45:30 in tlv_parse
+
+$ ./fuzz_tlv -minimize_crash=1 -runs=10000 -exact_artifact_path=min1.bin crash1.bin 2>&1 | grep CRASH_MIN
+CRASH_MIN: minimizing crash input: 'crash1.bin' (24 bytes)
+CRASH_MIN: executing: ./fuzz_tlv -runs=10000 crash1.bin 2>&1
+CRASH_MIN: 'crash1.bin' (24 bytes) caused a crash. Will try to minimize it further
+CRASH_MIN: executing: ./fuzz_tlv -runs=10000 crash1.bin -minimize_crash_internal_step=1 -exact_artifact_path=min1.bin 2>&1
+CRASH_MIN: minimizing crash input: 'min1.bin' (22 bytes)
+CRASH_MIN: executing: ./fuzz_tlv -runs=10000 min1.bin 2>&1
+CRASH_MIN: 'min1.bin' (22 bytes) caused a crash. Will try to minimize it further
+CRASH_MIN: executing: ./fuzz_tlv -runs=10000 min1.bin -minimize_crash_internal_step=1 -exact_artifact_path=min1.bin 2>&1
+CRASH_MIN: minimizing crash input: 'min1.bin' (12 bytes)
+CRASH_MIN: executing: ./fuzz_tlv -runs=10000 min1.bin 2>&1
+CRASH_MIN: 'min1.bin' (12 bytes) caused a crash. Will try to minimize it further
+CRASH_MIN: executing: ./fuzz_tlv -runs=10000 min1.bin -minimize_crash_internal_step=1 -exact_artifact_path=min1.bin 2>&1
+CRASH_MIN: minimizing crash input: 'min1.bin' (9 bytes)
+CRASH_MIN: executing: ./fuzz_tlv -runs=10000 min1.bin 2>&1
+CRASH_MIN: 'min1.bin' (9 bytes) caused a crash. Will try to minimize it further
+CRASH_MIN: executing: ./fuzz_tlv -runs=10000 min1.bin -minimize_crash_internal_step=1 -exact_artifact_path=min1.bin 2>&1
+CRASH_MIN: minimizing crash input: 'min1.bin' (6 bytes)
+CRASH_MIN: executing: ./fuzz_tlv -runs=10000 min1.bin 2>&1
+CRASH_MIN: 'min1.bin' (6 bytes) caused a crash. Will try to minimize it further
+CRASH_MIN: executing: ./fuzz_tlv -runs=10000 min1.bin -minimize_crash_internal_step=1 -exact_artifact_path=min1.bin 2>&1
+CRASH_MIN: failed to minimize beyond min1.bin (6 bytes), exiting
+
+$ xxd min1.bin
+00000000: 544c 5631 0200                           TLV1..
+
+$ ls corpus | wc -l
+22
+
+$ mkdir nocmp
+
+$ ./fuzz_tlv -seed=1 -use_cmp=0 -runs=2000000 nocmp 2>&1 | tail -2
+#2000000	DONE   cov: 4 ft: 5 corp: 2/5b lim: 4096 exec/s: 666666 rss: 185Mb
+Done 2000000 runs in 3 second(s)
+
+$ clang -g -O1 -fdebug-prefix-map=$(pwd)=. -DFIX2 -fsanitize=fuzzer,address fuzz_tlv.c tlv.c -o fuzz_tlv2
+
+$ mkdir corpus2
+
+$ ./fuzz_tlv2 -seed=1 -exact_artifact_path=crash2.bin corpus2 2>&1 | grep -E 'ERROR|READ of|in tlv_parse|in LLVMFuzzer|is located|SUMMARY|^0x|Test unit'
+==666513==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x502000020258 at pc 0x63b8012b1b40 bp 0x7ffd285f13a0 sp 0x7ffd285f1398
+READ of size 1 at 0x502000020258 thread T0
+    #0 0x63b8012b1b3f in tlv_parse tlv.c:57:47
+    #1 0x63b8012b1428 in LLVMFuzzerTestOneInput fuzz_tlv.c:7:5
+0x502000020258 is located 0 bytes after 8-byte region [0x502000020250,0x502000020258)
+SUMMARY: AddressSanitizer: heap-buffer-overflow tlv.c:57:47 in tlv_parse
+0x54,0x4c,0x56,0x31,0x3,0x8,0x32,0xff,
+artifact_prefix='./'; Test unit written to crash2.bin
+
+$ ./fuzz_tlv2 -minimize_crash=1 -runs=10000 -exact_artifact_path=min2.bin crash2.bin 2>&1 | grep CRASH_MIN | tail -2
+CRASH_MIN: executing: ./fuzz_tlv2 -runs=10000 crash2.bin -minimize_crash_internal_step=1 -exact_artifact_path=min2.bin 2>&1
+CRASH_MIN: failed to minimize beyond min2.bin (8 bytes), exiting
+
+$ xxd min2.bin
+00000000: 544c 5631 0308 32ff                      TLV1..2.
+
+$ clang -g -O1 -fdebug-prefix-map=$(pwd)=. -DFIX1 -DFIX2 -fsanitize=fuzzer,address fuzz_tlv.c tlv.c -o fuzz_tlv3
+
+$ mkdir corpus3
+
+$ ./fuzz_tlv3 -seed=1 -max_total_time=10 corpus3 2>&1 | grep -E 'DONE|^Done'
+#2062947	DONE   cov: 27 ft: 125 corp: 72/5349b lim: 4096 exec/s: 187540 rss: 326Mb
+Done 2062947 runs in 11 second(s)
+
