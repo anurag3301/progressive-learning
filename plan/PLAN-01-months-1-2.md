@@ -125,12 +125,12 @@ data structures & algorithms 10, tools 10, networking 10.
 - [x] `tools03_valgrind_memory`: **Memory debugging.** Valgrind memcheck and massif vs ASan, and what each one catches. Demo: find a leak and an invalid read.
 
 **Thu**
-- [ ] `net03_udp_dns_wireshark`: **UDP, DNS and Wireshark.** Datagrams, message boundaries, a DNS query on the wire. Demo: send a raw DNS query over UDP and decode the reply.
-- [ ] `dsa04_stacks_queues`: **Stacks, queues and ring buffers.** LIFO, FIFO, and a ring buffer with head and tail indices (the idea behind `VecDeque`). Demo (Rust): a ring buffer whose wrap-around is replayed step by step.
+- [x] `net03_udp_dns_wireshark`: **UDP, DNS and Wireshark.** Datagrams, message boundaries, a DNS query on the wire. Demo: send a raw DNS query over UDP and decode the reply.
+- [x] `dsa04_stacks_queues`: **Stacks, queues and ring buffers.** LIFO, FIFO, and a ring buffer with head and tail indices (the idea behind `VecDeque`). Demo (Rust): a ring buffer whose wrap-around is replayed step by step.
 
 **Fri**
-- [ ] `tools04_tracing`: **Tracing.** strace, ltrace, ftrace, and a first look at eBPF/bpftrace. Demo: trace every `openat` on the system with bpftrace.
-- [ ] `net06_ip_routing`: **IP, routing and the MTU.** Addresses and prefixes, the routing table, neighbours (ARP), MTU and fragmentation, path MTU discovery. Demo: `ip route get`, `ip neigh`, and `ping -M do` to find the path MTU.
+- [x] `tools04_tracing`: **Tracing.** strace, ltrace, ftrace, and a first look at eBPF/bpftrace. Demo: trace every `openat` on the system with bpftrace.
+- [x] `net06_ip_routing`: **IP, routing and the MTU.** Addresses and prefixes, the routing table, neighbours (ARP), MTU and fragmentation, path MTU discovery. Demo: `ip route get`, `ip neigh`, and `ping -M do` to find the path MTU.
 
 **Sat**
 - [ ] `dsa05_hash_tables`: **Hash tables.** Hash functions, buckets, open addressing with linear probing, load factor and resizing; what Rust's `HashMap` does. Demo (Rust): a probing table that traces every insert and probe, animated.
