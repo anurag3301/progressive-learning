@@ -1,0 +1,160 @@
+$ rustc --version
+rustc 1.75.0 (82e1608df 2023-12-21) (built from a source tarball)
+
+$ g++ --version | head -1
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+
+--- 1. one trait, two types, both dispatch styles
+$ rustc -O --edition 2021 shapes.rs -o shapes
+
+$ ./shapes
+circle r=1 has area 3.14
+shape has area 6.00
+circle r=1 has area 3.14
+3 shapes, total area 9.93
+size_of &Circle        = 8
+size_of &dyn Shape     = 16
+size_of Box<dyn Shape> = 16
+
+--- 2. implementing traits for other types
+$ rustc -O --edition 2021 extend.rs -o extend
+
+$ ./extend
+Circle(r=2): area 12.57
+tuple area: 9
+sum: 14
+
+$ rustc --edition 2021 orphan.rs
+error[E0117]: only traits defined in the current crate can be implemented for types defined outside of the crate
+ --> orphan.rs:4:1
+  |
+4 | impl fmt::Display for Vec<f64> {
+  | ^^^^^^^^^^^^^^^^^^^^^^--------
+  | |                     |
+  | |                     `Vec` is not defined in the current crate
+  | impl doesn't use only types from inside the current crate
+  |
+  = note: define and implement a trait or new type instead
+
+error: aborting due to previous error
+
+For more information about this error, try `rustc --explain E0117`.
+
+--- 3. bounds are checked at the call and in the body
+$ rustc --edition 2021 bound_err.rs
+error[E0277]: the trait bound `Triangle: Shape` is not satisfied
+  --> bound_err.rs:26:32
+   |
+26 |     println!("{} {}", describe(&t), t.b * t.h);
+   |                       -------- ^^ the trait `Shape` is not implemented for `Triangle`
+   |                       |
+   |                       required by a bound introduced by this call
+   |
+   = help: the trait `Shape` is implemented for `Circle`
+note: required by a bound in `describe`
+  --> bound_err.rs:18:16
+   |
+18 | fn describe<T: Shape>(s: &T) -> f64 {
+   |                ^^^^^ required by this bound in `describe`
+
+error: aborting due to previous error
+
+For more information about this error, try `rustc --explain E0277`.
+
+$ rustc --edition 2021 body_err.rs
+error[E0599]: no method named `perimeter` found for reference `&T` in the current scope
+ --> body_err.rs:8:11
+  |
+8 |         a.perimeter()
+  |           ^^^^^^^^^ method not found in `&T`
+
+error: aborting due to previous error
+
+For more information about this error, try `rustc --explain E0599`.
+
+--- 4. monomorphization: one copy per type
+$ rustc -O --edition 2021 -C symbol-mangling-version=v0 mono.rs -o mono
+
+$ ./mono
+15.708 2.000 5.142
+
+$ nm -C mono | grep total
+0000000000008ad0 t mono::total::<mono::Rect>
+0000000000008af0 t mono::total::<mono::Circle>
+0000000000008b30 t mono::total_dyn
+
+--- 5. the assembly: static call vs vtable call
+$ rustc -O --edition 2021 --crate-type=lib --emit asm -C llvm-args=-x86-asm-syntax=intel dispatch.rs -o dispatch.s
+
+$ grep -vE '^\s*\.(cfi|p2align|type|size|globl|section|file|ident|text)|^\.Lfunc_end' dispatch.s
+	.intel_syntax noprefix
+_ZN4core3ptr37drop_in_place$LT$dispatch..Circle$GT$17h6f742bd010cddb24E:
+	ret
+
+.LCPI1_0:
+	.quad	0x400921fb54442d18
+area_static:
+	movsd	xmm1, qword ptr [rdi]
+	movsd	xmm0, qword ptr [rip + .LCPI1_0]
+	mulsd	xmm0, xmm1
+	mulsd	xmm0, xmm1
+	ret
+
+area_dyn:
+	jmp	qword ptr [rsi + 24]
+
+as_dyn:
+	mov	rax, rdi
+	lea	rdx, [rip + .L__unnamed_1]
+	ret
+
+.L__unnamed_1:
+	.quad	_ZN4core3ptr37drop_in_place$LT$dispatch..Circle$GT$17h6f742bd010cddb24E
+	.asciz	"\b\000\000\000\000\000\000\000\b\000\000\000\000\000\000"
+	.quad	area_static
+
+
+--- 6. object safety
+$ rustc --edition 2021 objsafe.rs 2>&1 | head -18
+error[E0038]: the trait `Shape` cannot be made into an object
+  --> objsafe.rs:20:12
+   |
+20 |     let s: &dyn Shape = &c;
+   |            ^^^^^^^^^^ `Shape` cannot be made into an object
+   |
+note: for a trait to be "object safe" it needs to allow building a vtable to allow the call to be resolvable dynamically; for more information visit <https://doc.rust-lang.org/reference/items/traits.html#object-safety>
+  --> objsafe.rs:4:33
+   |
+2  | trait Shape {
+   |       ----- this trait cannot be made into an object...
+3  |     fn area(&self) -> f64;
+4  |     fn scaled(&self, k: f64) -> Self;
+   |                                 ^^^^ ...because method `scaled` references the `Self` type in its return type
+   = help: consider moving `scaled` to another trait
+   = help: only type `Circle` implements the trait, consider using it directly instead
+
+error[E0038]: the trait `Shape` cannot be made into an object
+
+$ rustc -O --edition 2021 fixsafe.rs -o fixsafe
+
+$ ./fixsafe
+area 12.566
+
+--- 7. what dynamic dispatch costs (timings vary; measured on a small VPS)
+$ rustc -O --edition 2021 bench.rs -o bench
+
+$ ./bench
+round 0: static  7.969 ms  &dyn 15.409 ms  Box<dyn> 19.614 ms  same sum: true
+round 1: static  4.945 ms  &dyn 15.222 ms  Box<dyn> 28.999 ms  same sum: true
+round 2: static  7.297 ms  &dyn 18.294 ms  Box<dyn> 20.064 ms  same sum: true
+round 3: static  4.883 ms  &dyn 14.497 ms  Box<dyn> 19.858 ms  same sum: true
+round 4: static  4.744 ms  &dyn 16.302 ms  Box<dyn> 31.568 ms  same sum: true
+
+--- 8. the same two styles in C++
+$ g++ -std=c++20 -O2 -Wall compare.cpp -o compare
+
+$ ./compare
+3.142
+12.566
+sizeof(Circle)=8 sizeof(VCircle)=16
+
