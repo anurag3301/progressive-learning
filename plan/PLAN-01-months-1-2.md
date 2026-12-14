@@ -133,11 +133,11 @@ data structures & algorithms 10, tools 10, networking 10.
 - [x] `net06_ip_routing`: **IP, routing and the MTU.** Addresses and prefixes, the routing table, neighbours (ARP), MTU and fragmentation, path MTU discovery. Demo: `ip route get`, `ip neigh`, and `ping -M do` to find the path MTU.
 
 **Sat**
-- [ ] `dsa05_hash_tables`: **Hash tables.** Hash functions, buckets, open addressing with linear probing, load factor and resizing; what Rust's `HashMap` does. Demo (Rust): a probing table that traces every insert and probe, animated.
-- [ ] `tools05_fuzzing`: **Fuzzing.** Coverage-guided fuzzing with libFuzzer, finding a real bug in a small parser. Demo: fuzz until it crashes, then minimize the input.
+- [x] `dsa05_hash_tables`: **Hash tables.** Hash functions, buckets, open addressing with linear probing, load factor and resizing; what Rust's `HashMap` does. Demo (Rust): a probing table that traces every insert and probe, animated.
+- [x] `tools05_fuzzing`: **Fuzzing.** Coverage-guided fuzzing with libFuzzer, finding a real bug in a small parser. Demo: fuzz until it crashes, then minimize the input.
 
 **Sun**
-- [ ] `net07_udp_multicast`: **UDP broadcast and multicast.** Group addresses, `IP_ADD_MEMBERSHIP`, TTL and loopback, what IGMP does. Demo: one sender and two receivers on one host.
+- [x] `net07_udp_multicast`: **UDP broadcast and multicast.** Group addresses, `IP_ADD_MEMBERSHIP`, TTL and loopback, what IGMP does. Demo: one sender and two receivers on one host.
 - [ ] `rust05_traits_generics`: **Traits and generics.** Traits vs concepts, static vs dynamic dispatch (`dyn`). Demo: one trait with both dispatch styles; compare the assembly.
 
 ## Week 6: catching the other tracks up (C++ paused)
