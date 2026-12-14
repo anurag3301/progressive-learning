@@ -1,0 +1,1 @@
+Crypto 05: Randomness (statistical PRNGs vs CSPRNGs, cracking a time-seeded rand() token, glibc rand() predicting itself, cloning std::mt19937 and Python random from 624 outputs, the kernel CSPRNG, getrandom vs /dev/urandom vs /dev/random, what libraries use, seeding and modulo-bias mistakes, speed)

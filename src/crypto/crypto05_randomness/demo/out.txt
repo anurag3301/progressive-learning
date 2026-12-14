@@ -1,0 +1,118 @@
+$ uname -r
+6.8.0-31-generic
+
+$ gcc --version | head -1
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+
+$ ldd --version | head -1
+ldd (Ubuntu GLIBC 2.39-0ubuntu8.12) 2.39
+
+$ python3 --version
+Python 3.12.3
+
+--- 1. rand() seeded with the time
+$ gcc -O2 -Wall token.c -o token
+
+$ gcc -O2 -Wall crack.c -o crack
+
+$ ./token | tee tokens.txt
+reset token for alice: 7abf8fc509f8b5552ce1163b2f91a4f1
+reset token for admin: 74353a0d17cf0dc077562b106dcbae60
+
+$ ./crack $(sed -n 's/.*alice: //p' tokens.txt)
+seed found: 1797289039 (0 seconds ago, 1 tries)
+predicted admin token:  74353a0d17cf0dc077562b106dcbae60
+
+$ ./crack 00000000000000000000000000000000
+not found: tried all 86400 seeds of the last 24 hours in 161 ms
+
+--- 2. glibc rand() predicts itself
+$ gcc -O2 -Wall glibc_next.c -o glibc_next
+
+$ ./glibc_next
+predicted 969 outputs: 713 exact, 256 off by one, 0 wrong
+o[40] = 507173021, guess = 507173021
+
+--- 3. clone std::mt19937 from 624 outputs
+$ g++ -std=c++20 -O2 -Wall mt_predict.cpp -o mt_predict
+
+$ ./mt_predict
+observed: d206d811 7870bbf6 35bfa20b ... (624 outputs)
+state loaded: yes
+predicted b98182be   actual b98182be   match
+predicted 92490dc8   actual 92490dc8   match
+predicted f81b6e15   actual f81b6e15   match
+predicted f7b0cf07   actual f7b0cf07   match
+predicted 7fbc64db   actual 7fbc64db   match
+
+$ python3 mt_predict.py
+predicted: ['e3898168', 'febdf02d', 'fcf6159b', '276c496c', 'b565db45']
+actual:    ['e3898168', 'febdf02d', 'fcf6159b', '276c496c', 'b565db45']
+next randint(1, 6) rolls, predicted: [4, 4, 2, 6, 3, 6, 1, 6, 3, 3]
+next randint(1, 6) rolls, actual:    [4, 4, 2, 6, 3, 6, 1, 6, 3, 3]
+
+--- 4. the kernel CSPRNG
+$ gcc -O2 -Wall getrandom.c -o getrandom
+
+$ ./getrandom
+got 32 bytes: 4bceac555aeb6e88fba2ac284b70d061f81bf2ada9eed8608a75838d1fe68d2e
+
+$ strace -e trace=getrandom ./getrandom
+getrandom("\xf2\x50\xda\xcd\x1e\x6b\x17\xda\x3f\x40\x2f\xa8\x2f\xe7\xb4\xea\xfa\x20\xac\xf2\x95\x0c\xee\x07\x21\xf4\x92\x93\xaf\x00\x4d\x9e", 32, 0) = 32
+getrandom("\x49\x9c\x0b\xdc\xf7\x9f\x3d\xe6", 8, GRND_NONBLOCK) = 8
+got 32 bytes: f250dacd1e6b17da3f402fa82fe7b4eafa20acf2950cee0721f49293af004d9e
++++ exited with 0 +++
+
+$ head -c 16 /dev/urandom | od -An -tx1
+ 31 c5 f1 a0 2f 67 3e f8 07 07 1b d5 58 b6 ef 07
+
+$ cat /proc/sys/kernel/random/entropy_avail /proc/sys/kernel/random/poolsize
+256
+256
+
+$ grep -o -w -E 'rdrand|rdseed' /proc/cpuinfo | sort | uniq -c
+      2 rdrand
+      2 rdseed
+
+$ g++ -std=c++20 -O2 -Wall rd.cpp -o rd
+
+$ ./rd
+random_device: 5be37728 8a370f17, entropy() = 32
+
+$ strace -f -e trace=getrandom,openat ./rd 2>&1 | grep -v -E 'ld.so|/lib/'
+getrandom("\x6f\x96\x8f\x30\x41\x6f\x1b\xf4", 8, GRND_NONBLOCK) = 8
+random_device: bfe572be 1fe66017, entropy() = 32
++++ exited with 0 +++
+
+$ strace -f -e trace=getrandom,openat ./rd /dev/urandom 2>&1 | grep -v -E 'ld.so|/lib/'
+getrandom("\xf7\xa8\xd4\x4e\x13\x3d\x03\x26", 8, GRND_NONBLOCK) = 8
+openat(AT_FDCWD, "/dev/urandom", O_RDONLY) = 3
+random_device: 9058572e af78d062, entropy() = 32
++++ exited with 0 +++
+
+$ strace -e trace=getrandom python3 -c 'import secrets; print(secrets.token_hex(16))' 2>&1 | tail -3
+getrandom("\xd5\x44\xb6\xea\xa6\x6e\x76\x50\x8e\x2d\x5d\xd4\x0a\x26\xc7\x73", 16, 0) = 16
+d544b6eaa66e76508e2d5dd40a26c773
++++ exited with 0 +++
+
+--- 5. modulo bias
+$ gcc -O2 -Wall bias.c -o bias
+
+$ ./bias
+byte % 100, 10000000 draws:      0..55 avg 117169   56..99 avg 78148
+rejection (b < 200), 10000000:  0..55 avg 99953   56..99 avg 100060
+uniform would be 100000 per value
+
+--- 6. speed (measured on a small VPS; varies between runs)
+$ g++ -std=c++20 -O2 -Wall speed.cpp -o speed
+
+$ ./speed
+mt19937           956 MiB/s
+getrandom()       210 MiB/s
+/dev/urandom      223 MiB/s
+
+$ ./speed
+mt19937           969 MiB/s
+getrandom()       233 MiB/s
+/dev/urandom      268 MiB/s
+
