@@ -1,0 +1,7 @@
+      n    input  insertion cmp    merge cmp      std cmp    n*log2(n)
+      8   random             24           15           24           24
+    100   random           2418          546          659          664
+   1000   random         252393         8699         9751         9966
+  10000   random       25055518       120375       128163       132877
+   1000   sorted            999         4932          999         9966
+   1000 reversed         499500         5044         1861         9966

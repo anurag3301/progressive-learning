@@ -1,0 +1,72 @@
+$ rustc --version
+rustc 1.75.0 (82e1608df 2023-12-21) (built from a source tarball)
+
+$ rustc -O --edition 2021 sort.rs -o sort
+
+$ ./sort ins > out/ins.txt; grep -v TRACE out/ins.txt
+input:  [5, 2, 9, 1, 7, 3, 8, 6]
+output: [1, 2, 3, 5, 6, 7, 8, 9]
+17 comparisons, 12 swaps
+std sort_by on the same 8 values: 17 comparisons
+
+$ ./sort merge > out/merge.txt; grep -v TRACE out/merge.txt
+input:  [5, 2, 9, 1, 7, 3, 8, 6]
+output: [1, 2, 3, 5, 6, 7, 8, 9]
+17 comparisons, 48 writes (copy to buffer + merge back)
+std sort_by on the same 8 values: 17 comparisons
+
+$ ./sort ins 8 7 6 5 4 3 2 1 > out/ins_rev.txt; grep -v TRACE out/ins_rev.txt
+input:  [8, 7, 6, 5, 4, 3, 2, 1]
+output: [1, 2, 3, 4, 5, 6, 7, 8]
+28 comparisons, 28 swaps
+std sort_by on the same 8 values: 28 comparisons
+
+$ ./sort ins 1 2 3 5 4 6 7 8 > out/ins_near.txt; grep -v TRACE out/ins_near.txt
+input:  [1, 2, 3, 5, 4, 6, 7, 8]
+output: [1, 2, 3, 4, 5, 6, 7, 8]
+8 comparisons, 1 swaps
+std sort_by on the same 8 values: 8 comparisons
+
+$ ./sort ins 12 3 10 1 8 5 11 2 9 6 4 7 > out/ins12.txt; grep -v TRACE out/ins12.txt
+input:  [12, 3, 10, 1, 8, 5, 11, 2, 9, 6, 4, 7]
+output: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+46 comparisons, 37 swaps
+std sort_by on the same 12 values: 46 comparisons
+
+$ ./sort merge 12 3 10 1 8 5 11 2 9 6 4 7 > out/merge12.txt; grep -v TRACE out/merge12.txt
+input:  [12, 3, 10, 1, 8, 5, 11, 2, 9, 6, 4, 7]
+output: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+30 comparisons, 88 writes (copy to buffer + merge back)
+std sort_by on the same 12 values: 46 comparisons
+
+$ grep -c '"op":"cmp"' out/ins.txt out/merge.txt out/ins12.txt out/merge12.txt
+out/ins.txt:17
+out/merge.txt:17
+out/ins12.txt:46
+out/merge12.txt:30
+
+$ ./sort stable | tee out/stable.txt
+input:          2a 1b 2c 0d 1e 2f 0g 1h
+insertion sort: 0d 0g 1b 1e 1h 2a 2c 2f
+merge sort:     0d 0g 1b 1e 1h 2a 2c 2f
+10000 records, 10 keys: insertion sort keeps order of equals: true
+10000 records, 10 keys: merge sort keeps order of equals:     true
+10000 records, 10 keys: std sort_by_key keeps order:          true
+10000 records, 10 keys: std sort_unstable_by_key keeps order: false
+
+$ ./sort count | tee out/count.txt
+      n    input  insertion cmp    merge cmp      std cmp    n*log2(n)
+      8   random             24           15           24           24
+    100   random           2418          546          659          664
+   1000   random         252393         8699         9751         9966
+  10000   random       25055518       120375       128163       132877
+   1000   sorted            999         4932          999         9966
+   1000 reversed         499500         5044         1861         9966
+
+$ NO_TRACE=1 ./sort time | tee out/time.txt
+        n    insertion        merge     std sort  sort_unstable
+     1000      1.17 ms      0.13 ms      0.06 ms        0.05 ms
+    10000     67.08 ms      1.85 ms      0.76 ms        0.37 ms
+    50000   1456.56 ms      9.12 ms      3.96 ms        1.73 ms
+  1000000    (skipped)    388.09 ms    188.25 ms       72.62 ms
+

@@ -1,0 +1,5 @@
+        n    insertion        merge     std sort  sort_unstable
+     1000      1.17 ms      0.13 ms      0.06 ms        0.05 ms
+    10000     67.08 ms      1.85 ms      0.76 ms        0.37 ms
+    50000   1456.56 ms      9.12 ms      3.96 ms        1.73 ms
+  1000000    (skipped)    388.09 ms    188.25 ms       72.62 ms

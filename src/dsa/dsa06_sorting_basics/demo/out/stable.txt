@@ -1,0 +1,7 @@
+input:          2a 1b 2c 0d 1e 2f 0g 1h
+insertion sort: 0d 0g 1b 1e 1h 2a 2c 2f
+merge sort:     0d 0g 1b 1e 1h 2a 2c 2f
+10000 records, 10 keys: insertion sort keeps order of equals: true
+10000 records, 10 keys: merge sort keeps order of equals:     true
+10000 records, 10 keys: std sort_by_key keeps order:          true
+10000 records, 10 keys: std sort_unstable_by_key keeps order: false

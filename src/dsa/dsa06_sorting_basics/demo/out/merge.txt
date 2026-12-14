@@ -1,0 +1,84 @@
+input:  [5, 2, 9, 1, 7, 3, 8, 6]
+TRACE {"op":"note","text":"merge [0..1) with [1..2)"}
+TRACE {"op":"set","i":8,"v":5}
+TRACE {"op":"set","i":9,"v":2}
+TRACE {"op":"cmp","i":8,"j":9}
+TRACE {"op":"set","i":0,"v":2}
+TRACE {"op":"set","i":1,"v":5}
+TRACE {"op":"note","text":"merge [2..3) with [3..4)"}
+TRACE {"op":"set","i":10,"v":9}
+TRACE {"op":"set","i":11,"v":1}
+TRACE {"op":"cmp","i":10,"j":11}
+TRACE {"op":"set","i":2,"v":1}
+TRACE {"op":"set","i":3,"v":9}
+TRACE {"op":"note","text":"merge [0..2) with [2..4)"}
+TRACE {"op":"set","i":8,"v":2}
+TRACE {"op":"set","i":9,"v":5}
+TRACE {"op":"set","i":10,"v":1}
+TRACE {"op":"set","i":11,"v":9}
+TRACE {"op":"cmp","i":8,"j":10}
+TRACE {"op":"set","i":0,"v":1}
+TRACE {"op":"cmp","i":8,"j":11}
+TRACE {"op":"set","i":1,"v":2}
+TRACE {"op":"cmp","i":9,"j":11}
+TRACE {"op":"set","i":2,"v":5}
+TRACE {"op":"set","i":3,"v":9}
+TRACE {"op":"note","text":"merge [4..5) with [5..6)"}
+TRACE {"op":"set","i":12,"v":7}
+TRACE {"op":"set","i":13,"v":3}
+TRACE {"op":"cmp","i":12,"j":13}
+TRACE {"op":"set","i":4,"v":3}
+TRACE {"op":"set","i":5,"v":7}
+TRACE {"op":"note","text":"merge [6..7) with [7..8)"}
+TRACE {"op":"set","i":14,"v":8}
+TRACE {"op":"set","i":15,"v":6}
+TRACE {"op":"cmp","i":14,"j":15}
+TRACE {"op":"set","i":6,"v":6}
+TRACE {"op":"set","i":7,"v":8}
+TRACE {"op":"note","text":"merge [4..6) with [6..8)"}
+TRACE {"op":"set","i":12,"v":3}
+TRACE {"op":"set","i":13,"v":7}
+TRACE {"op":"set","i":14,"v":6}
+TRACE {"op":"set","i":15,"v":8}
+TRACE {"op":"cmp","i":12,"j":14}
+TRACE {"op":"set","i":4,"v":3}
+TRACE {"op":"cmp","i":13,"j":14}
+TRACE {"op":"set","i":5,"v":6}
+TRACE {"op":"cmp","i":13,"j":15}
+TRACE {"op":"set","i":6,"v":7}
+TRACE {"op":"set","i":7,"v":8}
+TRACE {"op":"note","text":"merge [0..4) with [4..8)"}
+TRACE {"op":"set","i":8,"v":1}
+TRACE {"op":"set","i":9,"v":2}
+TRACE {"op":"set","i":10,"v":5}
+TRACE {"op":"set","i":11,"v":9}
+TRACE {"op":"set","i":12,"v":3}
+TRACE {"op":"set","i":13,"v":6}
+TRACE {"op":"set","i":14,"v":7}
+TRACE {"op":"set","i":15,"v":8}
+TRACE {"op":"cmp","i":8,"j":12}
+TRACE {"op":"set","i":0,"v":1}
+TRACE {"op":"cmp","i":9,"j":12}
+TRACE {"op":"set","i":1,"v":2}
+TRACE {"op":"cmp","i":10,"j":12}
+TRACE {"op":"set","i":2,"v":3}
+TRACE {"op":"cmp","i":10,"j":13}
+TRACE {"op":"set","i":3,"v":5}
+TRACE {"op":"cmp","i":11,"j":13}
+TRACE {"op":"set","i":4,"v":6}
+TRACE {"op":"cmp","i":11,"j":14}
+TRACE {"op":"set","i":5,"v":7}
+TRACE {"op":"cmp","i":11,"j":15}
+TRACE {"op":"set","i":6,"v":8}
+TRACE {"op":"set","i":7,"v":9}
+TRACE {"op":"mark","i":0,"tag":"done"}
+TRACE {"op":"mark","i":1,"tag":"done"}
+TRACE {"op":"mark","i":2,"tag":"done"}
+TRACE {"op":"mark","i":3,"tag":"done"}
+TRACE {"op":"mark","i":4,"tag":"done"}
+TRACE {"op":"mark","i":5,"tag":"done"}
+TRACE {"op":"mark","i":6,"tag":"done"}
+TRACE {"op":"mark","i":7,"tag":"done"}
+output: [1, 2, 3, 5, 6, 7, 8, 9]
+17 comparisons, 48 writes (copy to buffer + merge back)
+std sort_by on the same 8 values: 17 comparisons
