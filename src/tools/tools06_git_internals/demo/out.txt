@@ -1,0 +1,176 @@
+$ git --version
+git version 2.43.0
+
+$ git init -q -b main repo && ls repo/.git
+branches
+config
+description
+HEAD
+hooks
+info
+objects
+refs
+
+$ echo 'hello' | git hash-object -w --stdin
+ce013625030ba8dba906f756967f9e9ca394464a
+
+$ printf 'blob 6\0hello\n' | sha1sum
+ce013625030ba8dba906f756967f9e9ca394464a  -
+
+$ find .git/objects -type f
+.git/objects/ce/013625030ba8dba906f756967f9e9ca394464a
+
+$ python3 ../inflate.py .git/objects/ce/013625030ba8dba906f756967f9e9ca394464a
+21 bytes on disk, starts with 7801
+b'blob 6\x00hello\n'
+
+$ git cat-file -t ce0136
+blob
+
+$ git cat-file -p ce0136
+hello
+
+$ git update-index --add --cacheinfo 100644,ce013625030ba8dba906f756967f9e9ca394464a,hello.txt
+
+$ git ls-files --stage
+100644 ce013625030ba8dba906f756967f9e9ca394464a 0	hello.txt
+
+$ xxd .git/index | head -2
+00000000: 4449 5243 0000 0002 0000 0001 0000 0000  DIRC............
+00000010: 0000 0000 0000 0000 0000 0000 0000 0000  ................
+
+$ git write-tree
+aaa96ced2d9a1c8e72c56b253a0e2fe78393feb7
+
+$ git cat-file -p aaa96c
+100644 blob ce013625030ba8dba906f756967f9e9ca394464a	hello.txt
+
+$ printf '100644 blob ce013625030ba8dba906f756967f9e9ca394464a\thello.txt\n' | git mktree
+aaa96ced2d9a1c8e72c56b253a0e2fe78393feb7
+
+$ printf '040000 tree aaa96ced2d9a1c8e72c56b253a0e2fe78393feb7\tdocs\n100644 blob ce013625030ba8dba906f756967f9e9ca394464a\thello.txt\n' | git mktree
+584d640801fb7c5e44c40f7de1496904ff4f5c83
+
+$ git ls-tree -r -t 584d64
+040000 tree aaa96ced2d9a1c8e72c56b253a0e2fe78393feb7	docs
+100644 blob ce013625030ba8dba906f756967f9e9ca394464a	docs/hello.txt
+100644 blob ce013625030ba8dba906f756967f9e9ca394464a	hello.txt
+
+$ echo 'first commit, by hand' | git commit-tree aaa96c
+0e705af80dfa2c640c1a52394ac230f56335d0a3
+
+$ git cat-file -p 0e705a
+tree aaa96ced2d9a1c8e72c56b253a0e2fe78393feb7
+author Ada <ada@example.com> 1797391800 +0530
+committer Ada <ada@example.com> 1797391800 +0530
+
+first commit, by hand
+
+$ git cat-file commit 0e705a | wc -c
+164
+
+$ git cat-file commit 0e705a | git hash-object -t commit --stdin
+0e705af80dfa2c640c1a52394ac230f56335d0a3
+
+$ git log --oneline main
+fatal: ambiguous argument 'main': unknown revision or path not in the working tree.
+Use '--' to separate paths from revisions, like this:
+'git <command> [<revision>...] -- [<file>...]'
+
+$ git update-ref refs/heads/main 0e705a
+
+$ cat .git/HEAD .git/refs/heads/main
+ref: refs/heads/main
+0e705af80dfa2c640c1a52394ac230f56335d0a3
+
+$ git log --oneline
+0e705af first commit, by hand
+
+$ echo 'bye' | git hash-object -w --stdin
+b023018cabc396e7692c70bbf5784a93d3f738ab
+
+$ printf '100644 blob b023018cabc396e7692c70bbf5784a93d3f738ab\tbye.txt\n100644 blob ce013625030ba8dba906f756967f9e9ca394464a\thello.txt\n' | git mktree
+02671cb81375cd06bc56f0c4f94064afe5324bbc
+
+$ echo 'add bye.txt' | git commit-tree 02671c -p main
+e0f762018f42b99e36fe2d750b39d4a5cbe7208a
+
+$ git cat-file -p e0f762
+tree 02671cb81375cd06bc56f0c4f94064afe5324bbc
+parent 0e705af80dfa2c640c1a52394ac230f56335d0a3
+author Ada <ada@example.com> 1797391800 +0530
+committer Ada <ada@example.com> 1797391800 +0530
+
+add bye.txt
+
+$ git update-ref refs/heads/main e0f762
+
+$ git log --oneline
+e0f7620 add bye.txt
+0e705af first commit, by hand
+
+$ git cat-file -p main^{tree}
+100644 blob b023018cabc396e7692c70bbf5784a93d3f738ab	bye.txt
+100644 blob ce013625030ba8dba906f756967f9e9ca394464a	hello.txt
+
+$ git count-objects -v
+count: 7
+size: 28
+in-pack: 0
+packs: 0
+size-pack: 0
+prune-packable: 0
+garbage: 0
+size-garbage: 0
+
+$ git checkout -q main -- . && ls
+bye.txt
+hello.txt
+
+$ echo 'hello' > hello.txt && git add hello.txt && git write-tree
+02671cb81375cd06bc56f0c4f94064afe5324bbc
+
+$ seq 1 2000 > numbers.txt && git add numbers.txt && git commit -q -m 'numbers' && git rev-parse --short HEAD
+bca5103
+
+$ sed -i 's/^1000$/one thousand/' numbers.txt && git commit -q -am 'edit one line' && git rev-parse --short HEAD
+e2c7fb7
+
+$ git count-objects -v
+count: 13
+size: 52
+in-pack: 0
+packs: 0
+size-pack: 0
+prune-packable: 0
+garbage: 0
+size-garbage: 0
+
+$ du -sh .git/objects
+116K	.git/objects
+
+$ git gc -q --prune=now && git count-objects -v
+count: 0
+size: 0
+in-pack: 12
+packs: 1
+size-pack: 6
+prune-packable: 0
+garbage: 0
+size-garbage: 0
+
+$ ls .git/objects/pack
+pack-2d6d57c66ac996b066a4cd53c28a9e0ca6868e03.idx
+pack-2d6d57c66ac996b066a4cd53c28a9e0ca6868e03.pack
+pack-2d6d57c66ac996b066a4cd53c28a9e0ca6868e03.rev
+
+$ git verify-pack -v .git/objects/pack/pack-*.idx | grep blob
+b023018cabc396e7692c70bbf5784a93d3f738ab blob   4 13 559
+ce013625030ba8dba906f756967f9e9ca394464a blob   6 15 572
+dbd76b1c15c7f2996384aad22a122e845315cbd9 blob   8901 4235 587
+7972c09aa90a9b3d8519064681f2cca009f8777c blob   17 29 5032 1 dbd76b1c15c7f2996384aad22a122e845315cbd9
+
+$ git verify-pack -s .git/objects/pack/pack-*.idx
+non delta: 9 objects
+chain length = 1: 3 objects
+
