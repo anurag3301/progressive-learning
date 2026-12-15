@@ -1,0 +1,122 @@
+$ rustc --version
+rustc 1.75.0 (82e1608df 2023-12-21) (built from a source tarball)
+
+$ rustc -O --edition 2021 boxes.rs -o boxes
+
+$ ./boxes
+stack i32 at 0x7ffc5f1cccec, boxed i32 at 0x60e353c1eba0
+Cons(1, Cons(2, Cons(3, Nil)))
+area through Box<dyn Shape>: 9
+size_of (bytes, x86-64):
+  &i32               8
+  Box<i32>           8
+  Option<Box<i32>>   8
+  Box<[i32]>         16
+  Box<dyn Shape>     16
+  Rc<i32>            8
+  Weak<i32>          8
+  Arc<i32>           8
+  Cell<i32>          4
+  RefCell<i32>       16
+  List               16
+
+$ rustc -O --edition 2021 rc.rs -o rc
+
+$ ./rc
+after new:    strong = 1
+after clone:  strong = 2, same box: true
+in a block:   strong = 3, name = prod
+block ended:  strong = 2
+dropped a:    strong = 1
+drop Config prod
+end of main
+
+$ rustc --edition 2021 rc_mut_err.rs
+error[E0596]: cannot borrow data in an `Rc` as mutable
+ --> rc_mut_err.rs:7:5
+  |
+7 |     b.push(4);
+  |     ^ cannot borrow as mutable
+  |
+  = help: trait `DerefMut` is required to modify through a dereference, but it is not implemented for `Rc<Vec<i32>>`
+
+error: aborting due to previous error
+
+For more information about this error, try `rustc --explain E0596`.
+
+$ rustc -O --edition 2021 refcell.rs -o refcell
+
+$ ./refcell; echo exit status $?
+Cell after two shared bumps: 2
+log = ["started", "connected"]
+while borrowed: try_borrow_mut is_err = true
+a second shared borrow is fine: len = 2
+after drop:     try_borrow_mut is_err = false
+first entry: started
+thread 'main' panicked at refcell.rs:32:9:
+already borrowed: BorrowMutError
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+exit status 101
+
+$ rustc --edition 2021 rc_thread_err.rs
+error[E0277]: `Rc<i32>` cannot be sent between threads safely
+ --> rc_thread_err.rs:9:27
+  |
+9 |     let h = thread::spawn(move || println!("{}", d));
+  |             ------------- -------^^^^^^^^^^^^^^^^^^
+  |             |             |
+  |             |             `Rc<i32>` cannot be sent between threads safely
+  |             |             within this `{closure@rc_thread_err.rs:9:27: 9:34}`
+  |             required by a bound introduced by this call
+  |
+  = help: within `{closure@rc_thread_err.rs:9:27: 9:34}`, the trait `Send` is not implemented for `Rc<i32>`
+note: required because it's used within this closure
+ --> rc_thread_err.rs:9:27
+  |
+9 |     let h = thread::spawn(move || println!("{}", d));
+  |                           ^^^^^^^
+note: required by a bound in `spawn`
+ --> /build/rustc-Sfhptz/rustc-1.75.0+dfsg0ubuntu1/library/std/src/thread/mod.rs:682:1
+
+error: aborting due to previous error
+
+For more information about this error, try `rustc --explain E0277`.
+
+$ rustc -O --edition 2021 arc.rs -o arc
+
+$ ./arc
+strong count right after spawning: 5
+after join: strong = 1, total = 400000
+
+$ rustc -O --edition 2021 tree.rs -o tree
+
+$ ./tree
+root: strong 1, weak 1
+etc: strong 2, weak 1
+app.conf: strong 2, weak 0
+path of conf: root/etc/app.conf
+-- dropping root
+drop root
+drop etc
+-- root is gone; leaf still alive: app.conf
+leaf's parent upgrade: None
+-- end of main
+drop app.conf
+
+$ rustc -O --edition 2021 cycle.rs -o cycle
+
+$ ./cycle
+root strong 2, etc strong 2
+-- dropping root
+-- end of main (no drop lines above: both nodes leaked)
+
+$ valgrind --leak-check=full ./cycle 2>&1 | grep -E 'definitely|indirectly|ERROR SUMMARY' | sed 's/^==[0-9]*== //'
+215 (88 direct, 127 indirect) bytes in 1 blocks are definitely lost in loss record 5 of 5
+   definitely lost: 88 bytes in 1 blocks
+   indirectly lost: 127 bytes in 4 blocks
+ERROR SUMMARY: 1 errors from 1 contexts (suppressed: 0 from 0)
+
+$ valgrind --leak-check=full ./tree 2>&1 | grep -E 'in use at exit|ERROR SUMMARY' | sed 's/^==[0-9]*== //'
+    in use at exit: 0 bytes in 0 blocks
+ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+
