@@ -1,0 +1,1 @@
+Arch 06: The ELF format (the 64-byte header byte by byte, a Python parser, sections vs segments, .bss vs .data on disk, where everything lands at run time, what the kernel and ld.so do, symbols, relocations and how the linker fills them, strip, running a binary with no section headers)
