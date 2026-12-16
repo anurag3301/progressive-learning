@@ -1,0 +1,1 @@
+Crypto 06: Public-key cryptography (key distribution, Diffie-Hellman with tiny numbers and with ffdhe2048, brute-forcing the discrete log, textbook RSA and why it is broken, factoring toy moduli, a real RSA-2048 key with OAEP, elliptic-curve point addition on a toy curve, X25519 from RFC 7748 checked against OpenSSL, HKDF, the man in the middle, speed)

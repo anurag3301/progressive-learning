@@ -1,0 +1,164 @@
+$ openssl version
+OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)
+
+$ python3 --version
+Python 3.12.3
+
+$ python3 -c 'import cryptography; print("cryptography", cryptography.__version__)'
+cryptography 41.0.7
+
+--- 1. Diffie-Hellman: toy numbers, then ffdhe2048
+$ openssl genpkey -genparam -algorithm DH -pkeyopt group:ffdhe2048 -out ffdhe2048.pem
+
+$ python3 dh_toy.py ffdhe2048.pem
+--- toy group: p = 23, g = 5
+Alice: secret a =  6, sends A = 5^6 mod 23 = 8
+Bob:   secret b = 15, sends B = 5^15 mod 23 = 19
+Alice computes B^a mod p = 2
+Bob   computes A^b mod p = 2
+powers of 5 mod 23: [5, 2, 10, 4, 20, 8, 17, 16, 11, 9, 22, 18, 21, 13, 19, 3, 15, 6, 7, 12, 14, 1]
+--- real group: ffdhe2048 (RFC 7919)
+p has 2048 bits, g = 2
+p = 0xffffffffffffffffadf85458a2bb4a9a...ffffffffffffffff
+A = 0x8dfe0e756c431b3722169144...  (2048 bits)
+B = 0xe484a52a6632784cd436fc4e...  (2048 bits)
+shared secrets equal: True (2045 bits)
+
+--- 2. the discrete log, by brute force
+$ python3 dlog.py
+16-bit p =    65521: found x =     4156 after     4156 steps,      5.5 ms  (check: g^x == A: True)
+20-bit p =  1048573: found x =    38703 after    38703 steps,     36.8 ms  (check: g^x == A: True)
+24-bit p = 16777213: found x =  1302646 after  1302646 steps,    496.0 ms  (check: g^x == A: True)
+2048-bit p: about 2^2048 steps this way; the best known attack (the number
+field sieve) is far faster; NIST rates 2048 bits at about 112-bit security
+
+--- 3. textbook RSA
+$ python3 rsa_toy.py
+p = 61, q = 53, n = p*q = 3233, phi = 3120
+public key (n, e) = (3233, 17), private d = 2753, e*d mod phi = 1
+encrypt m = 65: c = m^e mod n = 2790
+decrypt:   c^d mod n = 65
+sign m = 65: s = m^d mod n = 588; verify s^e mod n = 65
+--- problem 1: deterministic
+enc(2) = 1752  (anyone can encrypt both guesses and compare)
+enc(3) = 1211  (anyone can encrypt both guesses and compare)
+--- problem 2: malleable
+enc(65) * enc(2) mod n = 3017; decrypts to 130 = 65 * 2
+
+$ python3 factor.py
+32-bit n =      2085462839: factor    32797 found in      3.1 ms -> d = 711265337
+40-bit n =    470183447549: factor   547241 found in     50.9 ms -> d = 357194004353
+48-bit n = 178284173768431: factor 11626357 found in   1305.6 ms -> d = 61510030112249
+
+--- 4. a real RSA key
+$ openssl genpkey -quiet -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out rsa.pem
+
+$ openssl pkey -in rsa.pem -text -noout | grep -E -A3 '^(Private-Key|modulus|publicExponent)'
+Private-Key: (2048 bit, 2 primes)
+modulus:
+    00:c1:39:e6:ea:fc:60:e3:d3:15:86:db:69:ae:42:
+    01:0c:bc:67:1e:07:51:05:1b:29:e2:95:d8:52:a5:
+    da:b6:5c:f1:1a:d6:91:70:64:40:cf:3f:65:da:ae:
+--
+publicExponent: 65537 (0x10001)
+privateExponent:
+    0b:80:c4:6f:f9:cd:54:d2:c4:a5:ce:1b:18:fe:21:
+    ec:dd:ac:6f:db:b4:a5:8e:ab:ec:2a:ca:81:85:11:
+
+$ python3 rsa_real.py rsa.pem
+n: 2048 bits, e = 65537
+p: 1024 bits, q: 1024 bits, p*q == n: True
+e*d mod lcm(p-1, q-1) = 1
+OAEP ciphertext: 256 bytes; same message twice gives same bytes: False
+decrypts to: b'yes'
+
+--- 5. elliptic curves: a toy curve
+$ python3 ec_toy.py
+curve y^2 = x^3 + 2x + 2 mod 17: 18 points + infinity
+multiples of G = (5, 1):
+   1G = (5, 1)
+   2G = (6, 3)
+   3G = (10, 6)
+   4G = (3, 1)
+   5G = (9, 16)
+   6G = (16, 13)
+   7G = (0, 6)
+   8G = (13, 7)
+   9G = (7, 6)
+  10G = (7, 11)
+  11G = (13, 10)
+  12G = (0, 11)
+  13G = (16, 4)
+  14G = (9, 1)
+  15G = (3, 16)
+  16G = (10, 11)
+  17G = (6, 14)
+  18G = (5, 16)
+  19G = None
+Alice: secret 3, sends A = 3G = (10, 6)
+Bob:   secret 10, sends B = 10G = (7, 11)
+Alice: 3*B = (13, 10)   Bob: 10*A = (13, 10)
+
+--- 6. X25519 from the RFC, and with OpenSSL
+$ python3 x25519_scratch.py
+RFC 7748 6.1 Alice public: 8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a
+RFC 7748 6.1 Bob public:   de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f
+shared, Alice side:        4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742
+shared, Bob side:          4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742
+matches the RFC's K: True
+random keys where scratch == OpenSSL: 100/100
+
+$ python3 exchange.py
+Alice public: a493326c0a421db1cc4897fb1cec3c5d550c0030f25eafb41a2da2804d4db83b
+Bob public:   5714e13862924c0e535b896f15bb14c8b00087b6729c1da43fd4072ea6aa3c25
+shared (Alice): 1ef9224ec609c9b0412ff7e45cf3441e359b1df613078210365cec1deb3cce0f
+shared (Bob):   1ef9224ec609c9b0412ff7e45cf3441e359b1df613078210365cec1deb3cce0f
+Alice sends: b1df152a6fedfee2a60cf1cf9bea09324c1b47c20089bf60a048dd87
+Bob reads:   b'meet at noon'
+
+$ openssl genpkey -algorithm X25519 -out alice.pem
+
+$ openssl genpkey -algorithm X25519 -out bob.pem
+
+$ openssl pkey -in alice.pem -pubout -out alice.pub
+
+$ openssl pkey -in bob.pem -pubout -out bob.pub
+
+$ cat alice.pub
+-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VuAyEA7pOGpW82roahKRau8qEa/W8rf+i1q+Ww0mgA+twxpiY=
+-----END PUBLIC KEY-----
+
+$ openssl pkeyutl -derive -inkey alice.pem -peerkey bob.pub | od -An -tx1
+ 0e ca 3e 92 77 ff f0 1e e5 e6 1f f1 5b 80 54 e5
+ 2a 6a 34 6b 90 06 2a 26 60 c1 a6 01 07 0f c5 6a
+
+$ openssl pkeyutl -derive -inkey bob.pem -peerkey alice.pub | od -An -tx1
+ 0e ca 3e 92 77 ff f0 1e e5 e6 1f f1 5b 80 54 e5
+ 2a 6a 34 6b 90 06 2a 26 60 c1 a6 01 07 0f c5 6a
+
+$ wc -c < alice.pem; wc -c < rsa.pem
+119
+1704
+
+--- 7. why DH alone is not enough
+$ python3 mitm.py
+Alice sends 470ba3df7c3deb4e... -> Mallory forwards 74366e80f884475e... to Bob
+Bob sends   06d6e59da7e56747... -> Mallory forwards 4f9971117552b7d6... to Alice
+Alice's key: 0a7ef3bcb4dd2547  Mallory's copy: 0a7ef3bcb4dd2547
+Bob's key:   f29aed372d0ed4c2  Mallory's copy: f29aed372d0ed4c2
+Alice and Bob share a key: False
+
+--- 8. speed (measured on a small VPS; varies between runs)
+$ openssl speed -seconds 2 rsa2048 2>/dev/null | tail -2
+                  sign    verify    sign/s verify/s
+rsa 2048 bits 0.001017s 0.000024s    982.8  42390.0
+
+$ openssl speed -seconds 2 ecdhx25519 2>/dev/null | tail -2
+                              op      op/s
+ 253 bits ecdh (X25519)   0.0000s  23303.5
+
+$ openssl speed -seconds 2 ffdh2048 2>/dev/null | tail -2
+                       op     op/s
+2048 bits ffdh   0.0005s   2090.8
+
