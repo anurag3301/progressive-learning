@@ -1,0 +1,1 @@
+Linux 07: I/O multiplexing (blocking reads in order, select and its 1024 limit, poll, epoll's interest and ready lists, one thread serving many pipes, fdinfo and strace, level- vs edge-triggered, EPOLLONESHOT and EPOLLEXCLUSIVE, the close/dup trap, poll vs epoll scaling)
