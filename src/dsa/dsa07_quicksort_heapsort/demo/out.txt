@@ -1,0 +1,51 @@
+$ rustc --version
+rustc 1.75.0 (82e1608df 2023-12-21) (built from a source tarball)
+
+$ rustc -O --edition 2021 sort2.rs -o sort2
+
+$ ./sort2 quick > out/quick.txt; grep -v TRACE out/quick.txt
+input:  [5, 2, 9, 1, 7, 3, 8, 6]
+output: [1, 2, 3, 5, 6, 7, 8, 9]
+14 comparisons, 8 swaps, recursion depth 3
+
+$ ./sort2 quick 1 2 3 4 5 6 7 8 > out/quick_sorted.txt; grep -v TRACE out/quick_sorted.txt
+input:  [1, 2, 3, 4, 5, 6, 7, 8]
+output: [1, 2, 3, 4, 5, 6, 7, 8]
+28 comparisons, 0 swaps, recursion depth 7
+
+$ ./sort2 med3 1 2 3 4 5 6 7 8 > out/med3_sorted.txt; grep -v TRACE out/med3_sorted.txt
+input:  [1, 2, 3, 4, 5, 6, 7, 8]
+output: [1, 2, 3, 4, 5, 6, 7, 8]
+22 comparisons, 6 swaps, recursion depth 3
+
+$ ./sort2 heap > out/heap.txt; grep -v TRACE out/heap.txt
+input:  [5, 2, 9, 1, 7, 3, 8, 6]
+output: [1, 2, 3, 5, 6, 7, 8, 9]
+26 comparisons, 18 swaps
+
+$ ./sort2 count | tee out/count.txt
+n = 10000: comparisons (and max recursion depth)
+    input    quick, last pivot    quick, median-3   heapsort
+   random          145792 (28)        144682 (23)     235406
+   sorted      49722449 (9941)        125917 (13)     244487
+ reversed      49874214 (9976)        224769 (30)     226671
+    equal      49995000 (9999)    50024994 (9999)      29994
+
+    input  introsort, last pivot   heap calls  sort_unstable
+   random            155798 (21)            0         149916
+   sorted            533293 (28)            1          10011
+ reversed            515423 (28)            1          10011
+    equal            319503 (28)            1          10011
+
+$ ./sort2 stable | tee out/stable.txt
+input:     2a 1b 2c 0d 1e 2f 0g 1h
+quicksort: 0g 0d 1h 1b 1e 2c 2f 2a
+heapsort:  0d 0g 1h 1e 1b 2f 2c 2a
+
+$ NO_TRACE=1 ./sort2 time | tee out/time.txt
+           input  quick med3    heapsort   introsort    std sort sort_unstable
+   100000 random     25.8 ms     24.3 ms     17.1 ms     12.3 ms        7.1 ms
+  1000000 random    214.7 ms    301.5 ms    207.7 ms    161.6 ms       62.7 ms
+  1000000 sorted     94.2 ms    193.0 ms     96.5 ms      4.9 ms        3.9 ms
+   1000000 equal   (skipped)     94.1 ms    402.5 ms      4.3 ms        5.3 ms
+

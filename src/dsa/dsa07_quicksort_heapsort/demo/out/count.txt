@@ -1,0 +1,12 @@
+n = 10000: comparisons (and max recursion depth)
+    input    quick, last pivot    quick, median-3   heapsort
+   random          145792 (28)        144682 (23)     235406
+   sorted      49722449 (9941)        125917 (13)     244487
+ reversed      49874214 (9976)        224769 (30)     226671
+    equal      49995000 (9999)    50024994 (9999)      29994
+
+    input  introsort, last pivot   heap calls  sort_unstable
+   random            155798 (21)            0         149916
+   sorted            533293 (28)            1          10011
+ reversed            515423 (28)            1          10011
+    equal            319503 (28)            1          10011

@@ -1,0 +1,5 @@
+           input  quick med3    heapsort   introsort    std sort sort_unstable
+   100000 random     25.8 ms     24.3 ms     17.1 ms     12.3 ms        7.1 ms
+  1000000 random    214.7 ms    301.5 ms    207.7 ms    161.6 ms       62.7 ms
+  1000000 sorted     94.2 ms    193.0 ms     96.5 ms      4.9 ms        3.9 ms
+   1000000 equal   (skipped)     94.1 ms    402.5 ms      4.3 ms        5.3 ms
