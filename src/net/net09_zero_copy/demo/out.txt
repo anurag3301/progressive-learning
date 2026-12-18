@@ -1,0 +1,75 @@
+$ uname -r
+6.8.0-31-generic
+
+$ gcc --version | head -1
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+
+$ gcc -O2 -Wall -o zc zc.c
+
+$ head -c 128M /dev/urandom > big.bin && ls -l big.bin
+-rw-rw-r-- 1 anurag anurag 134217728 Dec 19 04:02 big.bin
+
+$ cat big.bin > /dev/null
+
+$ for m in rw mmap sendfile splice zerocopy; do ./zc $m big.bin; done
+rw        128 MiB in  116.4 ms =  1100 MiB/s   user   0.9 ms  sys   97.2 ms    4096 syscalls
+mmap      128 MiB in  140.2 ms =   913 MiB/s   user   5.1 ms  sys  125.9 ms    2048 syscalls
+sendfile  128 MiB in   44.8 ms =  2860 MiB/s   user   0.0 ms  sys   41.7 ms       1 syscalls
+splice    128 MiB in   49.1 ms =  2607 MiB/s   user   5.6 ms  sys   40.2 ms    4096 syscalls
+zerocopy  128 MiB in  172.4 ms =   743 MiB/s   user   1.0 ms  sys  152.8 ms    2048 syscalls
+          MSG_ZEROCOPY: 2048 sends, 2048 completed, kernel copied anyway: yes (SO_EE_CODE_ZEROCOPY_COPIED)
+
+$ for m in rw mmap sendfile splice zerocopy; do ./zc $m big.bin; done
+rw        128 MiB in  103.4 ms =  1238 MiB/s   user   3.0 ms  sys  100.0 ms    4096 syscalls
+mmap      128 MiB in   97.5 ms =  1313 MiB/s   user   1.0 ms  sys   95.9 ms    2048 syscalls
+sendfile  128 MiB in   32.5 ms =  3938 MiB/s   user   0.0 ms  sys   32.1 ms       1 syscalls
+splice    128 MiB in   40.3 ms =  3176 MiB/s   user   2.0 ms  sys   38.0 ms    4096 syscalls
+zerocopy  128 MiB in  148.8 ms =   860 MiB/s   user   6.0 ms  sys  142.1 ms    2048 syscalls
+          MSG_ZEROCOPY: 2048 sends, 2048 completed, kernel copied anyway: yes (SO_EE_CODE_ZEROCOPY_COPIED)
+
+$ for m in rw mmap sendfile splice zerocopy; do ./zc $m big.bin; done
+rw        128 MiB in  100.6 ms =  1272 MiB/s   user   6.0 ms  sys   94.1 ms    4096 syscalls
+mmap      128 MiB in  106.3 ms =  1204 MiB/s   user   0.0 ms  sys  105.3 ms    2048 syscalls
+sendfile  128 MiB in   35.9 ms =  3561 MiB/s   user   0.0 ms  sys   35.6 ms       1 syscalls
+splice    128 MiB in   37.5 ms =  3411 MiB/s   user   1.1 ms  sys   35.2 ms    4096 syscalls
+zerocopy  128 MiB in  149.7 ms =   855 MiB/s   user   3.8 ms  sys  143.0 ms    2048 syscalls
+          MSG_ZEROCOPY: 2048 sends, 2048 completed, kernel copied anyway: yes (SO_EE_CODE_ZEROCOPY_COPIED)
+
+$ strace -s 0 -e trace=read,write ./zc rw big.bin 2>&1 | grep -E '^(read\(3|write\(5)' | head -4
+read(3, ""..., 832)                     = 832
+read(3, ""..., 65536)                   = 65536
+write(5, ""..., 65536)                  = 65536
+read(3, ""..., 65536)                   = 65536
+
+$ strace -e signal=none -e trace=sendfile ./zc sendfile big.bin 2>&1
+sendfile(5, 3, [0] => [134217728], 134217728) = 134217728
+sendfile  128 MiB in   36.0 ms =  3558 MiB/s   user   0.0 ms  sys   33.7 ms       1 syscalls
++++ exited with 0 +++
+
+$ strace -e trace=splice ./zc splice big.bin 2>&1 | head -4
+splice(3, [0], 7, NULL, 65536, SPLICE_F_MORE) = 65536
+splice(6, NULL, 5, NULL, 65536, SPLICE_F_MORE) = 65536
+splice(3, [65536], 7, NULL, 65536, SPLICE_F_MORE) = 65536
+splice(6, NULL, 5, NULL, 65536, SPLICE_F_MORE) = 65536
+
+$ strace -c -e trace=read,write,sendfile,splice,sendto,recvmsg ./zc rw big.bin 2>&1 | tail -6
+% time     seconds  usecs/call     calls    errors syscall
+------ ----------- ----------- --------- --------- ----------------
+ 59.50    0.124900          60      2049           write
+ 40.50    0.085030          41      2050           read
+------ ----------- ----------- --------- --------- ----------------
+100.00    0.209930          51      4099           total
+
+$ strace -c -e trace=read,write,sendfile,splice,sendto,recvmsg ./zc zerocopy big.bin 2>&1 | tail -8
+% time     seconds  usecs/call     calls    errors syscall
+------ ----------- ----------- --------- --------- ----------------
+ 83.13    0.176634          86      2048           sendto
+ 16.86    0.035827           9      3818      2048 recvmsg
+  0.01    0.000020          20         1           write
+  0.00    0.000006           6         1           read
+------ ----------- ----------- --------- --------- ----------------
+100.00    0.212487          36      5868      2048 total
+
+$ cat /proc/sys/net/core/optmem_max
+131072
+
