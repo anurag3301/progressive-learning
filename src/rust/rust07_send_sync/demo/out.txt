@@ -1,0 +1,292 @@
+$ rustc --version
+rustc 1.75.0 (82e1608df 2023-12-21) (built from a source tarball)
+
+$ g++ --version | head -1
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+
+$ g++ -std=c++20 -O0 -Wall -Wextra -pthread racy.cpp -o racy
+
+$ ./racy; ./racy; ./racy
+counter = 1759136 (expected 2000000)
+counter = 1916438 (expected 2000000)
+counter = 1490657 (expected 2000000)
+
+$ g++ -std=c++20 -O2 -Wall -Wextra -pthread racy.cpp -o racy2
+
+$ ./racy2; ./racy2; ./racy2
+counter = 2000000 (expected 2000000)
+counter = 2000000 (expected 2000000)
+counter = 2000000 (expected 2000000)
+
+$ g++ -std=c++20 -O2 -pthread -S -o - racy.cpp | grep -E 'addq.*1000000'
+	addq	$1000000, (%rax)
+
+$ g++ -std=c++20 -O1 -g -fsanitize=thread -pthread racy.cpp -o racy_tsan
+
+$ ./racy_tsan 2>&1 | head -3
+==================
+WARNING: ThreadSanitizer: data race (pid=786279)
+  Read of size 8 at 0x7ffffcc071e8 by thread T2:
+
+$ setarch -R ./racy_tsan 2>&1 | head -24
+==================
+WARNING: ThreadSanitizer: data race (pid=786285)
+  Read of size 8 at 0x7fffffffe4f8 by thread T2:
+    #0 operator() /home/anurag/progressive-learning/src/rust/rust07_send_sync/demo/racy.cpp:10 (racy_tsan+0x1340) (BuildId: 3705380a1190e5d498beb9a0e51786216ae4d809)
+    #1 __invoke_impl<void, main()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (racy_tsan+0x1340)
+    #2 __invoke<main()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (racy_tsan+0x1340)
+    #3 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (racy_tsan+0x1340)
+    #4 operator() /usr/include/c++/13/bits/std_thread.h:299 (racy_tsan+0x1340)
+    #5 _M_run /usr/include/c++/13/bits/std_thread.h:244 (racy_tsan+0x1340)
+    #6 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Previous write of size 8 at 0x7fffffffe4f8 by thread T1:
+    #0 operator() /home/anurag/progressive-learning/src/rust/rust07_send_sync/demo/racy.cpp:10 (racy_tsan+0x134f) (BuildId: 3705380a1190e5d498beb9a0e51786216ae4d809)
+    #1 __invoke_impl<void, main()::<lambda()> > /usr/include/c++/13/bits/invoke.h:61 (racy_tsan+0x134f)
+    #2 __invoke<main()::<lambda()> > /usr/include/c++/13/bits/invoke.h:96 (racy_tsan+0x134f)
+    #3 _M_invoke<0> /usr/include/c++/13/bits/std_thread.h:292 (racy_tsan+0x134f)
+    #4 operator() /usr/include/c++/13/bits/std_thread.h:299 (racy_tsan+0x134f)
+    #5 _M_run /usr/include/c++/13/bits/std_thread.h:244 (racy_tsan+0x134f)
+    #6 <null> <null> (libstdc++.so.6+0xecdb3) (BuildId: 753c6c8608b61d4e67be8f0c890e03e0aa046b8b)
+
+  Location is stack of main thread.
+
+  Location is global '<null>' at 0x000000000000 ([stack]+0x204f8)
+
+
+$ rustc --edition 2021 racy.rs
+error[E0373]: closure may outlive the current function, but it borrows `counter`, which is owned by the current function
+  --> racy.rs:6:27
+   |
+6  |     let a = thread::spawn(|| {
+   |                           ^^ may outlive borrowed value `counter`
+7  |         for _ in 0..1_000_000 {
+8  |             counter += 1;
+   |             ------- `counter` is borrowed here
+   |
+note: function requires argument type to outlive `'static`
+  --> racy.rs:6:13
+   |
+6  |       let a = thread::spawn(|| {
+   |  _____________^
+7  | |         for _ in 0..1_000_000 {
+8  | |             counter += 1;
+9  | |         }
+10 | |     });
+   | |______^
+help: to force the closure to take ownership of `counter` (and any other referenced variables), use the `move` keyword
+   |
+6  |     let a = thread::spawn(move || {
+   |                           ++++
+
+error[E0499]: cannot borrow `counter` as mutable more than once at a time
+  --> racy.rs:11:27
+   |
+6  |       let a = thread::spawn(|| {
+   |               -             -- first mutable borrow occurs here
+   |  _____________|
+   | |
+7  | |         for _ in 0..1_000_000 {
+8  | |             counter += 1;
+   | |             ------- first borrow occurs due to use of `counter` in closure
+9  | |         }
+10 | |     });
+   | |______- argument requires that `counter` is borrowed for `'static`
+11 |       let b = thread::spawn(|| {
+   |                             ^^ second mutable borrow occurs here
+12 |           for _ in 0..1_000_000 {
+13 |               counter += 1;
+   |               ------- second borrow occurs due to use of `counter` in closure
+
+error[E0373]: closure may outlive the current function, but it borrows `counter`, which is owned by the current function
+  --> racy.rs:11:27
+   |
+11 |     let b = thread::spawn(|| {
+   |                           ^^ may outlive borrowed value `counter`
+12 |         for _ in 0..1_000_000 {
+13 |             counter += 1;
+   |             ------- `counter` is borrowed here
+   |
+note: function requires argument type to outlive `'static`
+  --> racy.rs:11:13
+   |
+11 |       let b = thread::spawn(|| {
+   |  _____________^
+12 | |         for _ in 0..1_000_000 {
+13 | |             counter += 1;
+14 | |         }
+15 | |     });
+   | |______^
+help: to force the closure to take ownership of `counter` (and any other referenced variables), use the `move` keyword
+   |
+11 |     let b = thread::spawn(move || {
+   |                           ++++
+
+error[E0502]: cannot borrow `counter` as immutable because it is also borrowed as mutable
+  --> racy.rs:18:25
+   |
+6  |       let a = thread::spawn(|| {
+   |               -             -- mutable borrow occurs here
+   |  _____________|
+   | |
+7  | |         for _ in 0..1_000_000 {
+8  | |             counter += 1;
+   | |             ------- first borrow occurs due to use of `counter` in closure
+9  | |         }
+10 | |     });
+   | |______- argument requires that `counter` is borrowed for `'static`
+...
+18 |       println!("counter = {counter}");
+   |                           ^^^^^^^^^ immutable borrow occurs here
+   |
+   = note: this error originates in the macro `$crate::format_args_nl` which comes from the expansion of the macro `println` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: aborting due to 4 previous errors
+
+Some errors have detailed explanations: E0373, E0499, E0502.
+For more information about an error, try `rustc --explain E0373`.
+
+$ rustc --edition 2021 scoped.rs
+error[E0499]: cannot borrow `counter` as mutable more than once at a time
+  --> scoped.rs:13:17
+   |
+7  |       thread::scope(|s| {
+   |                      - has type `&'1 Scope<'1, '_>`
+8  |           s.spawn(|| {
+   |           -       -- first mutable borrow occurs here
+   |  _________|
+   | |
+9  | |             for _ in 0..1_000_000 {
+10 | |                 counter += 1;
+   | |                 ------- first borrow occurs due to use of `counter` in closure
+11 | |             }
+12 | |         });
+   | |__________- argument requires that `counter` is borrowed for `'1`
+13 |           s.spawn(|| {
+   |                   ^^ second mutable borrow occurs here
+14 |               for _ in 0..1_000_000 {
+15 |                   counter += 1;
+   |                   ------- second borrow occurs due to use of `counter` in closure
+
+error: aborting due to previous error
+
+For more information about this error, try `rustc --explain E0499`.
+
+$ rustc --edition 2021 cell.rs
+error[E0277]: `Cell<u64>` cannot be shared between threads safely
+  --> cell.rs:10:21
+   |
+10 |               s.spawn(|| {
+   |  _______________-----_^
+   | |               |
+   | |               required by a bound introduced by this call
+11 | |                 for _ in 0..1_000_000 {
+12 | |                     counter.set(counter.get() + 1);
+13 | |                 }
+14 | |             });
+   | |_____________^ `Cell<u64>` cannot be shared between threads safely
+   |
+   = help: the trait `Sync` is not implemented for `Cell<u64>`
+   = note: if you want to do aliasing and mutation between multiple threads, use `std::sync::RwLock` or `std::sync::atomic::AtomicU64` instead
+   = note: required for `&Cell<u64>` to implement `Send`
+note: required because it's used within this closure
+  --> cell.rs:10:21
+   |
+10 |             s.spawn(|| {
+   |                     ^^
+note: required by a bound in `Scope::<'scope, 'env>::spawn`
+  --> /build/rustc-Sfhptz/rustc-1.75.0+dfsg0ubuntu1/library/std/src/thread/scoped.rs:189:5
+
+error: aborting due to previous error
+
+For more information about this error, try `rustc --explain E0277`.
+
+$ rustc --edition 2021 rc.rs
+error[E0277]: `Rc<Mutex<u64>>` cannot be sent between threads safely
+  --> rc.rs:10:27
+   |
+10 |       let t = thread::spawn(move || {
+   |               ------------- ^------
+   |               |             |
+   |  _____________|_____________within this `{closure@rc.rs:10:27: 10:34}`
+   | |             |
+   | |             required by a bound introduced by this call
+11 | |         *c.lock().unwrap() += 1;
+12 | |     });
+   | |_____^ `Rc<Mutex<u64>>` cannot be sent between threads safely
+   |
+   = help: within `{closure@rc.rs:10:27: 10:34}`, the trait `Send` is not implemented for `Rc<Mutex<u64>>`
+note: required because it's used within this closure
+  --> rc.rs:10:27
+   |
+10 |     let t = thread::spawn(move || {
+   |                           ^^^^^^^
+note: required by a bound in `spawn`
+  --> /build/rustc-Sfhptz/rustc-1.75.0+dfsg0ubuntu1/library/std/src/thread/mod.rs:682:1
+
+error: aborting due to previous error
+
+For more information about this error, try `rustc --explain E0277`.
+
+$ rustc --edition 2021 guard.rs
+error[E0277]: `MutexGuard<'_, u64>` cannot be sent between threads safely
+  --> guard.rs:10:17
+   |
+10 |           s.spawn(move || {
+   |             ----- ^------
+   |             |     |
+   |  ___________|_____within this `{closure@guard.rs:10:17: 10:24}`
+   | |           |
+   | |           required by a bound introduced by this call
+11 | |             println!("value = {}", *g);
+12 | |         });
+   | |_________^ `MutexGuard<'_, u64>` cannot be sent between threads safely
+   |
+   = help: within `{closure@guard.rs:10:17: 10:24}`, the trait `Send` is not implemented for `MutexGuard<'_, u64>`
+note: required because it's used within this closure
+  --> guard.rs:10:17
+   |
+10 |         s.spawn(move || {
+   |                 ^^^^^^^
+note: required by a bound in `Scope::<'scope, 'env>::spawn`
+  --> /build/rustc-Sfhptz/rustc-1.75.0+dfsg0ubuntu1/library/std/src/thread/scoped.rs:189:5
+
+error: aborting due to previous error
+
+For more information about this error, try `rustc --explain E0277`.
+
+$ rustc --edition 2021 traits.rs
+
+$ ./traits
+every bound above holds
+
+$ rustc --edition 2021 -O fixed.rs
+
+$ ./fixed
+Arc<Mutex<u64>>    counter = 2000000      80.53 ms
+AtomicU64 + scope  counter = 2000000      26.03 ms
+mpsc channel       counter = 2000000       6.71 ms
+per-thread sums    counter = 2000000       3.40 ms
+
+$ ./fixed
+Arc<Mutex<u64>>    counter = 2000000     118.39 ms
+AtomicU64 + scope  counter = 2000000      41.23 ms
+mpsc channel       counter = 2000000       3.40 ms
+per-thread sums    counter = 2000000       2.86 ms
+
+$ ./fixed 10000000
+Arc<Mutex<u64>>    counter = 20000000    1074.55 ms
+AtomicU64 + scope  counter = 20000000     374.07 ms
+mpsc channel       counter = 20000000      28.99 ms
+per-thread sums    counter = 20000000      33.48 ms
+
+$ rustc --edition 2021 poison.rs
+
+$ ./poison
+thread '<unnamed>' panicked at poison.rs:12:9:
+oops, halfway through an update
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+thread result: is_err = true
+lock() = Err: poisoned lock: another task failed inside
+data is still there: [1, 2, 3, 4]
+
