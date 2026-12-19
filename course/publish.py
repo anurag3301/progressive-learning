@@ -40,13 +40,16 @@ def local_files():
 
 
 def remote_sizes(paths):
-    script = "cd ~/%s && for f in %s; do [ -f \"$f\" ] && echo \"$(stat -c %%s \"$f\") $f\"; done; true" % (
-        RDIR, " ".join(f"'{p}'" for p in paths))
-    r = subprocess.run(SSH + [HOST, script], capture_output=True, text=True, timeout=60, creationflags=NOWIN)
+    # The paths go over stdin, one per line: as one command line they got too long for ssh
+    # (~200 files) and were cut off mid-quote.
+    script = "cd ~/%s && while IFS= read -r f; do [ -f \"$f\" ] && echo \"$(stat -c %%s \"$f\") $f\"; done; true" % RDIR
+    # bytes, not text: text mode on Windows would send CRLF and every path would end in \r
+    r = subprocess.run(SSH + [HOST, script], input=("\n".join(paths) + "\n").encode(), capture_output=True,
+                       timeout=60, creationflags=NOWIN)
     if r.returncode:
-        raise RuntimeError(f"ssh failed: {r.stderr.strip()}")
+        raise RuntimeError(f"ssh failed: {r.stderr.decode(errors='replace').strip()}")
     sizes = {}
-    for line in r.stdout.splitlines():
+    for line in r.stdout.decode().splitlines():
         size, _, path = line.partition(" ")
         sizes[path] = int(size)
     return sizes

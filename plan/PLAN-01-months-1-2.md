@@ -146,7 +146,7 @@ data structures & algorithms 10, tools 10, networking 10.
 - [x] `dsa06_sorting_basics`: **Sorting I: insertion sort and merge sort.** Loop invariants, stability, O(n^2) vs O(n log n). Demo (Rust): both sorts emit compare/swap traces, animated side by side.
 
 **Tue**
-- [ ] `tools06_git_internals`: **Git internals.** Blobs, trees, commits and refs; the index; packfiles. Demo: build a commit by hand with `hash-object`, `mktree` and `commit-tree`, then inspect `.git/objects`.
+- [x] `tools06_git_internals`: **Git internals.** Blobs, trees, commits and refs; the index; packfiles. Demo: build a commit by hand with `hash-object`, `mktree` and `commit-tree`, then inspect `.git/objects`.
 - [x] `net08_socket_tuning`: **Socket options that matter.** Buffer sizes, Nagle and `TCP_NODELAY`, `SO_REUSEADDR` vs `SO_REUSEPORT`, keepalive, the main sysctls. Demo: small-write latency with and without `TCP_NODELAY`.
 
 **Wed**
