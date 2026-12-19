@@ -1,0 +1,1 @@
+Rust 06: Smart pointers (Box and recursive types, sizes with size_of, Rc and its RcBox in std 1.75, why Rc cannot mutate and is not Send, Cell and RefCell with a run-time borrow panic, Arc plus Mutex, a tree with Weak parent links, and the leaking strong cycle caught by valgrind)

@@ -1,0 +1,155 @@
+"""net09: Zero-copy I/O. All output is real: demo/run.sh on a small VPS (Ubuntu 24.04,
+kernel 6.8.0-31, gcc 13.3, 2 vCPU Xeon E5-2680 v4), saved in demo/out.txt.
+API facts from the local man pages sendfile(2) and splice(2) (man-pages 6.7) and the
+kernel doc Documentation/networking/msg_zerocopy.rst (docs.kernel.org): the ~10 KB
+threshold, SO_ZEROCOPY opt-in, completions on the error queue as an inclusive range
+[ee_info, ee_data], SO_EE_CODE_ZEROCOPY_COPIED, the deferred copy for packets looped
+to a local socket, ENOBUFS on the optmem limit or locked-page ulimit.
+Recalled, hedged in the narration: MSG_ZEROCOPY for TCP since Linux 4.14; io_uring
+zero-copy send since 6.0; Kafka using sendfile through Java's transferTo; kernel TLS
+letting sendfile work under TLS; why mmap+write is not faster here (page faults)."""
+
+SCENES = [
+    ("intro", [
+        "Last time we tuned sockets with setsockopt. Today we follow the bytes themselves, on their way from a file to the network.",
+        "Serving a file looks like a loop of read and write. But that loop copies every byte twice, through your program, for no reason.",
+        "We will look at where those copies happen, and at the three ways Linux offers to avoid them: sendfile, splice, and MSG_ZEROCOPY.",
+        "Then we serve the same hundred and twenty eight megabyte file five ways, time it, and look at each one with strace.",
+        "One of the five results is a surprise, and it teaches the most.",
+        "Everything was measured on a small VPS with Linux 6.8, over loopback.",
+    ]),
+    ("classic", [
+        "Here is the classic way: a buffer, a read from the file, a write to the socket, in a loop.",
+        "Let us follow one chunk. First, the disk controller copies the data into the page cache, in kernel memory. That copy is done by DMA, not by the CPU.",
+        "Then read copies the chunk from the page cache into your buffer. That is the CPU, touching every byte.",
+        "Then write copies the same bytes again, from your buffer into the socket's send buffer in the kernel. The CPU again.",
+        "Finally the network card fetches the data from the socket buffer, by DMA.",
+        "So two copies are done by the CPU, and your program never even looked at the bytes. It only passed them along.",
+    ]),
+    ("cost", [
+        "Why do these copies matter?",
+        "A copy costs CPU time, roughly in proportion to the number of bytes. For a server that streams files, that is most of the work.",
+        "It also costs memory bandwidth, and it pushes useful data out of the CPU caches.",
+        "And each chunk needs two system calls, so two crossings of the user kernel boundary. With sixty four kilobyte chunks, a hundred twenty eight megabyte file takes four thousand calls.",
+        "Zero copy means: the CPU never copies the payload. The data goes from the page cache to the network card, and only small descriptors move around.",
+    ]),
+    ("mmap", [
+        "A first idea: map the file with mmap, and write straight from the mapping.",
+        "Now there is no user buffer. The mapping points at the page cache pages themselves.",
+        "So the read copy is gone. But write still copies the bytes from those pages into the socket buffer.",
+        "One CPU copy instead of two. Half way there.",
+        "It has costs of its own: setting up the mapping, page faults when the pages are first touched, and a nasty surprise if another process truncates the file. Then touching the mapping kills you with SIGBUS.",
+    ]),
+    ("sendfile", [
+        "The real answer for files is sendfile. One call: send count bytes from this file descriptor to that one.",
+        "The man page puts it this way: because this copying is done within the kernel, sendfile is more efficient than read and write.",
+        "The input must be something that supports mmap like operations, such as a regular file. It cannot be a socket. The output can be a socket, or since Linux 2.6.33, any file.",
+        "There is no user buffer at all. You never see the data, so the kernel never has to copy it out to you.",
+        "One call may transfer less than you asked, so loop until everything is sent. And one call moves at most about two gigabytes.",
+        "If you need a header in front of the file, the man page suggests TCP_CORK, from the last video, so header and data leave in full packets.",
+    ]),
+    ("sg", [
+        "So how does the file get into the socket without a copy?",
+        "The socket buffer does not have to hold the bytes itself. It can hold references to pages, a list of fragments.",
+        "With sendfile, those fragments point straight at the page cache pages of the file.",
+        "A network card with scatter gather DMA reads the fragments from wherever they are, and computes the TCP checksum itself, with checksum offload.",
+        "Result: the CPU builds headers and descriptors, and copies nothing. Without those card features, the kernel falls back to one copy, still better than two.",
+        "One rule comes with this, from the man page: the file must not be modified until the receiver has consumed the data. The pages are still in use.",
+    ]),
+    ("splice", [
+        "sendfile only goes from a file. splice is the general tool behind it.",
+        "splice moves data between two file descriptors without copying it through user space. One of the two must be a pipe.",
+        "So to send a file, we splice from the file into a pipe, then from the pipe into the socket.",
+        "The pipe is used as a kernel buffer of page references. Splicing into it does not copy the file data, it takes references to the page cache pages.",
+        "That is also why sendfile to a pipe simply turns into a splice, since Linux 5.12.",
+        "splice can do things sendfile cannot: from a socket to a file, or from a socket to another socket, in a proxy. Its cost is more system calls, two per chunk.",
+    ]),
+    ("zerocopy", [
+        "sendfile and splice need the data to be in a file. What if your program builds the data itself, in its own memory?",
+        "For that there is MSG_ZEROCOPY, added for TCP in Linux 4.14, if I recall correctly.",
+        "You opt in once per socket, with the SO_ZEROCOPY option. Then you pass the MSG_ZEROCOPY flag to send.",
+        "Instead of copying, the kernel pins your user pages and lets the network card read them directly.",
+        "But now send returns while the card may still be reading your buffer. You must not modify it yet.",
+        "The kernel documentation adds a rule of thumb: it is generally only effective for writes over around ten kilobytes. Below that, pinning and notifying cost more than the copy.",
+    ]),
+    ("completions", [
+        "So how do you know when the buffer is free again? The kernel sends a completion notification.",
+        "Notifications arrive on the socket's error queue. You read them with recvmsg and the MSG_ERRQUEUE flag, and that read never blocks.",
+        "Each send with the flag gets a number from a counter in the socket, zero, one, two, and so on.",
+        "A notification carries a range: ee info to ee data, inclusive. All the sends in that range are complete, and their buffers may be reused.",
+        "The notification also has a code field. If the flag SO_EE_CODE_ZEROCOPY_COPIED is set, the kernel copied the data after all.",
+        "And if too many pages are pinned at once, send fails with ENOBUFS. The limit is the socket's option memory, optmem max, or your locked memory limit.",
+    ]),
+    ("code1", [
+        "Now the demo program, zc dot c. It sends one file over a TCP connection on loopback, in one of five modes.",
+        "A forked child accepts the connection and receives with recv and MSG_TRUNC. For TCP that flag discards the data, so the receiver copies nothing.",
+        "That way, the times we print are only the sender's work: wall time, and user and system CPU time from getrusage.",
+        "Mode rw is the classic loop. Read sixty four kilobytes into a buffer, write them to the socket.",
+        "Mode mmap maps the whole file and writes sixty four kilobyte slices of the mapping.",
+        "Mode sendfile is one loop around one call. In practice, the loop runs once.",
+    ]),
+    ("code2", [
+        "Mode splice moves up to sixty four kilobytes from the file into a pipe, then everything in the pipe into the socket.",
+        "The flag SPLICE_F_MORE tells TCP that more data follows, like MSG_MORE.",
+        "Mode zerocopy sets SO_ZEROCOPY, maps the file, and sends each slice with MSG_ZEROCOPY.",
+        "After every send, it reads any completions waiting on the error queue, without blocking.",
+        "If send fails with ENOBUFS, it waits for completions, and tries again.",
+        "At the end it waits until every send is completed. Only then may the mapping be removed.",
+    ]),
+    ("results", [
+        "Here are the results. The file is a hundred twenty eight mebibytes of random data, already in the page cache.",
+        "The classic read and write loop took about a hundred milliseconds, around twelve hundred mebibytes per second.",
+        "mmap with write was about the same. It saved one copy, but paid for page faults, and the remaining copy dominates.",
+        "sendfile took thirty two milliseconds. About three times faster, from one single system call.",
+        "splice was close behind, at forty milliseconds, with four thousand calls.",
+        "And MSG_ZEROCOPY, the one that is supposed to avoid copies, was the slowest of all: a hundred forty nine milliseconds.",
+    ]),
+    ("results2", [
+        "The script ran all five modes three times. The numbers move from run to run, but the order does not.",
+        "Look at the CPU columns. User time is almost zero everywhere. All the work is system time, inside the kernel.",
+        "For read and write, about a hundred milliseconds of system time: that is the two copies, plus TCP.",
+        "For sendfile and splice, about thirty five. What is left is TCP itself, and handing the pages over.",
+        "On loopback, part of the receiving side's TCP work also runs on the sender's CPU, so these are not pure send costs.",
+        "On a real network card, the gap would most likely be wider, because the card does the remaining work by DMA.",
+    ]),
+    ("strace1", [
+        "strace shows what each mode asks the kernel to do.",
+        "For read and write, it is the pattern we expect: read sixty five thousand five hundred thirty six bytes, write sixty five thousand five hundred thirty six bytes, again and again.",
+        "The first read, of eight hundred thirty two bytes, is the dynamic loader reading libc, not our file.",
+        "For sendfile: one call. A hundred thirty four million bytes, from offset zero to the end, in one system call.",
+        "For splice: pairs of calls. File descriptor three, the file, into seven, the pipe's write end. Then six, the read end, into five, the socket.",
+        "strace minus c counts them: two thousand and fifty reads and two thousand and forty nine writes for the classic loop.",
+    ]),
+    ("loopback", [
+        "Now the surprise. Why was MSG_ZEROCOPY the slowest?",
+        "Our program printed the answer: the kernel copied anyway. Every completion had the COPIED flag set.",
+        "The kernel documentation explains it. All packets sent with MSG_ZEROCOPY that are looped to a local socket incur a deferred copy.",
+        "The reason: a local receiver might never read its socket. Then your pinned pages would stay pinned forever.",
+        "So on loopback we paid for the copy, plus the pinning, plus the notifications. strace minus c shows three thousand eight hundred recvmsg calls, two thousand and forty eight of them failing with nothing to read yet.",
+        "The documentation even warns that a local test, between two processes on one host, will not show any improvement. Measure MSG_ZEROCOPY on a real network card.",
+    ]),
+    ("where", [
+        "Where is all this used?",
+        "Web servers serving static files: nginx has a sendfile directive, and turning it on is common advice.",
+        "Kafka is known for sending log segments to consumers with sendfile, through Java's transferTo.",
+        "TLS is the catch: the data must be encrypted, so the CPU touches it anyway. With kernel TLS, the kernel encrypts, and sendfile can work again.",
+        "Proxies use splice to move data from one socket to another without reading it.",
+        "And MSG_ZEROCOPY is for programs that send large buffers they built themselves. io_uring also has a zero copy send, since about Linux 6.0.",
+    ]),
+    ("mistakes", [
+        "Some common mistakes.",
+        "Ignoring short transfers. sendfile, splice and send may all move fewer bytes than asked. Always loop.",
+        "Modifying the data too early. A file sent with sendfile, or a buffer sent with MSG_ZEROCOPY, must stay unchanged until the kernel is done with it.",
+        "Using MSG_ZEROCOPY for small writes. Below about ten kilobytes, it is slower than a copy.",
+        "Measuring zero copy over loopback, and concluding that it does not work. As we saw, the kernel copies anyway there.",
+        "And forgetting the fallback. The man page suggests falling back to read and write when sendfile fails with EINVAL or ENOSYS.",
+    ]),
+    ("recap", [
+        "Let us recap.",
+        "A read and write loop costs two CPU copies per byte, through a buffer your program never looks at.",
+        "mmap with write removes one copy. sendfile removes both: the socket points at the page cache, and the card reads it by DMA.",
+        "splice does the same through a pipe, and also works for sockets. MSG_ZEROCOPY pins your own memory, and tells you on the error queue when it is free again.",
+        "Measured here: sendfile about three times faster than read and write. MSG_ZEROCOPY slower, because loopback forces a copy.",
+        "Next in the networking track: a non blocking TCP server, built on epoll.",
+    ]),
+]

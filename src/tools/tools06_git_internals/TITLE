@@ -1,0 +1,1 @@
+Tools 06: Git internals (blobs, trees, commits and refs built by hand with hash-object, update-index, write-tree, mktree, commit-tree and update-ref; the object hash computed with sha1sum; zlib loose objects; the index; git gc, packfiles and a 17-byte delta; SHA-1 and SHA-256; measured on a small VPS)

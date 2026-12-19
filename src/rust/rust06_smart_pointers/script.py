@@ -1,0 +1,146 @@
+"""rust06: Rust smart pointers. All output is real: demo/run.sh on a small VPS (Ubuntu 24.04,
+rustc 1.75.0, valgrind 3.22, x86-64), saved in demo/out.txt. Std internals from the
+rust-lang/rust 1.75.0 sources: library/alloc/src/rc.rs (#[repr(C)] struct RcBox { strong:
+Cell<usize>, weak: Cell<usize>, value: T }; impl !Send / !Sync for Rc), library/core/src/
+cell.rs (BorrowFlag = isize, positive = shared borrows, negative = mutable; panic
+"already borrowed"), library/alloc/src/sync.rs (ArcInner with AtomicUsize strong/weak;
+Weak::new uses a usize::MAX sentinel so it does not allocate). Arc::clone using a Relaxed
+fetch_add came from a summary of sync.rs, not read verbatim; it is phrased generally."""
+
+SCENES = [
+    ("intro", [
+        "In the borrowing video we saw Rust's core rule: every value has one owner, and references borrow it, either shared or mutable, never both.",
+        "That rule covers most programs. But some data does not fit it: a value with several owners, a type that contains itself, or a tree where children point back at their parents.",
+        "Today we meet the standard library types for those cases: Box, Rc, Arc, Weak, Cell and RefCell.",
+        "We will look at what each one costs, measure their sizes, read how Rc is built in the standard library, and trigger the errors each one exists to prevent.",
+        "And we finish with a tree whose parent links are weak, so dropping the root frees everything, plus the version that leaks. Everything runs with rustc 1.75 on a small VPS.",
+    ]),
+    ("box", [
+        "The simplest one is Box. Box new puts a value on the heap, and the Box itself is just a pointer to it.",
+        "Our program prints two addresses: a plain integer on the stack, and a boxed integer. The boxed one lives in a completely different region, the heap.",
+        "A Box is the single owner of its heap value. Moving the Box moves the pointer, not the value.",
+        "When the Box goes out of scope, it drops the value and frees the memory. This is RAII, exactly like std unique_ptr in C++.",
+        "There is no reference count, no extra header, no run time check. A Box costs one allocation, and that is all.",
+    ]),
+    ("box_uses", [
+        "So why box something at all? Two common reasons.",
+        "First, recursive types. A list node that contains the next list node directly would need infinite size.",
+        "With Box, each node holds a pointer to the next one, so the size is known. Our List type is sixteen bytes: a tag, an integer, and a pointer.",
+        "Second, trait objects. A Box of dyn Shape can hold any type that implements Shape, chosen at run time. Calling area on it goes through the vtable, as in the traits video.",
+        "And a third, smaller one: moving a large value around cheaply, since only the pointer moves.",
+    ]),
+    ("sizes", [
+        "Here are the sizes, measured with size_of on x86 64.",
+        "A reference, a Box and an Rc are all eight bytes: a single pointer.",
+        "Option of Box is also eight bytes. A Box can never be null, so Rust uses the null value to mean None. No extra tag needed.",
+        "Box of a slice and Box of dyn Shape are sixteen bytes. They are fat pointers: the pointer plus a length, or the pointer plus a vtable pointer.",
+        "Cell of i32 is four bytes, the same as the integer. RefCell of i32 is sixteen: it adds a borrow counter, as we will see.",
+    ]),
+    ("rc", [
+        "Now shared ownership. Rc stands for reference counted.",
+        "Rc new allocates the value together with a counter. The strong count starts at one.",
+        "Rc clone does not copy the value. It copies the pointer, and adds one to the count. Now the count is two, and ptr eq confirms both point to the same allocation.",
+        "A third clone inside a block raises it to three. When the block ends, that clone is dropped, and the count falls back to two.",
+        "We drop a, and the count is one. We drop b, the last owner, and only then does the Config itself get dropped: drop Config prod.",
+        "By convention you write Rc clone of a reference, not a dot clone. It makes clear that this is a cheap count bump, not a deep copy.",
+    ]),
+    ("rc_inside", [
+        "How is Rc built? Here is the definition from the Rust 1.75 standard library, in alloc, rc dot rs.",
+        "The heap block is a struct called RcBox: a strong count, a weak count, and then the value, in that order, because of repr C.",
+        "Rc itself holds one non null pointer to that block. That is why it is eight bytes.",
+        "So, like make_shared in C++, the counts and the value live in one allocation.",
+        "The counts are Cells of usize: plain integers, not atomics. Changing them is an ordinary add, which is fast, but only safe on one thread. Remember that for later.",
+    ]),
+    ("rc_immut", [
+        "What happens if we try to change the vector inside an Rc?",
+        "Here, two Rc handles share one vector, and we call push through one of them.",
+        "The compiler refuses: error E0596, cannot borrow data in an Rc as mutable.",
+        "The help line explains why. Rc implements Deref, which gives shared access, but not DerefMut.",
+        "And that is the borrowing rule again. With two owners, a mutable reference through one would alias the other. Rc alone can only share, never mutate.",
+    ]),
+    ("cell", [
+        "To mutate shared data, Rust has interior mutability: types that allow changes through a shared reference, under rules they enforce themselves.",
+        "The simplest is Cell. You can get a copy of the value out, and set a new value in. You can never get a reference to the inside.",
+        "Since nobody can hold a reference into a Cell, replacing its value can never leave a reference dangling. So set works through a shared reference.",
+        "Our program takes two shared references to one Cell, and bumps it through each. The result is two.",
+        "Cell has no run time cost at all: Cell of i32 is still four bytes. The price is the API: get only works for Copy types.",
+        "All of these types are built on one primitive, UnsafeCell, the only legal way in Rust to mutate through a shared reference.",
+    ]),
+    ("refcell", [
+        "For values you need to borrow, like a vector, there is RefCell.",
+        "RefCell has borrow and borrow mut. They return guard objects that act like a shared or a mutable reference, and release the borrow when dropped.",
+        "The classic combination is Rc of RefCell: Rc for several owners, RefCell for mutation. Here a writer handle pushes two entries, and the other handle prints them.",
+        "Inside, RefCell keeps a borrow flag, an isize. The standard library comment says: positive values count the active shared borrows, negative values mean a mutable borrow.",
+        "That flag is the extra eight bytes we measured: RefCell of i32 is sixteen bytes, with padding.",
+    ]),
+    ("refcell_panic", [
+        "The rules are exactly the borrow checker's rules. They are just checked when the program runs.",
+        "While a shared borrow is alive, try borrow mut returns an error. Another shared borrow is fine.",
+        "Once the shared borrow is dropped, try borrow mut succeeds.",
+        "But call borrow mut while a borrow is alive, and the program panics: already borrowed, BorrowMutError. The process exits with status one hundred and one.",
+        "So RefCell turns a compile error into a run time panic. Use it when the compiler cannot see that your borrows are fine, and keep the guards short lived.",
+    ]),
+    ("threads", [
+        "Now threads. What if we move an Rc into a new thread?",
+        "The compiler refuses again: error E0277, Rc of i32 cannot be sent between threads safely. The trait Send is not implemented for Rc.",
+        "The standard library says so explicitly. rc dot rs contains impl not Send for Rc.",
+        "It has to, because the counts are plain integers. Two threads cloning at the same time could both read one, both write two, and the value would be freed while still in use.",
+        "This is the same data race we would get in C++ with a non atomic counter. Here it is a compile error.",
+    ]),
+    ("arc", [
+        "The thread safe version is Arc, atomically reference counted.",
+        "Its heap block, ArcInner, has the same shape as RcBox, but the counts are AtomicUsize. Cloning and dropping use atomic instructions.",
+        "Arc alone only gives shared access, just like Rc. To mutate, we put a Mutex inside: Arc of Mutex of u64.",
+        "Four threads each add one, a hundred thousand times. Right after spawning, the strong count is five: one for main, and one for each thread.",
+        "After joining, the count is back to one, and the total is exactly four hundred thousand.",
+        "Mutex plays the role of RefCell for threads: it enforces one writer at a time, by blocking instead of panicking. More on that in the next Rust video.",
+    ]),
+    ("tree_design", [
+        "Now the main example: a tree, where each node knows its children, and also its parent.",
+        "If both links were Rc, a parent and a child would each keep the other alive. The counts would never reach zero.",
+        "The fix is Weak. A Weak pointer points to the same block as an Rc, but it does not keep the value alive. It only counts in the weak count.",
+        "So ownership flows down the tree: children are owned with Rc. Links back up are Weak.",
+        "Each node is a struct with a name, a parent field holding a RefCell of Weak, and a children field holding a RefCell of a vector of Rc.",
+        "The RefCells are needed because nodes are shared through Rc, and we still want to change their links after creating them.",
+    ]),
+    ("tree_code", [
+        "add child does two things.",
+        "It sets the child's parent to Rc downgrade of the parent. Downgrade makes a Weak, and raises the weak count.",
+        "And it pushes a clone of the child into the parent's children. That is a strong link down.",
+        "To walk up, path calls upgrade on the parent link. Upgrade returns an Option of Rc: Some if the parent is still alive, None if it is gone.",
+        "That Option is the whole safety story. You cannot follow a dangling parent pointer, because you must check first.",
+        "A Weak made with Weak new does not even allocate. The standard library uses a sentinel address for it.",
+    ]),
+    ("tree_run", [
+        "Here is the run. root has one strong owner, our variable, and one weak reference, from etc's parent link.",
+        "etc has two strong owners, our variable and root's children list, and one weak reference from app dot conf.",
+        "app dot conf has two strong owners and no weak references, since it has no children.",
+        "The path, built by upgrading parent links, is root slash etc slash app dot conf.",
+        "We keep one extra handle to the leaf, drop the other variables, and then drop root. root is dropped, and that drops its children list, so etc goes too.",
+        "The leaf survives, because we still own it. Its parent link now upgrades to None. And at the end of main, app dot conf is dropped as well.",
+    ]),
+    ("cycle", [
+        "Now the mistake. cycle dot rs is the same idea, but the parent link is a strong Rc.",
+        "Both nodes start with a strong count of two: our variable, plus the link from the other node.",
+        "We drop both variables. No drop lines are printed at all. Each node still holds the other, so both counts stay at one, forever.",
+        "Valgrind confirms it: eighty eight bytes definitely lost, and one hundred twenty seven more indirectly lost, behind it.",
+        "The Weak version, under the same check, has zero bytes in use at exit.",
+        "Note that this compiled without a single warning. Leaking memory is not undefined behaviour, so safe Rust allows it. Rust prevents dangling pointers, not leaks.",
+    ]),
+    ("choose", [
+        "Let us put the choices side by side.",
+        "One owner, on the heap: Box. Like unique_ptr.",
+        "Several owners on one thread: Rc. Several owners across threads: Arc. Both are like shared_ptr, but in C++ the count is always thread safe, while Rust lets you pick the cheaper one and checks the choice.",
+        "A link that must not keep its target alive, such as a parent or a cache entry: Weak, like weak_ptr.",
+        "Mutation through shared access: Cell for small Copy values, RefCell for the rest. Across threads: Mutex, RwLock, or atomics.",
+        "And the first choice should usually be none of these. Plain ownership and borrowing are free. Reach for these types when the shape of your data really needs them.",
+    ]),
+    ("recap", [
+        "Let us recap.",
+        "Box owns a heap value, costs one pointer, and enables recursive types and trait objects.",
+        "Rc shares ownership with a count stored next to the value. Clone bumps the count. It is not Send, because the count is not atomic. Arc is the atomic version.",
+        "Rc and Arc only give shared access. Cell and RefCell add interior mutability on one thread, and RefCell panics when the borrow rules are broken at run time.",
+        "Weak breaks cycles. Upgrade returns an Option, so a dead parent is a None, not a dangling pointer. Strong cycles leak, and safe Rust allows that.",
+        "Next in the Rust track: fearless concurrency, with Send, Sync, Mutex, channels and scoped threads.",
+    ]),
+]

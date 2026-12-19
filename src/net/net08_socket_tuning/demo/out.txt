@@ -1,0 +1,98 @@
+$ uname -r
+6.8.0-31-generic
+
+$ gcc --version | head -1
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+
+$ gcc -O2 -Wall -o nodelay nodelay.c
+
+$ gcc -O2 -Wall -o sockopts sockopts.c
+
+$ gcc -O2 -Wall -o reuse reuse.c
+
+$ ./nodelay nagle 20
+  round  0:    193.5 us
+  round  1:  41070.8 us
+  round  2:  40851.7 us
+  round  3:  41041.4 us
+  round 19:  41114.4 us
+nagle    20 rounds: average 39018.9 us, worst 41817.9 us
+
+$ ./nodelay nodelay 20
+  round  0:    329.9 us
+  round  1:     77.2 us
+  round  2:     39.8 us
+  round  3:     46.2 us
+  round 19:     67.1 us
+nodelay  20 rounds: average 98.5 us, worst 329.9 us
+
+$ ./nodelay writev 20
+  round  0:    161.1 us
+  round  1:     46.2 us
+  round  2:     28.1 us
+  round  3:     25.6 us
+  round 19:    111.4 us
+writev   20 rounds: average 40.1 us, worst 161.1 us
+
+$ strace -T -e trace=write,read ./nodelay nagle 3 2>&1 | grep -E '^(write|read)\(4'
+write(4, "HEADER...\0", 10)             = 10 <0.000064>
+write(4, "BODY.....\0", 10)             = 10 <0.000049>
+read(4, "k", 1)                         = 1 <0.000016>
+write(4, "HEADER...\0", 10)             = 10 <0.000041>
+write(4, "BODY.....\0", 10)             = 10 <0.000017>
+read(4, "k", 1)                         = 1 <0.040776>
+write(4, "HEADER...\0", 10)             = 10 <0.000124>
+write(4, "BODY.....\0", 10)             = 10 <0.000050>
+read(4, "k", 1)                         = 1 <0.040486>
+
+$ ./sockopts
+new TCP socket: SO_RCVBUF 131072, SO_SNDBUF 16384, TCP_NODELAY 0
+asked SO_RCVBUF    1000 -> got    2304
+asked SO_RCVBUF   65536 -> got  131072
+asked SO_RCVBUF 1000000 -> got  425984
+SO_KEEPALIVE 0 (off by default)
+keepalive on: idle 7200 s, interval 75 s, probes 9
+tuned:        idle 30 s, interval 5 s, probes 3
+
+$ cd /proc/sys/net && grep -H . core/rmem_default core/rmem_max core/wmem_max ipv4/tcp_rmem ipv4/tcp_wmem
+core/rmem_default:212992
+core/rmem_max:212992
+core/wmem_max:212992
+ipv4/tcp_rmem:4096	131072	4416320
+ipv4/tcp_wmem:4096	16384	4194304
+
+$ cd /proc/sys/net && grep -H . core/somaxconn ipv4/tcp_max_syn_backlog ipv4/ip_local_port_range ipv4/tcp_fin_timeout
+core/somaxconn:4096
+ipv4/tcp_max_syn_backlog:128
+ipv4/ip_local_port_range:32768	60999
+ipv4/tcp_fin_timeout:60
+
+$ cd /proc/sys/net && grep -H . ipv4/tcp_keepalive_time ipv4/tcp_keepalive_intvl ipv4/tcp_keepalive_probes
+ipv4/tcp_keepalive_time:7200
+ipv4/tcp_keepalive_intvl:75
+ipv4/tcp_keepalive_probes:9
+
+$ ./reuse restart 0
+first server:
+  listen (no option)   -> ok
+Recv-Q Send-Q Local Address:Port  Peer Address:Port Process
+0      0          127.0.0.1:43877    127.0.0.1:54290       
+restarted server, same port:
+  listen (no option)   -> Address already in use
+  listen SO_REUSEADDR  -> Address already in use
+
+$ ./reuse restart 1
+first server:
+  listen SO_REUSEADDR  -> ok
+Recv-Q Send-Q Local Address:Port  Peer Address:Port Process
+0      0          127.0.0.1:33129    127.0.0.1:35322       
+restarted server, same port:
+  listen (no option)   -> Address already in use
+  listen SO_REUSEADDR  -> ok
+
+$ ./reuse port
+  listen (no option)   -> ok
+  listen (no option)   -> Address already in use
+  listen SO_REUSEPORT  -> ok
+  listen SO_REUSEPORT  -> ok
+

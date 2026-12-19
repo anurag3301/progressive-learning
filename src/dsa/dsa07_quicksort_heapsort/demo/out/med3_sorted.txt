@@ -1,0 +1,72 @@
+input:  [1, 2, 3, 4, 5, 6, 7, 8]
+TRACE {"op":"note","text":"partition [0..8)"}
+TRACE {"op":"cmp","i":0,"j":4}
+TRACE {"op":"cmp","i":4,"j":7}
+TRACE {"op":"cmp","i":0,"j":4}
+TRACE {"op":"swap","i":4,"j":7}
+TRACE {"op":"mark","i":7,"tag":"pivot"}
+TRACE {"op":"ptr","name":"i","i":0}
+TRACE {"op":"ptr","name":"j","i":0}
+TRACE {"op":"cmp","i":0,"j":7}
+TRACE {"op":"ptr","name":"i","i":1}
+TRACE {"op":"ptr","name":"j","i":1}
+TRACE {"op":"cmp","i":1,"j":7}
+TRACE {"op":"ptr","name":"i","i":2}
+TRACE {"op":"ptr","name":"j","i":2}
+TRACE {"op":"cmp","i":2,"j":7}
+TRACE {"op":"ptr","name":"i","i":3}
+TRACE {"op":"ptr","name":"j","i":3}
+TRACE {"op":"cmp","i":3,"j":7}
+TRACE {"op":"ptr","name":"i","i":4}
+TRACE {"op":"ptr","name":"j","i":4}
+TRACE {"op":"cmp","i":4,"j":7}
+TRACE {"op":"ptr","name":"j","i":5}
+TRACE {"op":"cmp","i":5,"j":7}
+TRACE {"op":"ptr","name":"j","i":6}
+TRACE {"op":"cmp","i":6,"j":7}
+TRACE {"op":"swap","i":4,"j":7}
+TRACE {"op":"mark","i":4,"tag":"done"}
+TRACE {"op":"note","text":"partition [0..4)"}
+TRACE {"op":"cmp","i":0,"j":2}
+TRACE {"op":"cmp","i":2,"j":3}
+TRACE {"op":"cmp","i":0,"j":2}
+TRACE {"op":"swap","i":2,"j":3}
+TRACE {"op":"mark","i":3,"tag":"pivot"}
+TRACE {"op":"ptr","name":"i","i":0}
+TRACE {"op":"ptr","name":"j","i":0}
+TRACE {"op":"cmp","i":0,"j":3}
+TRACE {"op":"ptr","name":"i","i":1}
+TRACE {"op":"ptr","name":"j","i":1}
+TRACE {"op":"cmp","i":1,"j":3}
+TRACE {"op":"ptr","name":"i","i":2}
+TRACE {"op":"ptr","name":"j","i":2}
+TRACE {"op":"cmp","i":2,"j":3}
+TRACE {"op":"swap","i":2,"j":3}
+TRACE {"op":"mark","i":2,"tag":"done"}
+TRACE {"op":"note","text":"partition [0..2)"}
+TRACE {"op":"mark","i":1,"tag":"pivot"}
+TRACE {"op":"ptr","name":"i","i":0}
+TRACE {"op":"ptr","name":"j","i":0}
+TRACE {"op":"cmp","i":0,"j":1}
+TRACE {"op":"ptr","name":"i","i":1}
+TRACE {"op":"mark","i":1,"tag":"done"}
+TRACE {"op":"mark","i":0,"tag":"done"}
+TRACE {"op":"mark","i":3,"tag":"done"}
+TRACE {"op":"note","text":"partition [5..8)"}
+TRACE {"op":"cmp","i":5,"j":6}
+TRACE {"op":"cmp","i":6,"j":7}
+TRACE {"op":"cmp","i":5,"j":6}
+TRACE {"op":"swap","i":6,"j":7}
+TRACE {"op":"mark","i":7,"tag":"pivot"}
+TRACE {"op":"ptr","name":"i","i":5}
+TRACE {"op":"ptr","name":"j","i":5}
+TRACE {"op":"cmp","i":5,"j":7}
+TRACE {"op":"ptr","name":"i","i":6}
+TRACE {"op":"ptr","name":"j","i":6}
+TRACE {"op":"cmp","i":6,"j":7}
+TRACE {"op":"swap","i":6,"j":7}
+TRACE {"op":"mark","i":6,"tag":"done"}
+TRACE {"op":"mark","i":5,"tag":"done"}
+TRACE {"op":"mark","i":7,"tag":"done"}
+output: [1, 2, 3, 4, 5, 6, 7, 8]
+22 comparisons, 6 swaps, recursion depth 3

@@ -1,0 +1,169 @@
+$ openssl version
+OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)
+
+--- 1. Ed25519: sign and verify
+$ openssl genpkey -algorithm ed25519 -out alice.key
+
+$ openssl pkey -in alice.key -pubout -out alice.pub
+
+$ cat alice.pub
+-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAYsCzXZTjChNmSNVIZzQXfDr6CWoMF2iUNQEutwDdpdU=
+-----END PUBLIC KEY-----
+
+$ openssl pkey -in alice.pub -pubin -outform DER | wc -c
+44
+
+$ echo 'pay bob 10 euros' > msg.txt
+
+$ openssl pkeyutl -sign -inkey alice.key -rawin -in msg.txt -out msg.sig
+
+$ wc -c < msg.sig; od -An -tx1 msg.sig | head -2
+64
+ 5f 0f 51 f5 6d a7 30 37 ea 61 6b 2e 44 f6 06 3a
+ c3 a7 1a 7a e0 b8 c9 34 66 69 8c 0c b5 2a 14 7a
+
+$ openssl pkeyutl -verify -pubin -inkey alice.pub -rawin -in msg.txt -sigfile msg.sig
+Signature Verified Successfully
+
+$ echo 'pay bob 99 euros' > msg.txt
+
+$ openssl pkeyutl -verify -pubin -inkey alice.pub -rawin -in msg.txt -sigfile msg.sig
+Signature Verification Failure
+
+$ echo 'pay bob 10 euros' > msg.txt
+
+$ openssl pkeyutl -sign -inkey alice.key -rawin -in msg.txt | cmp - msg.sig && echo same signature twice
+same signature twice
+
+--- 2. a tiny CA: root, intermediate, leaf
+$ openssl genpkey -algorithm ed25519 -out root.key
+
+$ openssl req -x509 -new -key root.key -subj '/CN=Tiny Root CA' -days 3650 -set_serial 1 -config ext.cnf -extensions v3_root -out root.crt
+
+$ openssl genpkey -algorithm ed25519 -out inter.key
+
+$ openssl req -new -key inter.key -subj '/CN=Tiny Intermediate CA' -out inter.csr
+
+$ openssl x509 -req -in inter.csr -CA root.crt -CAkey root.key -set_serial 4097 -days 1825 -extfile ext.cnf -extensions v3_inter -out inter.crt
+Certificate request self-signature ok
+subject=CN = Tiny Intermediate CA
+
+$ openssl genpkey -algorithm ed25519 -out leaf.key
+
+$ openssl req -new -key leaf.key -subj '/CN=server.test' -out leaf.csr
+
+$ openssl x509 -req -in leaf.csr -CA inter.crt -CAkey inter.key -set_serial 8193 -days 90 -extfile ext.cnf -extensions v3_leaf -out leaf.crt
+Certificate request self-signature ok
+subject=CN = server.test
+
+$ openssl x509 -in leaf.crt -noout -text | grep -v -E '^ +[0-9a-f]{2}:'
+Certificate:
+    Data:
+        Version: 3 (0x2)
+        Serial Number: 8193 (0x2001)
+        Signature Algorithm: ED25519
+        Issuer: CN = Tiny Intermediate CA
+        Validity
+            Not Before: Dec 18 23:05:32 2026 GMT
+            Not After : Mar 18 23:05:32 2027 GMT
+        Subject: CN = server.test
+        Subject Public Key Info:
+            Public Key Algorithm: ED25519
+                ED25519 Public-Key:
+                pub:
+        X509v3 extensions:
+            X509v3 Basic Constraints: critical
+                CA:FALSE
+            X509v3 Key Usage: critical
+                Digital Signature
+            X509v3 Extended Key Usage: 
+                TLS Web Server Authentication
+            X509v3 Subject Alternative Name: 
+                DNS:server.test
+            X509v3 Subject Key Identifier: 
+                8E:0B:FD:AC:4A:46:BE:BE:AC:86:72:AD:E7:FC:6D:4A:60:4A:02:76
+            X509v3 Authority Key Identifier: 
+    Signature Algorithm: ED25519
+    Signature Value:
+
+$ openssl asn1parse -in leaf.crt | head -4; openssl asn1parse -in leaf.crt | tail -3
+    0:d=0  hl=4 l= 372 cons: SEQUENCE          
+    4:d=1  hl=4 l= 294 cons: SEQUENCE          
+    8:d=2  hl=2 l=   3 cons: cont [ 0 ]        
+   10:d=3  hl=2 l=   1 prim: INTEGER           :02
+  302:d=1  hl=2 l=   5 cons: SEQUENCE          
+  304:d=2  hl=2 l=   3 prim: OBJECT            :ED25519
+  309:d=1  hl=2 l=  65 prim: BIT STRING        
+
+--- 3. verifying the chain
+$ openssl verify -CAfile root.crt -untrusted inter.crt leaf.crt
+leaf.crt: OK
+
+$ openssl verify -CAfile root.crt -untrusted inter.crt -show_chain leaf.crt
+leaf.crt: OK
+Chain:
+depth=0: CN = server.test (untrusted)
+depth=1: CN = Tiny Intermediate CA (untrusted)
+depth=2: CN = Tiny Root CA
+
+$ openssl verify -CAfile root.crt leaf.crt
+CN = server.test
+error 20 at 0 depth lookup: unable to get local issuer certificate
+error leaf.crt: verification failed
+
+$ openssl verify -CAfile root.crt -untrusted inter.crt -verify_hostname server.test leaf.crt
+leaf.crt: OK
+
+$ openssl verify -CAfile root.crt -untrusted inter.crt -verify_hostname bank.example leaf.crt
+CN = server.test
+error 62 at 0 depth lookup: hostname mismatch
+error leaf.crt: verification failed
+
+$ openssl verify -CAfile root.crt -untrusted inter.crt -attime $(date -d '+100 days' +%s) leaf.crt
+CN = server.test
+error 10 at 0 depth lookup: certificate has expired
+error leaf.crt: verification failed
+
+--- 4. attacks that fail
+$ python3 tamper.py leaf.crt evil.crt
+changed byte 112 of 376: server.test -> server.tesu
+
+$ openssl verify -CAfile root.crt -untrusted inter.crt evil.crt
+CN = server.tesu
+error 7 at 0 depth lookup: certificate signature failure
+error evil.crt: verification failed
+406742A6DF740000:error:06880006:asn1 encoding routines:ASN1_item_verify_ctx:EVP lib:../crypto/asn1/a_verify.c:217:
+
+$ openssl req -new -key leaf.key -subj '/CN=bank.example' -out bank.csr
+
+$ openssl x509 -req -in bank.csr -CA leaf.crt -CAkey leaf.key -set_serial 666 -days 90 -extfile ext.cnf -extensions v3_leaf -out bank.crt
+Certificate request self-signature ok
+subject=CN = bank.example
+
+$ cat inter.crt leaf.crt > untrusted.pem && openssl verify -CAfile root.crt -untrusted untrusted.pem bank.crt
+CN = server.test
+error 79 at 1 depth lookup: invalid CA certificate
+CN = Tiny Intermediate CA
+error 25 at 2 depth lookup: path length constraint exceeded
+CN = server.test
+error 32 at 1 depth lookup: key usage does not include certificate signing
+error bank.crt: verification failed
+
+$ openssl genpkey -algorithm ed25519 -out mallory.key
+
+$ openssl req -x509 -new -key mallory.key -subj '/CN=Tiny Root CA' -days 3650 -set_serial 1 -config ext.cnf -extensions v3_root -out fake_root.crt
+
+$ openssl x509 -req -in leaf.csr -CA fake_root.crt -CAkey mallory.key -set_serial 7 -days 90 -extfile ext.cnf -extensions v3_leaf -out fake_leaf.crt
+Certificate request self-signature ok
+subject=CN = server.test
+
+$ openssl verify -CAfile root.crt fake_leaf.crt
+CN = server.test
+error 20 at 0 depth lookup: unable to get local issuer certificate
+error fake_leaf.crt: verification failed
+
+--- 5. the real trust store
+$ awk '/BEGIN CERT/' /etc/ssl/certs/ca-certificates.crt | wc -l
+146
+

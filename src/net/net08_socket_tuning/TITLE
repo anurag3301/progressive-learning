@@ -1,0 +1,1 @@
+Net 08: Socket options that matter (Nagle plus delayed ACK costing 41 ms per request, fixed with TCP_NODELAY or one writev; strace -T; SO_RCVBUF doubling, rmem_max and auto-tuning; SO_REUSEADDR on both servers vs SO_REUSEPORT; keepalive timers; somaxconn and other sysctls; measured on a small VPS)

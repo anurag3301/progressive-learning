@@ -1,0 +1,109 @@
+$ uname -r
+6.8.0-31-generic
+
+$ gcc --version | head -1
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+
+$ ldd --version | head -1
+ldd (Ubuntu GLIBC 2.39-0ubuntu8.12) 2.39
+
+--- 1. the problem: blocking reads in a fixed order
+$ gcc -O2 -Wall blocking.c -o blocking
+
+$ ./blocking
+ 1000.5 ms  read A: slow A
+ 1000.6 ms  read B: fast B   (it was ready at ~100 ms)
+
+--- 2. select, poll and epoll ask the same question
+$ gcc -O2 -Wall three_apis.c -o three_apis
+
+$ ./three_apis
+select: 2 ready: fd 5 fd 7
+poll:   2 ready: fd 5 fd 7
+epoll:  2 ready: fd 5 fd 7
+
+--- 3. select and FD_SETSIZE
+$ gcc -O2 -Wall fdsetsize.c -o fdsetsize
+
+$ ./fdsetsize; echo exit status $?
+FD_SETSIZE = 1024, our fd = 1100
+poll() on fd 1100: returned 1, POLLIN set: 1
+*** bit out of range 0 - FD_SETSIZE on fd_set ***: terminated
+Aborted (core dumped)
+exit status 134
+
+--- 4. one thread, many pipes
+$ gcc -O2 -Wall epoll_pipes.c -o epoll_pipes
+
+$ ./epoll_pipes
+epoll fd 3 watches (from /proc/self/fdinfo):
+  tfd:        4 events:       19 data:                4  pos:0 ino:28446a sdev:e
+  tfd:        7 events:       19 data:                7  pos:0 ino:28446d sdev:e
+  tfd:        5 events:       19 data:                5  pos:0 ino:28446b sdev:e
+  tfd:        6 events:       19 data:                6  pos:0 ino:28446c sdev:e
+  10.3 ms  fd 4  IN      msg 0 from child 0
+  35.3 ms  fd 5  IN      msg 0 from child 1
+  60.3 ms  fd 6  IN      msg 0 from child 2
+  85.3 ms  fd 7  IN      msg 0 from child 3
+ 110.3 ms  fd 4  IN      msg 1 from child 0
+ 135.2 ms  fd 5  IN      msg 1 from child 1
+ 160.4 ms  fd 6  IN      msg 1 from child 2
+ 185.2 ms  fd 7  IN      msg 1 from child 3
+ 210.2 ms  fd 4  IN      msg 2 from child 0
+ 210.4 ms  fd 4  HUP     EOF, removed
+ 235.2 ms  fd 5  IN      msg 2 from child 1
+ 235.3 ms  fd 5  HUP     EOF, removed
+ 260.2 ms  fd 6  IN      msg 2 from child 2
+ 260.3 ms  fd 6  HUP     EOF, removed
+ 285.2 ms  fd 7  IN      msg 2 from child 3
+ 285.4 ms  fd 7  HUP     EOF, removed
+16 epoll_wait calls, 1 thread, 4 pipes
+
+$ strace -e trace=epoll_create1,epoll_ctl,epoll_wait,epoll_pwait ./epoll_pipes 2>&1 >/dev/null | head -8
+epoll_create1(EPOLL_CLOEXEC)            = 3
+epoll_ctl(3, EPOLL_CTL_ADD, 4, {events=EPOLLIN, data={u32=4, u64=4}}) = 0
+epoll_ctl(3, EPOLL_CTL_ADD, 5, {events=EPOLLIN, data={u32=5, u64=5}}) = 0
+epoll_ctl(3, EPOLL_CTL_ADD, 6, {events=EPOLLIN, data={u32=6, u64=6}}) = 0
+epoll_ctl(3, EPOLL_CTL_ADD, 7, {events=EPOLLIN, data={u32=7, u64=7}}) = 0
+epoll_wait(3, [{events=EPOLLIN, data={u32=4, u64=4}}], 8, -1) = 1
+epoll_wait(3, [{events=EPOLLIN, data={u32=5, u64=5}}], 8, -1) = 1
+epoll_wait(3, [{events=EPOLLIN, data={u32=6, u64=6}}], 8, -1) = 1
+
+--- 5. level- vs edge-triggered
+$ gcc -O2 -Wall lt_et.c -o lt_et
+
+$ ./lt_et
+level-triggered (default):
+  wait 1: ready, read "0123"
+  wait 2: ready, read "4567"
+  wait 3: ready, read "89"
+  wait 4: timeout, 0 bytes still in the pipe
+edge-triggered (EPOLLET), one read per wakeup:
+  wait 1: ready, read "0123"
+  wait 2: timeout, 6 bytes still in the pipe
+edge-triggered, non-blocking, read until EAGAIN:
+  wait 1: ready, read "0123" "4567" "89" EAGAIN
+  wait 2: timeout, 0 bytes still in the pipe
+
+--- 6. the close/dup gotcha
+$ gcc -O2 -Wall dup_gotcha.c -o dup_gotcha
+
+$ ./dup_gotcha
+registered fd 3, dup'ed it to fd 6, closed fd 3
+epoll_wait: 1 event(s), for fd 3 (already closed!)
+EPOLL_CTL_DEL fd 3: -1 (Bad file descriptor)
+after closing fd 6 too: 0 event(s)
+
+--- 7. scaling: poll vs epoll (measured on a small VPS; varies between runs)
+$ cat /proc/sys/fs/epoll/max_user_watches
+132763
+
+$ gcc -O2 -Wall scale.c -o scale
+
+$ ./scale
+     N    poll us/call  epoll_wait us/call  epoll_ctl ADD us
+    10            1.23                0.79                17
+   100            5.45                0.82               156
+  1000           66.66                0.73              1618
+ 10000          613.04                0.65             14832
+
