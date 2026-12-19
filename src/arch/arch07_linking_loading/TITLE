@@ -1,0 +1,1 @@
+Arch 07: Linking and loading (static vs dynamic hello, a shared library with soname and RUNPATH, the loader's search seen with LD_DEBUG, PLT and GOT, lazy binding caught in GDB vs Ubuntu's BIND_NOW and full RELRO, and an LD_PRELOAD malloc spy; measured on a small VPS)

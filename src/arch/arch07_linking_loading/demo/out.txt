@@ -1,0 +1,114 @@
+$ gcc --version | head -1 && ld --version | head -1 && ldd --version | head -1
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+GNU ld (GNU Binutils for Ubuntu) 2.42
+ldd (Ubuntu GLIBC 2.39-0ubuntu8.12) 2.39
+
+$ gcc -O2 hello.c -o hello_dyn && gcc -O2 -static hello.c -o hello_static && ls -l hello_dyn hello_static | awk '{print $5, $9}'
+15960 hello_dyn
+785336 hello_static
+
+$ file hello_dyn hello_static | sed 's/, BuildID[^,]*//'
+hello_dyn:    ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, for GNU/Linux 3.2.0, not stripped
+hello_static: ELF 64-bit LSB executable, x86-64, version 1 (GNU/Linux), statically linked, for GNU/Linux 3.2.0, not stripped
+
+$ ldd hello_dyn hello_static
+hello_dyn:
+	linux-vdso.so.1 (0x00007ffc49fe4000)
+	libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x00007683cf600000)
+	/lib64/ld-linux-x86-64.so.2 (0x00007683cf9e1000)
+hello_static:
+	not a dynamic executable
+
+$ strace ./hello_dyn 2>&1 | wc -l; strace ./hello_static 2>&1 | wc -l
+37
+19
+
+$ strace ./hello_dyn 2>&1 | grep -E 'execve|openat|mmap.*3, 0' | cut -c1-90
+execve("./hello_dyn", ["./hello_dyn"], 0x7ffc627235f0 /* 42 vars */) = 0
+openat(AT_FDCWD, "/etc/ld.so.cache", O_RDONLY|O_CLOEXEC) = 3
+mmap(NULL, 32364, PROT_READ, MAP_PRIVATE, 3, 0) = 0x7300fa100000
+openat(AT_FDCWD, "/lib/x86_64-linux-gnu/libc.so.6", O_RDONLY|O_CLOEXEC) = 3
+mmap(NULL, 2174352, PROT_READ, MAP_PRIVATE|MAP_DENYWRITE, 3, 0) = 0x7300f9e00000
+mmap(0x7300f9e28000, 1609728, PROT_READ|PROT_EXEC, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 3,
+mmap(0x7300f9fb1000, 323584, PROT_READ, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 3, 0x1b1000) 
+mmap(0x7300fa000000, 24576, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 3, 
+
+$ gcc -O2 -fPIC -shared -Wl,-soname,libgreet.so.1 greet.c -o libgreet.so.1 && ln -sf libgreet.so.1 libgreet.so && ls libgreet*
+libgreet.so
+libgreet.so.1
+
+$ gcc -O2 app.c -L. -lgreet -o app && ./app
+./app: error while loading shared libraries: libgreet.so.1: cannot open shared object file: No such file or directory
+
+$ LD_LIBRARY_PATH=. ./app
+hello, shared library
+
+$ gcc -O2 app.c -L. -lgreet -Wl,-rpath,'$ORIGIN' -o app && readelf -d app | grep -E 'NEEDED|RUNPATH|FLAGS' && ./app
+ 0x0000000000000001 (NEEDED)             Shared library: [libgreet.so.1]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+ 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]
+ 0x000000000000001e (FLAGS)              BIND_NOW
+ 0x000000006ffffffb (FLAGS_1)            Flags: NOW PIE
+hello, shared library
+
+$ LD_DEBUG=libs ./app 2>&1 | grep -E 'find library|trying file|calling init' | sed -e 's/^ *[0-9]*: *//' -e "s|$PWD|.|g"
+	find library=libgreet.so.1 [0]; searching
+	  trying file=./glibc-hwcaps/x86-64-v3/libgreet.so.1
+	  trying file=./glibc-hwcaps/x86-64-v2/libgreet.so.1
+	  trying file=./libgreet.so.1
+	find library=libc.so.6 [0]; searching
+	  trying file=./libc.so.6
+	  trying file=/lib/x86_64-linux-gnu/libc.so.6
+	calling init: /lib64/ld-linux-x86-64.so.2
+	calling init: /lib/x86_64-linux-gnu/libc.so.6
+	calling init: ./libgreet.so.1
+
+$ gcc -O1 lazy.c -o now && readelf -d now | grep FLAGS
+ 0x000000000000001e (FLAGS)              BIND_NOW
+ 0x000000006ffffffb (FLAGS_1)            Flags: NOW PIE
+
+$ gcc -O1 -Wl,-z,lazy lazy.c -o lazy && readelf -d lazy | grep FLAGS
+ 0x000000006ffffffb (FLAGS_1)            Flags: PIE
+
+$ objdump -d --no-show-raw-insn -j .plt.sec lazy | grep -A3 '<puts@plt>:'
+0000000000001050 <puts@plt>:
+    1050:	endbr64
+    1054:	jmp    *0x2fa6(%rip)        # 4000 <puts@GLIBC_2.2.5>
+    105a:	nopw   0x0(%rax,%rax,1)
+
+$ objdump -R lazy | grep -E 'OFFSET|JUMP_SLOT'
+OFFSET           TYPE              VALUE
+0000000000004000 R_X86_64_JUMP_SLOT  puts@GLIBC_2.2.5
+
+$ gdb -q -batch -ex 'break main' -ex run -ex "x/a &'puts@got.plt'" -ex 'break after' -ex continue -ex "x/a &'puts@got.plt'" ./lazy 2>&1 | grep got.plt
+0x555555558000 <puts@got.plt>:	0x555555555030
+0x555555558000 <puts@got.plt>:	0x7ffff7c87cc0 <__GI__IO_puts>
+
+$ gdb -q -batch -ex 'break main' -ex run -ex "x/a &'puts@got.plt'" ./now 2>&1 | grep got.plt
+0x555555557fd0 <puts@got.plt>:	0x7ffff7c87cc0 <__GI__IO_puts>
+
+$ gcc -O2 -Wall -fPIC -shared mallocspy.c -o mallocspy.so
+
+$ LD_PRELOAD=./mallocspy.so ./app
+[spy] 2 malloc calls, 4118 bytes, 1 frees
+hello, shared library
+
+$ SPY_VERBOSE=1 LD_PRELOAD=./mallocspy.so ./app
+[spy] malloc(22) = 0x55fcf47392a0
+[spy] malloc(4096) = 0x55fcf47392c0
+[spy] 2 malloc calls, 4118 bytes, 1 frees
+hello, shared library
+
+$ LD_PRELOAD=./mallocspy.so ls / > /dev/null
+[spy] 69 malloc calls, 42984 bytes, 10 frees
+
+$ LD_PRELOAD=./mallocspy.so ./hello_static
+hello, loader
+
+$ LD_DEBUG=bindings LD_PRELOAD=./mallocspy.so ./app 2>&1 | grep -E "symbol \`(malloc|greet)'" | sed -e 's/^ *[0-9]*: *//' -e "s|$PWD|.|g"
+	binding file /lib/x86_64-linux-gnu/libc.so.6 [0] to ./mallocspy.so [0]: normal symbol `malloc' [GLIBC_2.2.5]
+	binding file ./app [0] to ./libgreet.so.1 [0]: normal symbol `greet'
+	binding file ./app [0] to ./mallocspy.so [0]: normal symbol `malloc' [GLIBC_2.2.5]
+	binding file ./libgreet.so.1 [0] to ./mallocspy.so [0]: normal symbol `malloc' [GLIBC_2.2.5]
+	binding file ./mallocspy.so [0] to /lib/x86_64-linux-gnu/libc.so.6 [0]: normal symbol `malloc'
+
