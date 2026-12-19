@@ -1,0 +1,1 @@
+Linux 06: mmap and shared memory (file vs anonymous, shared vs private in /proc/self/maps, writing a file through the page cache, SIGBUS past the end of a file, a shm_open counter raced by two processes and fixed with atomics and a process-shared mutex, malloc's mmap threshold; measured on a small VPS)

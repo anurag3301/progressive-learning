@@ -1,0 +1,69 @@
+$ uname -r && gcc --version | head -1 && ldd --version | head -1 && nproc
+6.8.0-31-generic
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+ldd (Ubuntu GLIBC 2.39-0ubuntu8.12) 2.39
+2
+
+$ gcc -O2 -Wall -Wno-unused-result kinds.c -o kinds && ./kinds | sed "s|$PWD|.|"
+page size: 4096 bytes
+file shared     720112801000-720112802000 rw-s 00000000 08:01 681589                     ./data.txt
+file private    720112800000-720112801000 rw-p 00000000 08:01 681589                     ./data.txt
+anon shared     7201127ff000-720112800000 rw-s 00000000 00:01 16375                      /dev/zero (deleted)
+anon private    7201127fe000-7201127ff000 rw-p 00000000 00:00 0 
+anon private starts as zeros: 0 0
+file shared reads the file: hello, mmap
+
+$ gcc -O2 -Wall -Wno-unused-result sharedfile.c -o sharedfile && ./sharedfile && cat data.txt
+start:                       file: hello, page cache
+after write via MAP_PRIVATE: file: hello, page cache
+                             map:  PRIVATEpage cache
+after write via MAP_SHARED:  file: HELLO, page cache
+after pwrite() to the file:  map:  HELLO, PAGE cache
+HELLO, PAGE cache
+
+$ gcc -O2 -Wall -Wno-unused-result sigbus.c -o sigbus && ./sigbus; echo "exit status $?"
+mmap of 8192 bytes over a 100-byte file: ok
+p[99] = 'x', p[100] = 0, p[4095] = 0
+SIGBUS: page 1 lies beyond the end of the file
+exit status 1
+
+$ gcc -O2 -Wall -Wno-unused-result counter.c -o counter && ./counter init && ls -l /dev/shm/pl_counter
+created /pl_counter, 48 bytes
+-rw------- 1 anurag anurag 48 Dec 20 04:20 /dev/shm/pl_counter
+
+$ strace -e trace=openat,ftruncate,mmap ./counter show 2>&1 | grep -E 'shm|MAP_SHARED|counter ='
+openat(AT_FDCWD, "/dev/shm/pl_counter", O_RDWR|O_NOFOLLOW|O_CLOEXEC) = 3
+mmap(NULL, 48, PROT_READ|PROT_WRITE, MAP_SHARED, 3, 0) = 0x76c67ae2e000
+counter = 0
+
+$ ./counter add plain 1000000 & ./counter add plain 1000000 & wait; ./counter show
+pid 816477: plain x 1000000 in 8 ms
+pid 816478: plain x 1000000 in 8 ms
+counter = 1134137
+
+$ ./counter reset; ./counter add atomic 1000000 & ./counter add atomic 1000000 & wait; ./counter show
+pid 816483: atomic x 1000000 in 65 ms
+pid 816482: atomic x 1000000 in 68 ms
+counter = 2000000
+
+$ ./counter reset; ./counter add mutex 1000000 & ./counter add mutex 1000000 & wait; ./counter show
+pid 816488: mutex x 1000000 in 218 ms
+pid 816487: mutex x 1000000 in 222 ms
+counter = 2000000
+
+$ ./counter reset; ./counter add plain 1000000; ./counter show
+pid 816492: plain x 1000000 in 5 ms
+counter = 1000000
+
+$ ./counter unlink; ls /dev/shm/pl_counter
+ls: cannot access '/dev/shm/pl_counter': No such file or directory
+
+$ gcc -O2 -Wall -Wno-unused-result bigalloc.c -o bigalloc && strace -e trace=brk,mmap,munmap ./bigalloc 2>&1 | sed -n '/main starts/,/main ends/p'
+--- main starts
+brk(NULL)                               = 0x5ccffbe8b000
+brk(0x5ccffbeac000)                     = 0x5ccffbeac000
+mmap(NULL, 1052672, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7d0892644000
+small = 0x5ccffbe8b2a0, big = 0x7d0892644010
+munmap(0x7d0892644000, 1052672)         = 0
+--- main ends
+
