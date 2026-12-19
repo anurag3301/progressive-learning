@@ -1,0 +1,82 @@
+$ cmake --version
+cmake version 3.28.3
+
+CMake suite maintained and supported by Kitware (kitware.com/cmake).
+
+$ g++ --version | head -1
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+
+$ g++ -dM -E -x c++ /dev/null | grep __cplusplus
+#define __cplusplus 201703L
+
+$ cmake -S soup -B build-soup > /dev/null && cmake --build build-soup --verbose | grep -E -- '-o .*(fdsum|main)\.cpp\.o' | sed -e 's/ -MD.*//' -e "s|$PWD|.|g"
+/usr/bin/c++ -DFDSUM_TRACE -I./soup/../lib/include -I./soup/../lib/src -std=c++17 -Wall -Wextra
+/usr/bin/c++ -DFDSUM_TRACE -I./soup/../lib/include -I./soup/../lib/src -std=c++17 -Wall -Wextra
+
+$ ./build-soup/app
+adler32("Wikipedia") = 11e60398
+FDSUM_TRACE leaked into the app
+
+$ cmake -S . -B build > /dev/null && cmake --build build --verbose | grep -E -- '-o .*(fdsum|main)\.cpp\.o' | sed -e 's/ -MD.*//' -e "s|$PWD|.|g"
+/usr/bin/c++ -DFDSUM_TRACE -I./lib/include -I./lib/src -Wall -Wextra
+/usr/bin/c++  -I./lib/include 
+
+$ ./build/app
+adler32("Wikipedia") = 11e60398
+
+$ grep -E 'CXX_(FLAGS|DEFINES|INCLUDES)' build/CMakeFiles/fdsum.dir/flags.make build/CMakeFiles/app.dir/flags.make | sed "s|$PWD|.|g"
+build/CMakeFiles/fdsum.dir/flags.make:CXX_DEFINES = -DFDSUM_TRACE
+build/CMakeFiles/fdsum.dir/flags.make:CXX_INCLUDES = -I./lib/include -I./lib/src
+build/CMakeFiles/fdsum.dir/flags.make:CXX_FLAGS = -Wall -Wextra
+build/CMakeFiles/app.dir/flags.make:CXX_DEFINES = 
+build/CMakeFiles/app.dir/flags.make:CXX_INCLUDES = -I./lib/include
+build/CMakeFiles/app.dir/flags.make:CXX_FLAGS = 
+
+$ cmake --build build --target peek 2>&1 | grep -E 'error|Error' | sed "s|$PWD|.|g"
+./app/peek.cpp:4:10: fatal error: detail.h: No such file or directory
+gmake[3]: *** [CMakeFiles/peek.dir/build.make:76: CMakeFiles/peek.dir/app/peek.cpp.o] Error 1
+gmake[2]: *** [CMakeFiles/Makefile2:138: CMakeFiles/peek.dir/all] Error 2
+gmake[1]: *** [CMakeFiles/Makefile2:145: CMakeFiles/peek.dir/rule] Error 2
+gmake: *** [Makefile:195: peek] Error 2
+
+$ find . -name CMakeCache.txt | sort
+./build/CMakeCache.txt
+./build-soup/CMakeCache.txt
+
+$ ls build
+app
+CMakeCache.txt
+CMakeFiles
+cmake_install.cmake
+libfdsum.a
+Makefile
+
+$ cmake --install build --prefix $PWD/inst > /dev/null && find inst -type f | sort
+inst/include/fdsum/fdsum.h
+inst/lib/cmake/fdsum/fdsumConfig.cmake
+inst/lib/cmake/fdsum/fdsumConfig-noconfig.cmake
+inst/lib/libfdsum.a
+
+$ grep -E 'add_library|INTERFACE_' inst/lib/cmake/fdsum/fdsumConfig.cmake
+add_library(fdsum::fdsum STATIC IMPORTED)
+  INTERFACE_COMPILE_FEATURES "cxx_std_17"
+  INTERFACE_INCLUDE_DIRECTORIES "${_IMPORT_PREFIX}/include"
+
+$ cmake -S consumer -B build-consumer -DCMAKE_PREFIX_PATH=$PWD/inst > /dev/null && cmake --build build-consumer > /dev/null && ./build-consumer/consumer
+adler32("Wikipedia") = 11e60398
+
+$ cmake --list-presets
+Available configure presets:
+
+  "debug"
+  "release"
+
+$ cmake --preset release > /dev/null && cmake --build --preset release > /dev/null && ./build/release/app hello
+adler32("hello") = 062c0215
+
+$ grep CXX_FLAGS build/release/CMakeFiles/fdsum.dir/flags.make
+CXX_FLAGS = -O3 -DNDEBUG -Wall -Wextra
+
+$ cmake --preset debug > /dev/null && cmake --build --preset debug > /dev/null && grep CXX_FLAGS build/debug/CMakeFiles/fdsum.dir/flags.make
+CXX_FLAGS = -g -Wall -Wextra
+
