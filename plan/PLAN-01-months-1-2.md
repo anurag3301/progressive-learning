@@ -147,26 +147,26 @@ data structures & algorithms 10, tools 10, networking 10.
 
 **Tue**
 - [ ] `tools06_git_internals`: **Git internals.** Blobs, trees, commits and refs; the index; packfiles. Demo: build a commit by hand with `hash-object`, `mktree` and `commit-tree`, then inspect `.git/objects`.
-- [ ] `net08_socket_tuning`: **Socket options that matter.** Buffer sizes, Nagle and `TCP_NODELAY`, `SO_REUSEADDR` vs `SO_REUSEPORT`, keepalive, the main sysctls. Demo: small-write latency with and without `TCP_NODELAY`.
+- [x] `net08_socket_tuning`: **Socket options that matter.** Buffer sizes, Nagle and `TCP_NODELAY`, `SO_REUSEADDR` vs `SO_REUSEPORT`, keepalive, the main sysctls. Demo: small-write latency with and without `TCP_NODELAY`.
 
 **Wed**
-- [ ] `rust06_smart_pointers`: **Rust smart pointers.** `Box`, `Rc`, `Arc`, `RefCell`, interior mutability. Demo: a tree with parent links via `Weak`.
-- [ ] `crypto06_public_key`: **Public-key cryptography.** Diffie-Hellman, RSA intuition, elliptic curves at a high level. Demo: an X25519 key exchange with libsodium.
+- [x] `rust06_smart_pointers`: **Rust smart pointers.** `Box`, `Rc`, `Arc`, `RefCell`, interior mutability. Demo: a tree with parent links via `Weak`.
+- [x] `crypto06_public_key`: **Public-key cryptography.** Diffie-Hellman, RSA intuition, elliptic curves at a high level. Demo: an X25519 key exchange with libsodium.
 
 **Thu**
-- [ ] `linux07_epoll`: **I/O multiplexing.** `select`, `poll`, `epoll`, level vs edge triggering. Demo: one thread serving many pipes.
-- [ ] `arch06_elf`: **The ELF format.** Header, sections vs segments, symbols, relocations. Demo: `readelf` and `objdump` on our own binary.
+- [x] `linux07_epoll`: **I/O multiplexing.** `select`, `poll`, `epoll`, level vs edge triggering. Demo: one thread serving many pipes.
+- [x] `arch06_elf`: **The ELF format.** Header, sections vs segments, symbols, relocations. Demo: `readelf` and `objdump` on our own binary.
 
 **Fri**
-- [ ] `dsa07_quicksort_heapsort`: **Sorting II: quicksort, heapsort and the standard library.** Partitioning, bad pivots, the introsort idea, `sort` vs `sort_unstable` (check which algorithms the installed Rust uses). Demo (Rust): partition steps replayed from a real trace, plus a benchmark.
+- [x] `dsa07_quicksort_heapsort`: **Sorting II: quicksort, heapsort and the standard library.** Partitioning, bad pivots, the introsort idea, `sort` vs `sort_unstable` (check which algorithms the installed Rust uses). Demo (Rust): partition steps replayed from a real trace, plus a benchmark.
 - [ ] `tools07_cmake`: **CMake done right.** Targets and usage requirements (`PUBLIC`/`PRIVATE`/`INTERFACE`), out-of-source builds, `find_package`, presets. Demo: turn a variable-soup CMakeLists into a target-based one and show what each target propagates.
 
 **Sat**
-- [ ] `net09_zero_copy`: **Zero-copy I/O.** `read`/`write` copies vs `sendfile`, `splice` and `MSG_ZEROCOPY`, and where the copies really go. Demo: serve a large file three ways, timed and straced.
-- [ ] `rust07_send_sync`: **Fearless concurrency.** `Send` and `Sync`, `Mutex` and `Arc`, channels, scoped threads. Demo: the C++ racy counter in Rust, which won't compile until fixed.
+- [x] `net09_zero_copy`: **Zero-copy I/O.** `read`/`write` copies vs `sendfile`, `splice` and `MSG_ZEROCOPY`, and where the copies really go. Demo: serve a large file three ways, timed and straced.
+- [x] `rust07_send_sync`: **Fearless concurrency.** `Send` and `Sync`, `Mutex` and `Arc`, channels, scoped threads. Demo: the C++ racy counter in Rust, which won't compile until fixed.
 
 **Sun**
-- [ ] `crypto07_signatures_pki`: **Signatures and certificates.** Ed25519 signatures, X.509, chains of trust, CAs. Demo: build a tiny CA with OpenSSL and verify a chain.
+- [x] `crypto07_signatures_pki`: **Signatures and certificates.** Ed25519 signatures, X.509, chains of trust, CAs. Demo: build a tiny CA with OpenSSL and verify a chain.
 - [ ] `linux06_mmap`: **`mmap` and shared memory.** File-backed vs anonymous mappings, `MAP_SHARED`, `shm_open`. Demo: two processes sharing a counter.
 
 ## Week 7: catching the other tracks up (C++ paused)
