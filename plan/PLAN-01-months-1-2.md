@@ -138,12 +138,12 @@ data structures & algorithms 10, tools 10, networking 10.
 
 **Sun**
 - [x] `net07_udp_multicast`: **UDP broadcast and multicast.** Group addresses, `IP_ADD_MEMBERSHIP`, TTL and loopback, what IGMP does. Demo: one sender and two receivers on one host.
-- [ ] `rust05_traits_generics`: **Traits and generics.** Traits vs concepts, static vs dynamic dispatch (`dyn`). Demo: one trait with both dispatch styles; compare the assembly.
+- [x] `rust05_traits_generics`: **Traits and generics.** Traits vs concepts, static vs dynamic dispatch (`dyn`). Demo: one trait with both dispatch styles; compare the assembly.
 
 ## Week 6: catching the other tracks up (C++ paused)
 **Mon**
-- [ ] `crypto05_randomness`: **Randomness.** CSPRNGs, `getrandom()`, `/dev/urandom`, why `rand()` is not crypto. Demo: predict `std::mt19937` output from its state.
-- [ ] `dsa06_sorting_basics`: **Sorting I: insertion sort and merge sort.** Loop invariants, stability, O(n^2) vs O(n log n). Demo (Rust): both sorts emit compare/swap traces, animated side by side.
+- [x] `crypto05_randomness`: **Randomness.** CSPRNGs, `getrandom()`, `/dev/urandom`, why `rand()` is not crypto. Demo: predict `std::mt19937` output from its state.
+- [x] `dsa06_sorting_basics`: **Sorting I: insertion sort and merge sort.** Loop invariants, stability, O(n^2) vs O(n log n). Demo (Rust): both sorts emit compare/swap traces, animated side by side.
 
 **Tue**
 - [ ] `tools06_git_internals`: **Git internals.** Blobs, trees, commits and refs; the index; packfiles. Demo: build a commit by hand with `hash-object`, `mktree` and `commit-tree`, then inspect `.git/objects`.
