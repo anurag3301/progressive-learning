@@ -1,0 +1,11 @@
+---
+# tools08: a starting set of clang-tidy checks (hand-written; clang-tidy was not
+# installed on the VPS where this video's demo ran, so tidy.sh was not run there).
+Checks: >
+  -*,
+  bugprone-*,
+  cert-*,
+  clang-analyzer-*,
+  performance-*,
+  -bugprone-easily-swappable-parameters
+WarningsAsErrors: 'clang-analyzer-*'
