@@ -1,0 +1,6 @@
+n = 1000000 random i64, times in ms (best of 3)
+  build: push one by one   ours    47.0   std    27.9
+  build: heapify / from()  ours    36.3   std    14.2
+  pop all: sift down       ours   231.4
+  pop all: bottom-up       ours   177.6   std   176.8
+  top 10 of 1000000: min-heap of size 10     4.2   sort everything    62.7

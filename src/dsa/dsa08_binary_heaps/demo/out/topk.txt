@@ -1,0 +1,44 @@
+stream: [42, 7, 93, 18, 64, 3, 77, 51, 29, 88, 12, 70]
+first 4 values, as a min-heap: [7, 18, 93, 42]
+TRACE {"op":"note","text":"next: 64"}
+TRACE {"op":"cmp","i":0}
+TRACE {"op":"set","i":0,"v":64}
+TRACE {"op":"cmp","i":1,"j":2}
+TRACE {"op":"cmp","i":0,"j":1}
+TRACE {"op":"swap","i":0,"j":1}
+TRACE {"op":"cmp","i":1,"j":3}
+TRACE {"op":"swap","i":1,"j":3}
+TRACE {"op":"note","text":"next: 3"}
+TRACE {"op":"cmp","i":0}
+TRACE {"op":"note","text":"next: 77"}
+TRACE {"op":"cmp","i":0}
+TRACE {"op":"set","i":0,"v":77}
+TRACE {"op":"cmp","i":1,"j":2}
+TRACE {"op":"cmp","i":0,"j":1}
+TRACE {"op":"swap","i":0,"j":1}
+TRACE {"op":"cmp","i":1,"j":3}
+TRACE {"op":"swap","i":1,"j":3}
+TRACE {"op":"note","text":"next: 51"}
+TRACE {"op":"cmp","i":0}
+TRACE {"op":"set","i":0,"v":51}
+TRACE {"op":"cmp","i":1,"j":2}
+TRACE {"op":"cmp","i":0,"j":1}
+TRACE {"op":"note","text":"next: 29"}
+TRACE {"op":"cmp","i":0}
+TRACE {"op":"note","text":"next: 88"}
+TRACE {"op":"cmp","i":0}
+TRACE {"op":"set","i":0,"v":88}
+TRACE {"op":"cmp","i":1,"j":2}
+TRACE {"op":"cmp","i":0,"j":1}
+TRACE {"op":"swap","i":0,"j":1}
+TRACE {"op":"cmp","i":1,"j":3}
+TRACE {"op":"swap","i":1,"j":3}
+TRACE {"op":"note","text":"next: 12"}
+TRACE {"op":"cmp","i":0}
+TRACE {"op":"note","text":"next: 70"}
+TRACE {"op":"cmp","i":0}
+TRACE {"op":"set","i":0,"v":70}
+TRACE {"op":"cmp","i":1,"j":2}
+TRACE {"op":"cmp","i":0,"j":1}
+top 4: [93, 88, 77, 70]
+25 comparisons, 8 swaps

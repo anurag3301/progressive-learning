@@ -1,0 +1,45 @@
+input: [1, 2, 3, 4, 5, 6, 7, 8]
+TRACE {"op":"note","text":"push 1"}
+TRACE {"op":"mark","i":0,"tag":"base"}
+TRACE {"op":"note","text":"push 2"}
+TRACE {"op":"mark","i":1,"tag":"base"}
+TRACE {"op":"cmp","i":1,"j":0}
+TRACE {"op":"swap","i":1,"j":0}
+TRACE {"op":"note","text":"push 3"}
+TRACE {"op":"mark","i":2,"tag":"base"}
+TRACE {"op":"cmp","i":2,"j":0}
+TRACE {"op":"swap","i":2,"j":0}
+TRACE {"op":"note","text":"push 4"}
+TRACE {"op":"mark","i":3,"tag":"base"}
+TRACE {"op":"cmp","i":3,"j":1}
+TRACE {"op":"swap","i":3,"j":1}
+TRACE {"op":"cmp","i":1,"j":0}
+TRACE {"op":"swap","i":1,"j":0}
+TRACE {"op":"note","text":"push 5"}
+TRACE {"op":"mark","i":4,"tag":"base"}
+TRACE {"op":"cmp","i":4,"j":1}
+TRACE {"op":"swap","i":4,"j":1}
+TRACE {"op":"cmp","i":1,"j":0}
+TRACE {"op":"swap","i":1,"j":0}
+TRACE {"op":"note","text":"push 6"}
+TRACE {"op":"mark","i":5,"tag":"base"}
+TRACE {"op":"cmp","i":5,"j":2}
+TRACE {"op":"swap","i":5,"j":2}
+TRACE {"op":"cmp","i":2,"j":0}
+TRACE {"op":"swap","i":2,"j":0}
+TRACE {"op":"note","text":"push 7"}
+TRACE {"op":"mark","i":6,"tag":"base"}
+TRACE {"op":"cmp","i":6,"j":2}
+TRACE {"op":"swap","i":6,"j":2}
+TRACE {"op":"cmp","i":2,"j":0}
+TRACE {"op":"swap","i":2,"j":0}
+TRACE {"op":"note","text":"push 8"}
+TRACE {"op":"mark","i":7,"tag":"base"}
+TRACE {"op":"cmp","i":7,"j":3}
+TRACE {"op":"swap","i":7,"j":3}
+TRACE {"op":"cmp","i":3,"j":1}
+TRACE {"op":"swap","i":3,"j":1}
+TRACE {"op":"cmp","i":1,"j":0}
+TRACE {"op":"swap","i":1,"j":0}
+heap:  [8, 7, 6, 4, 3, 2, 5, 1]
+13 comparisons, 13 swaps

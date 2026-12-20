@@ -1,0 +1,62 @@
+$ rustc --version
+rustc 1.75.0 (82e1608df 2023-12-21) (built from a source tarball)
+
+$ rustc -O --edition 2021 heap.rs -o heap
+
+$ ./heap push > out/push.txt; grep -v TRACE out/push.txt
+input: [5, 2, 9, 1, 7, 3, 8, 6]
+heap:  [9, 7, 8, 6, 2, 3, 5, 1]
+10 comparisons, 4 swaps
+
+$ ./heap push 1 2 3 4 5 6 7 8 > out/push_sorted.txt; grep -v TRACE out/push_sorted.txt
+input: [1, 2, 3, 4, 5, 6, 7, 8]
+heap:  [8, 7, 6, 4, 3, 2, 5, 1]
+13 comparisons, 13 swaps
+
+$ ./heap heapify > out/heapify.txt; grep -v TRACE out/heapify.txt
+input: [5, 2, 9, 1, 7, 3, 8, 6]
+heap:  [9, 7, 8, 6, 2, 3, 5, 1]
+9 comparisons, 4 swaps
+
+$ ./heap pop > out/pop.txt; grep -v TRACE out/pop.txt
+heap:  [9, 7, 8, 6, 2, 3, 5, 1]
+pop -> 9   heap: [8, 7, 5, 6, 2, 3, 1]
+pop -> 8   heap: [7, 6, 5, 1, 2, 3]
+pop -> 7   heap: [6, 3, 5, 1, 2]
+21 comparisons, 9 swaps
+
+$ ./heap topk > out/topk.txt; grep -v TRACE out/topk.txt
+stream: [42, 7, 93, 18, 64, 3, 77, 51, 29, 88, 12, 70]
+first 4 values, as a min-heap: [7, 18, 93, 42]
+top 4: [93, 88, 77, 70]
+25 comparisons, 8 swaps
+
+$ ./heap count | tee out/count.txt
+building a heap of n values: comparisons
+        n    input     push each       heapify      2n
+     1000   random          2267          1883    2000
+     1000   sorted          7987          1982    2000
+   100000   random        228685        188182  200000
+   100000   sorted       1468946        199978  200000
+  1000000   random       2280907       1881965 2000000
+  1000000   sorted      17951445       1999974 2000000
+
+popping all 1000000 values: comparisons
+  sift down, check the parent each level:  34912868
+  down to a leaf, then sift up (std):      18645869
+
+$ ./heap tasks | tee out/tasks.txt
+by (priority, name):           3:page fault 3:keypress 2:upload 2:render 1:logrotate 1:backup 
+by (priority, Reverse(seq)):   3:page fault 3:keypress 2:render 2:upload 1:backup 1:logrotate 
+min-heap with Reverse: peek = 1
+after push(Reverse(0)): pop = 0
+into_sorted_vec: [1, 2, 3, 5, 6, 7, 8, 9]
+
+$ NO_TRACE=1 ./heap time | tee out/time.txt
+n = 1000000 random i64, times in ms (best of 3)
+  build: push one by one   ours    47.0   std    27.9
+  build: heapify / from()  ours    36.3   std    14.2
+  pop all: sift down       ours   231.4
+  pop all: bottom-up       ours   177.6   std   176.8
+  top 10 of 1000000: min-heap of size 10     4.2   sort everything    62.7
+

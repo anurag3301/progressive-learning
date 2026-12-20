@@ -1,0 +1,12 @@
+building a heap of n values: comparisons
+        n    input     push each       heapify      2n
+     1000   random          2267          1883    2000
+     1000   sorted          7987          1982    2000
+   100000   random        228685        188182  200000
+   100000   sorted       1468946        199978  200000
+  1000000   random       2280907       1881965 2000000
+  1000000   sorted      17951445       1999974 2000000
+
+popping all 1000000 values: comparisons
+  sift down, check the parent each level:  34912868
+  down to a leaf, then sift up (std):      18645869

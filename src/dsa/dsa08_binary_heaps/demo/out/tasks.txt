@@ -1,0 +1,5 @@
+by (priority, name):           3:page fault 3:keypress 2:upload 2:render 1:logrotate 1:backup 
+by (priority, Reverse(seq)):   3:page fault 3:keypress 2:render 2:upload 1:backup 1:logrotate 
+min-heap with Reverse: peek = 1
+after push(Reverse(0)): pop = 0
+into_sorted_vec: [1, 2, 3, 5, 6, 7, 8, 9]
