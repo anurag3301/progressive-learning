@@ -159,7 +159,7 @@ data structures & algorithms 10, tools 10, networking 10.
 
 **Fri**
 - [x] `dsa07_quicksort_heapsort`: **Sorting II: quicksort, heapsort and the standard library.** Partitioning, bad pivots, the introsort idea, `sort` vs `sort_unstable` (check which algorithms the installed Rust uses). Demo (Rust): partition steps replayed from a real trace, plus a benchmark.
-- [ ] `tools07_cmake`: **CMake done right.** Targets and usage requirements (`PUBLIC`/`PRIVATE`/`INTERFACE`), out-of-source builds, `find_package`, presets. Demo: turn a variable-soup CMakeLists into a target-based one and show what each target propagates.
+- [x] `tools07_cmake`: **CMake done right.** Targets and usage requirements (`PUBLIC`/`PRIVATE`/`INTERFACE`), out-of-source builds, `find_package`, presets. Demo: turn a variable-soup CMakeLists into a target-based one and show what each target propagates.
 
 **Sat**
 - [x] `net09_zero_copy`: **Zero-copy I/O.** `read`/`write` copies vs `sendfile`, `splice` and `MSG_ZEROCOPY`, and where the copies really go. Demo: serve a large file three ways, timed and straced.
@@ -167,11 +167,11 @@ data structures & algorithms 10, tools 10, networking 10.
 
 **Sun**
 - [x] `crypto07_signatures_pki`: **Signatures and certificates.** Ed25519 signatures, X.509, chains of trust, CAs. Demo: build a tiny CA with OpenSSL and verify a chain.
-- [ ] `linux06_mmap`: **`mmap` and shared memory.** File-backed vs anonymous mappings, `MAP_SHARED`, `shm_open`. Demo: two processes sharing a counter.
+- [x] `linux06_mmap`: **`mmap` and shared memory.** File-backed vs anonymous mappings, `MAP_SHARED`, `shm_open`. Demo: two processes sharing a counter.
 
 ## Week 7: catching the other tracks up (C++ paused)
 **Mon**
-- [ ] `arch07_linking_loading`: **Linking and loading.** Static vs dynamic linking, `ld.so`, PLT and GOT, lazy binding, `LD_PRELOAD`. Demo: intercept `malloc` with `LD_PRELOAD`.
+- [x] `arch07_linking_loading`: **Linking and loading.** Static vs dynamic linking, `ld.so`, PLT and GOT, lazy binding, `LD_PRELOAD`. Demo: intercept `malloc` with `LD_PRELOAD`.
 - [ ] `dsa08_binary_heaps`: **Binary heaps and priority queues.** An array-backed heap, sift up and down, heapify in O(n), `BinaryHeap`. Demo (Rust): sift operations replayed from a trace; top-k with a heap.
 
 **Tue**
