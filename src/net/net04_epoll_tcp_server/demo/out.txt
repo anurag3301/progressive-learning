@@ -1,0 +1,95 @@
+$ uname -r
+6.8.0-31-generic
+
+$ g++ --version | head -1
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+
+$ g++ -std=c++17 -O2 -Wall -Wextra -o server server.cpp
+
+$ g++ -std=c++17 -O2 -Wall -Wextra -o load load.cpp
+
+$ ./server 5600 &
+$ ./load 5600 1000 20 512
+load: 1000 clients x 20 round trips of 512 bytes
+load: connected 1000, round trips 20000, bytes echoed 10240000, wrong bytes 0
+load: 0.39 s, 50694 round trips/s, latency p50 16403 us, p99 27105 us, max 27815 us
+
+$ kill -TERM %1
+server: port 5600, fd limit 1048576
+server: accepted 1000, closed 1000, max open 1000, epoll_wait calls 1243
+server: bytes in 10240000, out 10240000, reads 41000, sends 20000
+server: short sends 0, EAGAIN 0, EPOLLOUT wakeups 0, reads paused 0, max pending 512
+
+$ ./server 5600 &
+$ ./load 5600 slow 16
+slow: sent 16 MiB, started reading after 1 s, got 16777216 bytes back, 0 wrong, 1.05 s
+
+$ kill -TERM %1
+server: port 5600, fd limit 1048576
+server: accepted 1, closed 1, max open 1, epoll_wait calls 20
+server: bytes in 16777216, out 16777216, reads 259, sends 20
+server: short sends 2, EAGAIN 2, EPOLLOUT wakeups 2, reads paused 14, max pending 1114112
+
+$ ./server 5600 tiny &
+$ ./load 5600 50 20 65536
+load: 50 clients x 20 round trips of 65536 bytes
+load: connected 50, round trips 1000, bytes echoed 65536000, wrong bytes 0
+load: 0.80 s, 1245 round trips/s, latency p50 11055 us, p99 47385 us, max 49329 us
+
+$ kill -TERM %1
+server: port 5600, fd limit 1048576, SO_SNDBUF 4096
+server: accepted 50, closed 50, max open 50, epoll_wait calls 2166
+server: bytes in 65536000, out 65536000, reads 2195, sends 6259
+server: short sends 2637, EAGAIN 2608, EPOLLOUT wakeups 2562, reads paused 0, max pending 65536
+
+$ ./server 5600 naive &
+$ ./load 5600 1000 20 512
+load: 1000 clients x 20 round trips of 512 bytes
+load: connected 1000, round trips 20000, bytes echoed 10240000, wrong bytes 0
+load: 0.38 s, 52961 round trips/s, latency p50 15790 us, p99 25894 us, max 28558 us
+
+$ kill -TERM %1
+server: port 5600, fd limit 1048576, NAIVE sends
+server: accepted 1000, closed 1000, max open 1000, epoll_wait calls 1308
+server: bytes in 10240000, out 10240000, reads 41000, sends 20000
+server: short sends 0, EAGAIN 0, EPOLLOUT wakeups 0, reads paused 0, max pending 512
+server: bytes dropped by naive sends 0
+
+$ ./server 5600 naive tiny &
+$ ./load 5600 50 20 65536
+load: 50 clients x 20 round trips of 65536 bytes
+load: STALLED for 3 s: 0 of 1000 round trips done, 50 clients waiting for 2344960 missing bytes
+
+$ kill -TERM %1
+server: port 5600, fd limit 1048576, NAIVE sends, SO_SNDBUF 4096
+server: accepted 50, closed 50, max open 50, epoll_wait calls 67
+server: bytes in 3276800, out 931840, reads 195, sends 56
+server: short sends 50, EAGAIN 0, EPOLLOUT wakeups 0, reads paused 0, max pending 65536
+server: bytes dropped by naive sends 2344960
+
+$ strace -c -o out/strace.txt ./server 5600 &
+$ ./load 5600 200 20 512
+load: 200 clients x 20 round trips of 512 bytes
+load: connected 200, round trips 4000, bytes echoed 2048000, wrong bytes 0
+load: 1.48 s, 2707 round trips/s, latency p50 67790 us, p99 115496 us, max 117357 us
+
+$ pkill -TERM -x server   # the server itself, not strace
+server: port 5600, fd limit 1048576
+server: accepted 200, closed 200, max open 200, epoll_wait calls 23
+server: bytes in 2048000, out 2048000, reads 8200, sends 4000
+server: short sends 0, EAGAIN 0, EPOLLOUT wakeups 0, reads paused 0, max pending 512
+
+$ head -12 out/strace.txt
+% time     seconds  usecs/call     calls    errors syscall
+------ ----------- ----------- --------- --------- ----------------
+ 50.62    0.128770          32      4000           sendto
+ 43.16    0.109799          13      8204      4000 read
+  2.75    0.006990          33       208           close
+  1.09    0.002780         120        23           epoll_wait
+  0.86    0.002200          10       201         1 accept4
+  0.66    0.001669           8       202           epoll_ctl
+  0.35    0.000897          40        22           mmap
+  0.15    0.000378         378         1           execve
+  0.05    0.000133          26         5           openat
+  0.04    0.000105          26         4           write
+
