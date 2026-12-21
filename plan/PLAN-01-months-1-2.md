@@ -175,8 +175,8 @@ data structures & algorithms 10, tools 10, networking 10.
 - [ ] `dsa08_binary_heaps`: **Binary heaps and priority queues.** An array-backed heap, sift up and down, heapify in O(n), `BinaryHeap`. Demo (Rust): sift operations replayed from a trace; top-k with a heap.
 
 **Tue**
-- [ ] `tools08_static_analysis`: **Warnings and static analysis.** Which warning flags matter, `-Werror` policy, clang-tidy checks, `-fanalyzer`. Demo: one small buggy file, and what each tool finds (and misses).
-- [ ] `net04_epoll_tcp_server`: **A non-blocking TCP server.** epoll plus non-blocking sockets plus our `UniqueFd`; handling partial writes. Demo: load-test it with many clients.
+- [x] `tools08_static_analysis`: **Warnings and static analysis.** Which warning flags matter, `-Werror` policy, clang-tidy checks, `-fanalyzer`. Demo: one small buggy file, and what each tool finds (and misses).
+- [x] `net04_epoll_tcp_server`: **A non-blocking TCP server.** epoll plus non-blocking sockets plus our `UniqueFd`; handling partial writes. Demo: load-test it with many clients.
 
 **Wed**
 - [ ] `rust08_unsafe_ffi`: **unsafe Rust and FFI.** What `unsafe` permits, calling C from Rust and Rust from C++ (`cxx`). Demo: call our C++ fd library from Rust.
