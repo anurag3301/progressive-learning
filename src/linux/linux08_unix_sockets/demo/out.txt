@@ -1,0 +1,94 @@
+$ uname -r
+6.8.0-31-generic
+
+$ gcc --version | head -1
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+
+--- 1. stream, datagram and seqpacket
+$ gcc -O2 -Wall kinds.c -o kinds
+
+$ ./kinds
+SOCK_STREAM      recv 10: "helloworld"
+SOCK_DGRAM       recv 5: "hello"  recv 5: "world"
+SOCK_SEQPACKET   recv 5: "hello"  recv 5: "world"
+DGRAM, 4-byte buffer: recv returned 15, got "a lo"
+next recv: -1 (Resource temporarily unavailable)
+
+--- 2. a socket with a path
+$ gcc -O2 -Wall pathsock.c -o pathsock
+
+$ ./pathsock
+sizeof sun_path = 108
+server: peer pid 910104 uid 1000 gid 1000 (child is 910104)
+server: got "ping"
+client: got "pong"
+
+$ ls -l demo.sock | cut -c1-10
+srwxrwxr-x
+
+$ stat -c '%F' demo.sock
+socket
+
+$ ./pathsock
+sizeof sun_path = 108
+bind: Address already in use
+
+$ rm demo.sock
+
+--- 3. the abstract namespace
+$ gcc -O2 -Wall abstract.c -o abstract
+
+$ ./abstract
+bound. in /proc/net/unix:
+@pl-demo
+ls: cannot access 'pl-demo': No such file or directory
+closed. in /proc/net/unix:
+0
+
+--- 4. passing an open file with SCM_RIGHTS
+$ gcc -O2 -Wall fdsend.c -o fdsend
+
+$ gcc -O2 -Wall fdrecv.c -o fdrecv
+
+$ printf 'line 1: opened by fdsend\nline 2: read by fdrecv\n' > secret.txt
+
+$ ./fdsend & sleep 0.5; ./fdrecv; wait
+fdsend: fd 3, read 25 bytes: line 1: opened by fdsend
+fdsend: unlinked secret.txt
+fdsend: client pid 910146, uid 1000: sending fd 3
+fdrecv: got fd 4 -> secret.txt (deleted)
+fdrecv: offset is 25
+fdrecv: read 23 bytes: line 2: read by fdrecv
+
+$ ls secret.txt
+ls: cannot access 'secret.txt': No such file or directory
+
+$ printf 'line 1: opened by fdsend\nline 2: read by fdrecv\n' > secret.txt
+
+$ ./fdsend > /dev/null & sleep 0.5; strace -e trace=connect,recvmsg ./fdrecv 2>&1 | grep -v '^fdrecv'; wait
+connect(3, {sa_family=AF_UNIX, sun_path=@"pl-fdpass"}, 12) = 0
+recvmsg(3, {msg_name=NULL, msg_namelen=0, msg_iov=[{iov_base="F", iov_len=1}], msg_iovlen=1, msg_control=[{cmsg_len=20, cmsg_level=SOL_SOCKET, cmsg_type=SCM_RIGHTS, cmsg_data=[4]}], msg_controllen=24, msg_flags=0}, 0) = 1
++++ exited with 0 +++
+
+--- 5. who uses Unix sockets on this machine
+$ ss -xl | wc -l
+31
+
+$ ss -xl | awk '{print $5}' | grep -E 'systemd/(journal|notify|private)|dbus' | sort | head -5
+/run/dbus/system_bus_socket
+/run/systemd/journal/io.systemd.journal
+/run/systemd/journal/stdout
+/run/systemd/journal/syslog
+/run/systemd/private
+
+--- 6. AF_UNIX vs TCP loopback (measured on a small VPS; varies)
+$ gcc -O2 -Wall bench.c -o bench
+
+$ ./bench
+AF_UNIX      round trip  32.3 us   bulk  4115 MB/s
+TCP loopback round trip  84.5 us   bulk  2154 MB/s
+
+$ ./bench
+AF_UNIX      round trip  32.9 us   bulk  4159 MB/s
+TCP loopback round trip  78.4 us   bulk  2531 MB/s
+
