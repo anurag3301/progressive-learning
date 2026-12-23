@@ -1,0 +1,129 @@
+$ rustc --version
+rustc 1.75.0 (82e1608df 2023-12-21) (built from a source tarball)
+
+$ g++ --version | head -1
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+
+$ rustc --edition 2021 raw.rs
+error[E0133]: dereference of raw pointer is unsafe and requires unsafe function or block
+ --> raw.rs:7:13
+  |
+7 |     let v = *p;               // error: needs unsafe
+  |             ^^ dereference of raw pointer
+  |
+  = note: raw pointers may be null, dangling or unaligned; they can violate aliasing rules and cause data races: all of these are undefined behavior
+
+error: aborting due to previous error
+
+For more information about this error, try `rustc --explain E0133`.
+
+$ rustc --edition 2021 powers.rs
+
+$ ./powers
+x = 11
+bump() = 1
+bump() = 2
+1.0 as bits = 0x3f800000
+get_unchecked(1) = 2
+
+$ rustc --edition 2021 -g dangling.rs
+
+$ ./dangling
+read 0x5817d8186 after free
+
+$ valgrind ./dangling 2>&1 | grep -E 'Invalid read|dangling::main|inside a block|free \(|after free|ERROR SUMMARY'
+==908699== Invalid read of size 8
+==908699==    at 0x111375: dangling::main (dangling.rs:7)
+==908699==  Address 0x4aa5b50 is 0 bytes inside a block of size 8 free'd
+==908699==    at 0x484988F: free (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==908699==    by 0x111356: dangling::main (dangling.rs:6)
+==908699==    by 0x1112FF: dangling::main (dangling.rs:4)
+read 0xc0ffee after free
+==908699== ERROR SUMMARY: 1 errors from 1 contexts (suppressed: 0 from 0)
+
+$ rustc --edition 2021 layout.rs
+
+$ ./layout
+Plain: size 8 align 4
+AsC:   size 12 align 4
+Plain offsets: a=4 b=0 c=5
+Option<&u8>: 8 bytes, Option<Box<u8>>: 8 bytes
+
+$ rustc --edition 2021 libc_call.rs
+
+$ ./libc_call
+strlen = 8, pid is positive: true
+
+$ rustc --edition 2021 cstr_temp.rs
+warning: getting the inner pointer of a temporary `CString`
+  --> cstr_temp.rs:10:42
+   |
+10 |     let p = CString::new("abc").unwrap().as_ptr();
+   |             ---------------------------- ^^^^^^ this pointer will be invalid
+   |             |
+   |             this `CString` is deallocated at the end of the statement, bind it to a variable to extend its lifetime
+   |
+   = note: pointers do not have a lifetime; when calling `as_ptr` the `CString` will be deallocated at the end of the statement because nothing is referencing it as far as the type system is concerned
+   = help: for more information, see https://doc.rust-lang.org/reference/destructors.html
+   = note: `#[warn(temporary_cstring_as_ptr)]` on by default
+
+warning: 1 warning emitted
+
+
+$ g++ -std=c++20 -O2 -Wall -c fdlib.cpp -o fdlib.o
+
+$ ar rcs libfdlib.a fdlib.o
+
+$ nm libfdlib.a | grep ' T '
+0000000000000050 T fdlib_close
+0000000000000040 T fdlib_fd
+00000000000000d0 T fdlib_open
+0000000000000030 T fdlib_read
+0000000000000000 T _ZN5fdlib8UniqueFd5resetEi
+00000000000000a0 T _ZN5fdlib9open_readEPKc
+
+$ printf 'hi from a file\n' > hello.txt
+
+$ rustc --edition 2021 -O use_fdlib.rs -L . -l stdc++
+
+$ ./use_fdlib
+fd 3 read 15 bytes: "hi from a file\n"
+missing.txt: No such file or directory (os error 2)
+bad\0name: data provided contains a nul byte
+
+$ strace -e trace=openat,read,close ./use_fdlib 2>&1 | sed -n '/hello.txt/,$p'
+openat(AT_FDCWD, "hello.txt", O_RDONLY|O_CLOEXEC) = 3
+read(3, "hi from a file\n", 64)         = 15
+fd 3 read 15 bytes: "hi from a file\n"
+close(3)                                = 0
+openat(AT_FDCWD, "missing.txt", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+missing.txt: No such file or directory (os error 2)
+bad\0name: data provided contains a nul byte
++++ exited with 0 +++
+
+$ rustc --edition 2021 -O --crate-type staticlib --print native-static-libs rslib.rs
+note: Link against the following native artifacts when linking against this static library. The order and any duplication can be significant on some platforms.
+
+note: native-static-libs: -lgcc_s -lutil -lrt -lpthread -lm -ldl -lc
+
+
+$ nm librslib.a 2>/dev/null | grep ' T rs_'
+0000000000000000 T rs_adler32
+0000000000000000 T rs_parse_port
+
+$ g++ -std=c++20 -O2 main.cpp -L . -lrslib -o main
+
+$ ./main
+thread '<unnamed>' panicked at rslib.rs:28:56:
+called `Result::unwrap()` on an `Err` value: ParseIntError { kind: PosOverflow }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+adler32("Wikipedia") = 0x11e60398
+parse_port("8080")  = 8080
+parse_port("99999") = -1
+still running after the panic
+
+$ ls -l librslib.a libfdlib.a main
+-rw-rw-r-- 1 anurag anurag    11238 Dec 24 04:10 libfdlib.a
+-rw-rw-r-- 1 anurag anurag 55940390 Dec 24 04:10 librslib.a
+-rwxrwxr-x 1 anurag anurag 14127288 Dec 24 04:10 main
+
