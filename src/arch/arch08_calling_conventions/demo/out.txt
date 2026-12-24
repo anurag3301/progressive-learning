@@ -1,0 +1,277 @@
+$ gcc --version | head -1
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+
+$ clang --version | head -1
+Ubuntu clang version 18.1.3 (1ubuntu1)
+
+--- 1. arguments, x86-64
+$ gcc -O2 -fcf-protection=none -c args.c -o args.o
+
+$ objdump -d --no-show-raw-insn -M intel args.o | tail -n +7
+0000000000000000 <sum8>:
+   0:	add    rdi,rsi
+   3:	add    rdi,rdx
+   6:	add    rdi,rcx
+   9:	add    rdi,r8
+   c:	lea    rax,[rdi+r9*1]
+  10:	add    rax,QWORD PTR [rsp+0x8]
+  15:	add    rax,QWORD PTR [rsp+0x10]
+  1a:	ret
+  1b:	nop    DWORD PTR [rax+rax*1+0x0]
+
+0000000000000020 <scale>:
+  20:	movapd xmm2,xmm0
+  24:	pxor   xmm0,xmm0
+  28:	cvtsi2sd xmm0,rdi
+  2d:	mulsd  xmm0,xmm2
+  31:	addsd  xmm0,xmm1
+  35:	ret
+  36:	cs nop WORD PTR [rax+rax*1+0x0]
+
+0000000000000040 <caller>:
+  40:	push   0x8
+  42:	mov    r9d,0x6
+  48:	mov    r8d,0x5
+  4e:	mov    ecx,0x4
+  53:	push   0x7
+  55:	mov    edx,0x3
+  5a:	mov    esi,0x2
+  5f:	mov    edi,0x1
+  64:	call   69 <caller+0x29>
+  69:	pop    rdx
+  6a:	pop    rcx
+  6b:	add    rax,0x1
+  6f:	ret
+
+--- 2. the same file for AArch64
+$ clang --target=aarch64-linux-gnu -O2 -c args.c -o args.arm.o
+
+$ llvm-objdump-18 -d --no-show-raw-insn args.arm.o | tail -n +6
+0000000000000000 <sum8>:
+       0:      	add	x8, x2, x3
+       4:      	add	x9, x1, x0
+       8:      	add	x10, x4, x5
+       c:      	add	x8, x9, x8
+      10:      	add	x9, x10, x6
+      14:      	add	x8, x8, x9
+      18:      	add	x0, x8, x7
+      1c:      	ret
+
+0000000000000020 <scale>:
+      20:      	scvtf	d2, x0
+      24:      	fmadd	d0, d2, d0, d1
+      28:      	ret
+
+000000000000002c <caller>:
+      2c:      	stp	x29, x30, [sp, #-0x10]!
+      30:      	mov	x29, sp
+      34:      	mov	w0, #0x1                // =1
+      38:      	mov	w1, #0x2                // =2
+      3c:      	mov	w2, #0x3                // =3
+      40:      	mov	w3, #0x4                // =4
+      44:      	mov	w4, #0x5                // =5
+      48:      	mov	w5, #0x6                // =6
+      4c:      	mov	w6, #0x7                // =7
+      50:      	mov	w7, #0x8                // =8
+      54:      	bl	0x54 <caller+0x28>
+      58:      	add	x0, x0, #0x1
+      5c:      	ldp	x29, x30, [sp], #0x10
+      60:      	ret
+
+--- 3. returning structs
+$ gcc -O2 -fcf-protection=none -c structs.c -o structs.o
+
+$ objdump -d --no-show-raw-insn -M intel structs.o | tail -n +7
+0000000000000000 <make_pair>:
+   0:	mov    rax,rdi
+   3:	mov    rdx,rsi
+   6:	ret
+   7:	nop    WORD PTR [rax+rax*1+0x0]
+
+0000000000000010 <make_big>:
+  10:	movq   xmm0,rsi
+  15:	mov    rax,rdi
+  18:	punpcklqdq xmm0,xmm0
+  1c:	movups XMMWORD PTR [rdi],xmm0
+  1f:	movups XMMWORD PTR [rdi+0x10],xmm0
+  23:	ret
+
+$ clang --target=aarch64-linux-gnu -O2 -c structs.c -o structs.arm.o
+
+$ llvm-objdump-18 -d --no-show-raw-insn structs.arm.o | tail -n +6
+0000000000000000 <make_pair>:
+       0:      	ret
+
+0000000000000004 <make_big>:
+       4:      	stp	x0, x0, [x8]
+       8:      	stp	x0, x0, [x8, #0x10]
+       c:      	ret
+
+--- 4. one call, step by step
+$ gcc -g -O0 step.c -o step
+
+$ objdump -d --no-show-raw-insn -M intel --disassemble=add3 step | grep '^ '
+    1149:	endbr64
+    114d:	push   rbp
+    114e:	mov    rbp,rsp
+    1151:	mov    QWORD PTR [rbp-0x18],rdi
+    1155:	mov    QWORD PTR [rbp-0x20],rsi
+    1159:	mov    QWORD PTR [rbp-0x28],rdx
+    115d:	mov    rdx,QWORD PTR [rbp-0x18]
+    1161:	mov    rax,QWORD PTR [rbp-0x20]
+    1165:	add    rax,rdx
+    1168:	mov    QWORD PTR [rbp-0x8],rax
+    116c:	mov    rdx,QWORD PTR [rbp-0x8]
+    1170:	mov    rax,QWORD PTR [rbp-0x28]
+    1174:	add    rax,rdx
+    1177:	pop    rbp
+    1178:	ret
+
+$ gdb -q -batch -x step.gdb ./step
+Breakpoint 1 at 0x1179: file step.c, line 10.
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+
+Breakpoint 1, main () at step.c:10
+10	int main(void) {
+--- step to the call instruction (opcode e8)
+0x000055555555517d	10	int main(void) {
+0x000055555555517e	10	int main(void) {
+0x0000555555555181	10	int main(void) {
+11	    long r = add3(10, 20, 30);
+0x000055555555518a	11	    long r = add3(10, 20, 30);
+0x000055555555518f	11	    long r = add3(10, 20, 30);
+0x0000555555555194	11	    long r = add3(10, 20, 30);
+=> 0x555555555194 <main+27>:	call   0x555555555149 <add3>
+   0x555555555199 <main+32>:	mov    QWORD PTR [rbp-0x8],rax
+rdi=10 rsi=20 rdx=30
+rsp=0x7fffffffe3c0
+--- stepi: the call
+add3 (a=0, b=0, c=0) at step.c:5
+5	long add3(long a, long b, long c) {
+=> 0x555555555149 <add3>:	endbr64
+rsp=0x7fffffffe3b8
+0x7fffffffe3b8:	0x555555555199 <main+32>
+--- stepi 3: endbr64, push rbp, mov rbp,rsp
+0x0000555555555151	5	long add3(long a, long b, long c) {
+=> 0x555555555151 <add3+8>:	mov    QWORD PTR [rbp-0x18],rdi
+rsp=0x7fffffffe3b0 rbp=0x7fffffffe3b0
+0x7fffffffe3b0:	0x7fffffffe3d0	0x555555555199 <main+32>
+--- step to the ret (opcode c3)
+0x0000555555555155	5	long add3(long a, long b, long c) {
+0x0000555555555159	5	long add3(long a, long b, long c) {
+6	    long t = a + b;
+0x0000555555555161	6	    long t = a + b;
+0x0000555555555165	6	    long t = a + b;
+0x0000555555555168	6	    long t = a + b;
+7	    return t + c;
+0x0000555555555170	7	    return t + c;
+0x0000555555555174	7	    return t + c;
+8	}
+0x0000555555555178	8	}
+=> 0x555555555178 <add3+47>:	ret
+rax=60 rsp=0x7fffffffe3b8
+0x7fffffffe3b8:	0x555555555199 <main+32>
+--- stepi: the ret
+0x0000555555555199 in main () at step.c:11
+11	    long r = add3(10, 20, 30);
+=> 0x555555555199 <main+32>:	mov    QWORD PTR [rbp-0x8],rax
+rax=60 rsp=0x7fffffffe3c0
+[Inferior 1 (process 926275) killed]
+
+--- 5. frame pointers: a backtrace by hand
+$ gcc -O1 -fno-omit-frame-pointer -no-pie walk.c -o walk
+
+$ ./walk
+#0  frame 0x7fffa6d0deb0  returns to 0x4011b8
+#1  frame 0x7fffa6d0dec0  returns to 0x4011d3
+#2  frame 0x7fffa6d0ded0  returns to 0x4011ee
+inner done
+middle done
+
+$ nm -n walk | grep -E ' T (main|middle|inner|walk)$'
+0000000000401156 T walk
+00000000004011ab T inner
+00000000004011c6 T middle
+00000000004011e1 T main
+
+--- 6. the red zone
+$ gcc -O2 -fcf-protection=none -c redzone.c -o redzone.o
+
+$ objdump -d --no-show-raw-insn -M intel redzone.o | tail -n +7
+0000000000000000 <leaf>:
+   0:	mov    QWORD PTR [rsp-0x10],rdi
+   5:	mov    QWORD PTR [rsp-0x8],rsi
+   a:	mov    rax,QWORD PTR [rsp-0x10]
+   f:	mov    rdx,QWORD PTR [rsp-0x8]
+  14:	imul   rax,rdx
+  18:	ret
+
+$ gcc -O2 -fcf-protection=none -mno-red-zone -c redzone.c -o noredzone.o
+
+$ objdump -d --no-show-raw-insn -M intel noredzone.o | tail -n +7
+0000000000000000 <leaf>:
+   0:	sub    rsp,0x10
+   4:	mov    QWORD PTR [rsp],rdi
+   8:	mov    QWORD PTR [rsp+0x8],rsi
+   d:	mov    rax,QWORD PTR [rsp]
+  11:	mov    rdx,QWORD PTR [rsp+0x8]
+  16:	add    rsp,0x10
+  1a:	imul   rax,rdx
+  1e:	ret
+
+--- 7. breaking the callee-saved promise
+$ gcc -O2 -fcf-protection=none clobber_main.c clobber.S -o clobber
+
+$ objdump -d --no-show-raw-insn -M intel --disassemble=total clobber | grep '^ '
+    11c0:	push   rbx
+    11c1:	mov    rax,rdi
+    11c4:	mov    rbx,rsi
+    11c7:	mov    edi,0x7
+    11cc:	call   rax
+    11ce:	add    rax,rbx
+    11d1:	pop    rbx
+    11d2:	ret
+
+$ ./clobber
+good: 1000 + 2*7 = 1014
+bad:  1000 + 2*7 = 21
+
+--- 8. a misaligned stack
+$ gcc -O2 align_main.c align.S -o align
+
+$ ./align
+aligned call:
+  address of v ends in 0x0
+misaligned call:
+Segmentation fault (core dumped)
+
+$ gdb -q -batch -ex 'set disassembly-flavor intel' -ex run -ex 'x/i $pc' -ex 'p $rsp' ./align 2>&1 | tail -n 5
+
+Program received signal SIGSEGV, Segmentation fault.
+0x00005555555551bc in show ()
+=> 0x5555555551bc <show+28>:	movaps XMMWORD PTR [rsp-0x18],xmm0
+$1 = (void *) 0x7fffffffe3c0
+
+--- 9. variadic calls
+$ gcc -O2 -fcf-protection=none -c variadic.c -o variadic.o
+
+$ objdump -dr --no-show-raw-insn -M intel variadic.o | tail -n +7
+0000000000000000 <ints>:
+   0:	mov    rsi,rdi
+   3:	xor    eax,eax
+   5:	lea    rdi,[rip+0x0]        # c <ints+0xc>
+			8: R_X86_64_PC32	.LC0-0x4
+   c:	jmp    11 <ints+0x11>
+			d: R_X86_64_PLT32	printf-0x4
+  11:	data16 cs nop WORD PTR [rax+rax*1+0x0]
+  1c:	nop    DWORD PTR [rax+0x0]
+
+0000000000000020 <doubles>:
+  20:	movapd xmm1,xmm0
+  24:	lea    rdi,[rip+0x0]        # 2b <doubles+0xb>
+			27: R_X86_64_PC32	.LC1-0x4
+  2b:	mov    eax,0x2
+  30:	jmp    35 <doubles+0x15>
+			31: R_X86_64_PLT32	printf-0x4
+
