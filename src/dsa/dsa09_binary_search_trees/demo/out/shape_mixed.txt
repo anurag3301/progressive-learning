@@ -1,0 +1,18 @@
+TRACE {"op":"link","parent":null,"child":4}
+TRACE {"op":"cmp","key":2,"at":4}
+TRACE {"op":"link","parent":4,"child":2}
+TRACE {"op":"cmp","key":6,"at":4}
+TRACE {"op":"link","parent":4,"child":6}
+TRACE {"op":"cmp","key":1,"at":4}
+TRACE {"op":"cmp","key":1,"at":2}
+TRACE {"op":"link","parent":2,"child":1}
+TRACE {"op":"cmp","key":3,"at":4}
+TRACE {"op":"cmp","key":3,"at":2}
+TRACE {"op":"link","parent":2,"child":3}
+TRACE {"op":"cmp","key":5,"at":4}
+TRACE {"op":"cmp","key":5,"at":6}
+TRACE {"op":"link","parent":6,"child":5}
+TRACE {"op":"cmp","key":7,"at":4}
+TRACE {"op":"cmp","key":7,"at":6}
+TRACE {"op":"link","parent":6,"child":7}
+[4, 2, 6, 1, 3, 5, 7]: height 3, 10 comparisons

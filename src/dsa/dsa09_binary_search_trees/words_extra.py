@@ -1,0 +1,21 @@
+# dsa09 pronunciation rules, applied before src/common/words.py
+EXTRA = [
+    (r"\bBTreeSet\b", "B Tree Set"),
+    (r"\bBTreeMap\b", "B Tree Map"),
+    (r"\bHashSet\b", "Hash Set"),
+    (r"\bAVL\b", "A V L"),
+    (r"\bVec\b", "Vec"),
+    (r"\bO of n\b", "O of N"),
+    (r"\blog 2 of n\b", "log two of N"),
+    (r"\blog n\b", "log N"),
+    (r"\bInsert n keys\b", "Insert N keys"),
+    (r"\bWhen n doubles\b", "When N doubles"),
+    (r"\blogarithm of n\b", "logarithm of N"),
+    (r"\b26\.6\b", "twenty six point six"),
+    (r"\b1\.39\b", "one point three nine"),
+    (r"\b4\.6\b", "four point six"),
+    (r"\b3\.8\b", "three point eight"),
+    (r"\b1\.75\b", "one point seventy five"),
+    (r"\bids\b", "I Ds"),
+    (r"\bVPS\b", "V P S"),
+]

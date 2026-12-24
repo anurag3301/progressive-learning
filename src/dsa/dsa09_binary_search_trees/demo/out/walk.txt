@@ -1,0 +1,11 @@
+TRACE {"op":"visit","node":20}
+TRACE {"op":"visit","node":30}
+TRACE {"op":"visit","node":35}
+TRACE {"op":"visit","node":40}
+TRACE {"op":"visit","node":45}
+TRACE {"op":"visit","node":50}
+TRACE {"op":"visit","node":60}
+TRACE {"op":"visit","node":65}
+TRACE {"op":"visit","node":70}
+TRACE {"op":"visit","node":80}
+in order: 20 30 35 40 45 50 60 65 70 80

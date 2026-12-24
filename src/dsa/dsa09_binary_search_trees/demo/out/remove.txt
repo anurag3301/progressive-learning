@@ -1,0 +1,19 @@
+TRACE {"op":"cmp","key":20,"at":50}
+TRACE {"op":"cmp","key":20,"at":30}
+TRACE {"op":"cmp","key":20,"at":20}
+TRACE {"op":"free","node":20}
+remove(20): in order 30 35 40 45 50 60 65 70 80
+TRACE {"op":"cmp","key":30,"at":50}
+TRACE {"op":"cmp","key":30,"at":30}
+TRACE {"op":"link","parent":50,"child":40}
+TRACE {"op":"free","node":30}
+remove(30): in order 35 40 45 50 60 65 70 80
+TRACE {"op":"cmp","key":50,"at":50}
+TRACE {"op":"look","node":70}
+TRACE {"op":"look","node":60}
+TRACE {"op":"link","parent":70,"child":65}
+TRACE {"op":"link","parent":null,"child":60}
+TRACE {"op":"link","parent":60,"child":40}
+TRACE {"op":"link","parent":60,"child":70}
+TRACE {"op":"free","node":50}
+remove(50): in order 35 40 45 60 65 70 80

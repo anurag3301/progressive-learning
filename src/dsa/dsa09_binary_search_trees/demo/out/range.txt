@@ -1,0 +1,12 @@
+TRACE {"op":"look","node":50}
+TRACE {"op":"look","node":30}
+TRACE {"op":"look","node":40}
+TRACE {"op":"look","node":45}
+TRACE {"op":"visit","node":45}
+TRACE {"op":"visit","node":50}
+TRACE {"op":"look","node":70}
+TRACE {"op":"look","node":60}
+TRACE {"op":"visit","node":60}
+TRACE {"op":"look","node":65}
+TRACE {"op":"visit","node":65}
+range 42..=66: [45, 50, 60, 65]

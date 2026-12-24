@@ -1,0 +1,10 @@
+TRACE {"op":"cmp","key":45,"at":50}
+TRACE {"op":"cmp","key":45,"at":30}
+TRACE {"op":"cmp","key":45,"at":40}
+TRACE {"op":"cmp","key":45,"at":45}
+contains(45) = true, 4 comparisons
+TRACE {"op":"cmp","key":62,"at":50}
+TRACE {"op":"cmp","key":62,"at":70}
+TRACE {"op":"cmp","key":62,"at":60}
+TRACE {"op":"cmp","key":62,"at":65}
+contains(62) = false, 4 comparisons
