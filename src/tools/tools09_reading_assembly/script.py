@@ -1,0 +1,152 @@
+"""tools09: Reading compiler output. All output is real (demo/run.sh on a small VPS: Ubuntu
+24.04, x86-64, gcc 13.3, binutils 2.42, valgrind 3.22, 2 vCPU; captured in demo/out.txt).
+Most listings are built with -fcf-protection=none (no endbr64). Instruction counts are from
+callgrind with --toggle-collect=sum, over 1000 elements. 0xcccccccd is 2^35 / 10 rounded up;
+0x13ba is 5050. Instruction meanings follow the Intel SDM, from memory. Also from memory and
+hedged or listed in the commit: the reason why -O0 is slower than its instruction count
+suggests (loop variables pass through the store buffer), and gcc -O3 vectorizing sum()."""
+
+SCENES = [
+    ("intro", [
+        "The compiler translates your C into instructions, and most of us never look at the result.",
+        "Today we do. Not to write assembly, but to read it: to answer a question about your own code.",
+        "Did the compiler inline this? Did it remove my loop? Why is this version slower?",
+        "We take three small functions, an expression, a decision and a loop, and read them line by line, first without optimisation, then with O2.",
+        "Then come patterns worth recognising, code that disappears, and a small mystery: why is this value loaded twice?",
+        "The machine is x86-64, a small VPS with Ubuntu 24.04 and GCC 13. All the output is real.",
+    ]),
+    ("two_ways", [
+        "There are two ways to see assembly. gcc with a capital S stops before the assembler, and gives you the compiler's own text.",
+        "Most of it is not code. Lines that start with a dot are directives: notes for the assembler, the linker and the debugger.",
+        "Three instructions do the work here. Plus endbr64, a marker for a hardware protection. I switch both kinds of noise off with two options.",
+        "The second way is objdump minus d. It disassembles a finished object file or program.",
+        "It shows what is really in the file, with addresses, and it works on code you did not compile yourself.",
+        "I use objdump for the rest of the video.",
+    ]),
+    ("syntax", [
+        "One more choice first. There are two notations for the same machine code.",
+        "GNU tools use AT&T syntax by default: percent signs, and the destination comes last.",
+        "Intel syntax puts the destination first, like an assignment: eax equals something. The processor manuals use it too.",
+        "The bytes are identical. 8d 04 bf is the same instruction in both listings.",
+        "Pass minus M intel to objdump, or masm equals intel to gcc. That is what you see from here on.",
+    ]),
+    ("registers", [
+        "You need surprisingly little vocabulary. First, registers: sixteen general ones, each 64 bits wide.",
+        "The name tells you the size. rax is all 64 bits, eax the lower 32, ax 16, and al the lowest 8.",
+        "So a function that works with int uses eax and edi. One that works with long or with pointers uses rax and rdi.",
+        "Writing the 32 bit name clears the upper half. That is why you see eax so often, even for 64 bit values.",
+        "And you need the start of the calling convention: the arguments arrive in rdi, rsi, rdx and rcx, and the result leaves in rax. The last architecture video covers the rest.",
+    ]),
+    ("memory", [
+        "Second, memory. Square brackets mean: the memory at this address.",
+        "The general form is base, plus index times scale, plus a constant. The scale can be 1, 2, 4 or 8, which are the sizes of the basic types.",
+        "So rdi plus rsi times 4 is a of i, for an array of int. rbp minus 4 is a local variable. rdi plus 8 is a struct member.",
+        "DWORD means 4 bytes, QWORD 8 bytes, and BYTE is one.",
+        "mov copies, in either direction. If the brackets are on the right, it is a load. On the left, a store.",
+        "One instruction breaks the rule. lea has brackets, but it never touches memory. It computes the address, and keeps it.",
+    ]),
+    ("flags", [
+        "Third, decisions. They always take two steps.",
+        "cmp subtracts two values, throws the result away, and remembers only some flags: was it zero, was it negative, did it overflow.",
+        "The next instruction reads the flags. jle jumps if less or equal, jne jumps if not equal.",
+        "test does the same with a bitwise and. test of a register with itself is the usual way to compare with zero.",
+        "The letters also tell you the types. less and greater are for signed numbers. below and above are for unsigned ones.",
+        "So if you see jb where you expected jl, something in your comparison is unsigned.",
+    ]),
+    ("mix_o0", [
+        "Now the first function: a times 5, plus b, minus 3. Without optimisation.",
+        "It starts with the frame: push rbp, move rsp to rbp. Then both arguments are stored in memory, at rbp minus 4 and rbp minus 8.",
+        "Then they are loaded back. At O0, every variable lives in memory, so that a debugger can show it and change it between any two lines.",
+        "The multiplication by 5 is a shift left by 2, which is times 4, plus one more a.",
+        "Add b, subtract 3, restore rbp, return. 13 instructions, and it follows the source literally.",
+    ]),
+    ("mix_o2", [
+        "The same function at O2 has three instructions. No frame, no memory.",
+        "The first lea computes rdi plus rdi times 4. That is 5 a.",
+        "The second adds b and subtracts 3, in one step.",
+        "No multiply, no add, no sub. When you see lea without a pointer in sight, it is just arithmetic.",
+        "The nop after ret is padding. It aligns the next function to 16 bytes, and it never runs.",
+    ]),
+    ("clamp", [
+        "The second function has a decision: return the smaller of x and a limit.",
+        "At O0 you can see the if. Compare, jump if less or equal to the else part, load one value, or load the other.",
+        "Note that the condition is inverted. The source says greater. The jump says less or equal, because it skips the body.",
+        "At O2 the jump is gone. eax gets hi. Then cmovle, a conditional move, replaces it with x if x was less or equal.",
+        "The mov in between is safe, because mov does not change the flags.",
+        "Without a branch, there is nothing to predict, and nothing to mispredict. The price is that both values must always be ready.",
+    ]),
+    ("sum_o0", [
+        "The third function is a loop over an array of int, summed into a long.",
+        "Look for a jump that goes backwards. That is always a loop. Here it is the jl at the bottom, back to address 58.",
+        "First, i is loaded and multiplied by 4, the pointer a is loaded, and both are added. That is the address of a of i.",
+        "The int is loaded, and cdqe extends it from 32 to 64 bits, with its sign.",
+        "Then it is added to s, in memory. And i is incremented, in memory. And i is loaded again, to compare it with n.",
+        "That is eleven instructions for each element, and six of them touch memory for variables that could sit in registers.",
+    ]),
+    ("sum_o2", [
+        "At O2, the loop is five instructions. Let's name the registers.",
+        "Before the loop, rcx becomes rdi plus rsi times 4. That is the address just past the end of the array.",
+        "xor eax, eax sets s to zero. It is shorter than moving a zero.",
+        "In the loop: load an int and sign extend it, move the pointer by 4 bytes, add to s, compare with the end, and repeat.",
+        "The variable i is gone. The compiler replaced the index with a pointer that walks through the array.",
+        "And the test at the top handles an empty array: if n is zero or negative, skip everything and return 0.",
+    ]),
+    ("counting", [
+        "Does the count matter? Callgrind can tell us exactly how many instructions ran inside sum, for a thousand elements.",
+        "11,013 at O0, and 5,006 at O2. That is 11 and 5 for each element, plus a few around the loop, just as we read it.",
+        "But the clock says something else. About three and a half nanoseconds per element against a little over half a nanosecond, on a small VPS. That is about six times faster, with half the instructions.",
+        "So counting instructions is not measuring time. At O0, s and i go through memory on every round, and each round has to wait for the previous one's store.",
+        "Read the assembly to understand what the machine is asked to do. Use a benchmark or a profiler to learn what it costs.",
+    ]),
+    ("patterns_a", [
+        "Now a few patterns that you will meet everywhere. An array of structs, first.",
+        "The struct is 16 bytes, so the index is shifted left by 4. Then plus 8 picks the member price. If you know the offsets, you can read the source back.",
+        "movsx and movzx widen a small value. s is for a signed type, z for an unsigned one. Here it is the only difference between signed char and unsigned char.",
+        "Comparisons that produce a value use sete: set a byte to 1 if equal. With xor and test before it, that is x equals zero.",
+    ]),
+    ("patterns_b", [
+        "This one looks strange. We wrote x divided by 10. There is no division, but a multiplication by a huge constant.",
+        "Dividing is slow, and multiplying is fast. The constant is 2 to the 35, divided by 10, and rounded up. The shift by hex 23, which is 35, removes the power of two again.",
+        "So a magic number followed by a shift to the right usually means division by a constant.",
+        "And here a function ends with a jump, not with call and ret. That is a tail call. next will return directly to our caller.",
+        "It also explains why a function can be missing from a backtrace: its frame was already gone.",
+    ]),
+    ("gone", [
+        "Sometimes the important thing is what is not there. This loop adds the numbers from 1 to 100.",
+        "At O2 it is one constant. Hex 13ba is 5050. The compiler ran the loop for us.",
+        "The second one is a delay loop, one million rounds of nothing. It is gone completely.",
+        "The compiler must preserve what a program does, not how long it takes.",
+        "That is the trap in many small benchmarks: they measure code that was deleted. One look at the assembly tells you.",
+    ]),
+    ("alias", [
+        "Now the mystery. bump adds step to two variables. Why is step loaded twice?",
+        "The first instruction loads it into eax, and nothing changes eax. But after the first store, there is the same load again.",
+        "Because x might point to step. If it does, the first line changes step, and the second line must see the new value.",
+        "You know that nobody calls it like that. The compiler does not.",
+        "With restrict, we promise that the pointers do not overlap. The second load disappears.",
+        "But it is a real promise. Break it, and the behaviour is undefined. A local copy of step solves the same problem without any risk.",
+    ]),
+    ("tools", [
+        "How do you find your place in a large program? Let the tools help.",
+        "Compile with minus g, and objdump with a capital S mixes the source lines in between the instructions.",
+        "With optimisation, that mapping is only approximate. Lines are moved, merged and removed.",
+        "With disassemble equals and a function name, you get one function instead of the whole file. And in GDB, disassemble with slash s does the same for the running program.",
+        "For quick experiments, use Compiler Explorer in the browser. It colours the lines that belong together, and you can compare compilers side by side.",
+    ]),
+    ("method", [
+        "So here is my method for an unknown function.",
+        "One: find the calls and the backward jumps. They give you the structure.",
+        "Two: write down what the argument registers hold, and follow them.",
+        "Three: look at the memory operands. The scale and the offset tell you the types.",
+        "Four: ignore the nops, the prologue, and everything you do not need for your question. You rarely have to understand every line.",
+        "And always read the optimised build. Nobody ships O0, and its assembly answers a question nobody asked.",
+    ]),
+    ("recap", [
+        "To recap. Use gcc with a capital S, or objdump minus d, with Intel syntax if you prefer it.",
+        "Registers hold values, brackets mean memory, lea is arithmetic, and a decision is a cmp or test, plus an instruction that reads the flags.",
+        "O0 keeps every variable in memory. O2 keeps them in registers, and rewrites or removes what it can.",
+        "Double loads point to aliasing. Missing code points to an optimiser that saw through your test.",
+        "Next in this track: reproducible builds. Why two builds of the same source are different, and how to make them identical.",
+        "The three functions and all the listings are on the course page. Thanks for watching.",
+    ]),
+]
