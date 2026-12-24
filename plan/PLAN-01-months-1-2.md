@@ -179,11 +179,11 @@ data structures & algorithms 10, tools 10, networking 10.
 - [x] `net04_epoll_tcp_server`: **A non-blocking TCP server.** epoll plus non-blocking sockets plus our `UniqueFd`; handling partial writes. Demo: load-test it with many clients.
 
 **Wed**
-- [ ] `rust08_unsafe_ffi`: **unsafe Rust and FFI.** What `unsafe` permits, calling C from Rust and Rust from C++ (`cxx`). Demo: call our C++ fd library from Rust.
-- [ ] `crypto08_tls13`: **The TLS 1.3 handshake.** ClientHello to Finished, key schedule, forward secrecy. Demo: `openssl s_client -msg` against a local server, annotated.
+- [x] `rust08_unsafe_ffi`: **unsafe Rust and FFI.** What `unsafe` permits, calling C from Rust and Rust from C++ (`cxx`). Demo: call our C++ fd library from Rust.
+- [x] `crypto08_tls13`: **The TLS 1.3 handshake.** ClientHello to Finished, key schedule, forward secrecy. Demo: `openssl s_client -msg` against a local server, annotated.
 
 **Thu**
-- [ ] `linux08_unix_sockets`: **Unix domain sockets.** Stream vs datagram, abstract namespace, passing fds with `SCM_RIGHTS`. Demo: hand an open file to another process.
+- [x] `linux08_unix_sockets`: **Unix domain sockets.** Stream vs datagram, abstract namespace, passing fds with `SCM_RIGHTS`. Demo: hand an open file to another process.
 - [ ] `arch08_calling_conventions`: **Calling conventions and the stack.** System V AMD64 vs AAPCS64, prologue and epilogue, the red zone. Demo: step through a call in GDB at the instruction level.
 
 **Fri**
