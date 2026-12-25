@@ -184,11 +184,11 @@ data structures & algorithms 10, tools 10, networking 10.
 
 **Thu**
 - [x] `linux08_unix_sockets`: **Unix domain sockets.** Stream vs datagram, abstract namespace, passing fds with `SCM_RIGHTS`. Demo: hand an open file to another process.
-- [ ] `arch08_calling_conventions`: **Calling conventions and the stack.** System V AMD64 vs AAPCS64, prologue and epilogue, the red zone. Demo: step through a call in GDB at the instruction level.
+- [x] `arch08_calling_conventions`: **Calling conventions and the stack.** System V AMD64 vs AAPCS64, prologue and epilogue, the red zone. Demo: step through a call in GDB at the instruction level.
 
 **Fri**
-- [ ] `dsa09_binary_search_trees`: **Binary search trees.** Insert, search and delete (the two-children case), in-order traversal, and how a sorted insert order degrades a BST into a list. Demo (Rust): every comparison and pointer change traced and replayed; balanced vs sorted insert depth.
-- [ ] `tools09_reading_assembly`: **Reading compiler output.** x86-64 basics for C/C++ programmers: registers, calls, loads and stores, what `-O0` vs `-O2` changes. Demo: `objdump -d` and `gcc -S` on three small functions, read line by line.
+- [x] `dsa09_binary_search_trees`: **Binary search trees.** Insert, search and delete (the two-children case), in-order traversal, and how a sorted insert order degrades a BST into a list. Demo (Rust): every comparison and pointer change traced and replayed; balanced vs sorted insert depth.
+- [x] `tools09_reading_assembly`: **Reading compiler output.** x86-64 basics for C/C++ programmers: registers, calls, loads and stores, what `-O0` vs `-O2` changes. Demo: `objdump -d` and `gcc -S` on three small functions, read line by line.
 
 **Sat**
 - [ ] `net05_http_from_scratch`: **HTTP from scratch.** Request and response format, keep-alive, parsing pitfalls. Demo: a minimal HTTP server on top of the epoll server, tested with curl.
