@@ -1,0 +1,162 @@
+$ uname -r
+6.8.0-31-generic
+
+$ g++ --version | head -1
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+
+$ g++ -std=c++17 -O2 -Wall -Wextra -o server server.cpp
+
+$ g++ -std=c++17 -O2 -Wall -Wextra -o bench bench.cpp
+
+$ ./server 8080 10 &
+$ python3 raw.py 8080 get
+> GET /hello HTTP/1.1\r\nHost: localhost\r\n\r\n
+< HTTP/1.1 200 OK
+< Date: Fri, 25 Dec 2026 22:36:12 GMT
+< Content-Type: text/plain
+< Content-Length: 6
+< 
+< hello\n
+* connection still open
+
+$ python3 raw.py 8080 split
+> GET /hel
+> lo HTTP/1.1\r\nHost: loc
+> alhost\r\n\r\n
+< HTTP/1.1 200 OK
+< Date: Fri, 25 Dec 2026 22:36:12 GMT
+< Content-Type: text/plain
+< Content-Length: 6
+< 
+< hello\n
+* connection still open
+
+$ python3 raw.py 8080 pipeline
+> GET /hello HTTP/1.1\r\nHost: localhost\r\n\r\nGET /files/note.txt HTTP/1.1\r\nHost: localhost\r\n\r\n
+< HTTP/1.1 200 OK
+< Date: Fri, 25 Dec 2026 22:36:13 GMT
+< Content-Type: text/plain
+< Content-Length: 6
+< 
+< hello\nHTTP/1.1 200 OK
+< Date: Fri, 25 Dec 2026 22:36:13 GMT
+< Content-Type: text/plain
+< Content-Length: 18
+< 
+< a small text file\n
+* connection still open
+
+$ python3 raw.py 8080 close
+> GET /hello HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n
+< HTTP/1.1 200 OK
+< Date: Fri, 25 Dec 2026 22:36:13 GMT
+< Content-Type: text/plain
+< Content-Length: 6
+< Connection: close
+< 
+< hello\n
+* server closed the connection
+
+$ python3 raw.py 8080 post
+> POST /echo HTTP/1.1\r\nHost: localhost\r\nContent-Length: 11\r\n\r\n
+> hello 
+> world
+< HTTP/1.1 200 OK
+< Date: Fri, 25 Dec 2026 22:36:13 GMT
+< Content-Type: text/plain
+< Content-Length: 11
+< 
+< hello world
+* connection still open
+
+$ python3 raw.py 8080 chunked
+> POST /echo HTTP/1.1\r\nHost: localhost\r\nTransfer-Encoding: chunked\r\n\r\n
+> 6\r\nhello \r\n
+> 5\r\nworld\r\n
+> 0\r\n\r\n
+< HTTP/1.1 200 OK
+< Date: Fri, 25 Dec 2026 22:36:14 GMT
+< Content-Type: text/plain
+< Content-Length: 11
+< 
+< hello world
+* connection still open
+
+$ python3 raw.py 8080 files
+/files/note.txt                  200 OK                               open
+/files/n%6Fte.txt                200 OK                               open
+/files/../server.cpp             404 Not Found                        open
+/files/%2e%2e/server.cpp         404 Not Found                        open
+/files/missing.txt               404 Not Found                        open
+
+$ python3 raw.py 8080 errors
+no Host header                   400 Bad Request                      closed
+two Host headers                 400 Bad Request                      closed
+space before the colon           400 Bad Request                      closed
+folded header line               400 Bad Request                      closed
+HTTP/2.0 in the request line     505 HTTP Version Not Supported       closed
+9000-byte header                 431 Request Header Fields Too Large  closed
+Content-Length: -1               400 Bad Request                      closed
+Content-Length: 5000000          413 Content Too Large                closed
+two Content-Lengths, 5 and 6     400 Bad Request                      closed
+Content-Length and chunked       400 Bad Request                      closed
+method BREW                      501 Not Implemented                  open
+GET on /echo (POST only)         405 Method Not Allowed               open
+
+$ python3 std_client.py 8080
+GET  /hello          200 OK  Content-Length 6       read 6       same connection
+HEAD /files/note.txt 200 OK  Content-Length 18      read 0       same connection
+GET  /files/note.txt 200 OK  Content-Length 18      read 18      same connection
+POST /echo           200 OK  Content-Length 1000000 read 1000000 same connection
+POST /echo           200 OK  Content-Length 300000  read 300000  same connection
+all bodies matched
+
+$ kill %1
+server: connections 24, requests 19, parse errors 10, timeouts 0
+
+$ ./server 8080 naive &
+$ python3 raw.py 8080 get
+> GET /hello HTTP/1.1\r\nHost: localhost\r\n\r\n
+< HTTP/1.1 200 OK
+< Date: Fri, 25 Dec 2026 22:36:17 GMT
+< Content-Type: text/plain
+< Content-Length: 6
+< 
+< hello\n
+* connection still open
+
+$ python3 raw.py 8080 split
+> GET /hel
+> lo HTTP/1.1\r\nHost: loc
+> alhost\r\n\r\n
+< 
+* server closed the connection
+
+$ python3 raw.py 8080 pipeline
+> GET /hello HTTP/1.1\r\nHost: localhost\r\n\r\nGET /files/note.txt HTTP/1.1\r\nHost: localhost\r\n\r\n
+< HTTP/1.1 200 OK
+< Date: Fri, 25 Dec 2026 22:36:18 GMT
+< Content-Type: text/plain
+< Content-Length: 6
+< 
+< hello\n
+* connection still open
+
+$ kill %1
+server: connections 3, requests 2, parse errors 1, timeouts 0
+
+$ ./server 8080 3 &
+$ python3 raw.py 8080 slow
+one header line every 0.5 s: cut off after 5.0 s (BrokenPipeError)
+
+$ kill %1
+server: connections 1, requests 0, parse errors 0, timeouts 1
+
+$ ./server 8080 10 &
+$ ./bench 8080 2000
+one kept-alive connection:  2000 requests,  137.9 us each
+a new connection each time: 2000 requests,  233.3 us each
+
+$ kill %1
+server: connections 2001, requests 4000, parse errors 0, timeouts 0
+
