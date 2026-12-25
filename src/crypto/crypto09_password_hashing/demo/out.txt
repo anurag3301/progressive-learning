@@ -1,0 +1,94 @@
+$ python3 --version
+Python 3.12.3
+
+$ openssl version
+OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)
+
+$ python3 wordlist.py
+58 words give 376188 guesses, for example:
+  password  Password  p455w0rd  34gl3  Pianist113!  l1nux573!  Welcome976
+
+$ cat plain.txt
+alice 323725e8eff4df0a4974d6ea8c73017aa6467d94e09382745b7a988cec0fba0a
+bob fdcecee1f5ed6f045f1e5875c11aa4c62cd2fb0a803f9767c3ee587b78da1d02
+carol 323725e8eff4df0a4974d6ea8c73017aa6467d94e09382745b7a988cec0fba0a
+dave 5e884898da28047151d0e56f8dc6292773603d0d6aabbdd62a11ef721d1542d8
+erin 6ea6869532c0a1e9d01448f8ad408b28b47a69f467729af821d96b96743b4e0f
+frank 9de20c4f2a45aa77a25a831ca6711a06cec3f2365b4d7346d05e32f39b0bc3d0
+
+$ python3 crack.py plain
+alice  Summer2024!
+bob    dr4g0n77
+carol  Summer2024!
+dave   password
+erin   Phoenix1987
+frank  (not found)
+376188 guesses hashed in 0.69 s: 546,212 per second
+
+$ cat salted.txt
+alice 3a0a8a2f97833d7e93c5bdaaaacc6ff5 4b8df5a2c6b3c891f4453d156e08a90c3a54913a0cf39cbad93e96231655ae66
+bob 95c67f4d2a691c50b99173670c056e38 297e4928c5cc991d97df7239b46acbf394178ee6816adca2f2718b6ad596bb11
+carol dd03d1f750731bc906de48dd6ba7cc64 30a10e2aa2a76040e30c509929279a74238bab9e270ca9dfac352c8a1a8139ab
+dave 2728f36b1f197dbf68674245915d82ef a209cc20b451e9203bb2f6a6e36bf768804b8207696faf4f6df68447aab7a857
+erin 202d0fc57c473649ef4c7415b4d7e2f4 05bf0c2154079f768c7594d156f36148766ac8467979c952cc6fe43f47abc8f4
+frank 3403032560bf78c9abf032f47a1cb750 eea464fb380b362f24c7cf35259d7b34c9c112366e674c4bc7d388f123be613c
+
+$ python3 crack.py salted
+alice  Summer2024!
+bob    dr4g0n77
+carol  Summer2024!
+dave   password
+erin   Phoenix1987
+frank  (not found)
+1513336 guesses hashed in 2.93 s: 516,994 per second
+
+$ openssl speed -seconds 1 -bytes 16 sha256 2>/dev/null | tail -1
+sha256           32831.42k
+
+$ python3 pbkdf2.py
+rounds    1: c1fc0a05d993a46d3e31d4d15e5f4284...  same as hashlib: True
+rounds    2: 80e704c6f79010a62f9073fb7086c9de...  same as hashlib: True
+rounds 1000: c77e1faee3ca2a0dc23fd017ac0d7ea4...  same as hashlib: True
+
+$ python3 cost.py
+sha256                                    -       0.0013 ms per guess
+pbkdf2-hmac-sha256, 1000 rounds           -       0.9120 ms per guess
+pbkdf2-hmac-sha256, 100000 rounds         -      75.7923 ms per guess
+pbkdf2-hmac-sha256, 600000 rounds         -     445.2579 ms per guess
+scrypt N=2^12 r=8 p=1                 4 MiB      15.5749 ms per guess
+scrypt N=2^13 r=8 p=1                 8 MiB      45.7525 ms per guess
+scrypt N=2^14 r=8 p=1                16 MiB      96.8581 ms per guess
+scrypt N=2^15 r=8 p=1                32 MiB     141.6263 ms per guess
+scrypt N=2^14 r=8 p=5                16 MiB     381.6938 ms per guess
+
+$ openssl kdf -keylen 32 -kdfopt pass:password -kdfopt salt:NaCl -kdfopt n:1024 -kdfopt r:8 -kdfopt p:16 SCRYPT
+FD:BA:BE:1C:9D:34:72:00:78:56:E7:19:0D:01:E9:FE:7C:6A:D7:CB:C8:23:78:30:E7:73:76:63:4B:37:31:62
+
+
+$ python3 -c 'import hashlib; print(hashlib.scrypt(b"password", salt=b"NaCl", n=1024, r=8, p=16, dklen=32).hex())'
+fdbabe1c9d3472007856e7190d01e9fe7c6ad7cbc8237830e77376634b373162
+
+$ python3 crack.py scrypt
+alice  (not found)
+bob    (not found)
+carol  (not found)
+dave   password
+erin   (not found)
+frank  (not found)
+47 guesses hashed in 18.47 s: 3 per second
+the full list of 376188 guesses would take 41.1 hours per user
+
+$ python3 store.py
+alice  $scrypt$ln=14,r=8,p=5$HCqV1Xp5ItolNiZqER2fsA$soEyFje/dajEyGI5wiUwvTwKgmdk6ETzASCP34joPgs
+carol  $scrypt$ln=14,r=8,p=5$xqrnhSpTQRL4lLR+Bn+4+w$r94Gh2032SfqtZFd4h+EVrcjBy4xaTx9Cxs6G3lMEs0
+bob    $scrypt$ln=12,r=8,p=1$QyKt+pubFvqtn5ikFZU9wg$n64JL7y70SxcmYLYZQpXlBGqCY/mk744SahycCyG8ek
+login alice    welcome                        408 ms
+login alice    wrong user name or password    417 ms
+login mallory  wrong user name or password    379 ms
+login bob      welcome (record upgraded)      432 ms
+login bob      welcome                        416 ms
+bob    $scrypt$ln=14,r=8,p=5$/R432AvLmuhlimhG5vNZiQ$MpWfHduyqX95HFVR1v7EiwvgCQBrgZWR6P+cDTpMDEQ
+
+$ openssl passwd -6 -salt Zk3nQ8sVt1 Summer2024!
+$6$Zk3nQ8sVt1$yRxc05ON7ad3WTeJ/C9RFOcoYAQ0cMwRNUuLlVkeh3wpit3v91zG1X4AGdFlfcd6FKvx0ymInZUOos8nX0I4Y/
+

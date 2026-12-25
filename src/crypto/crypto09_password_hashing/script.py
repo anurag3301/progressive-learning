@@ -1,0 +1,151 @@
+"""crypto09: Password hashing. All output is real (demo/run.sh on a small VPS: Ubuntu 24.04,
+Python 3.12, OpenSSL 3.0.13, 2 vCPU Xeon E5-2680 v4; captured in demo/out.txt). The users,
+passwords and word list are invented. Argon2 is explained but not run: OpenSSL 3.0 does not
+have it, and no other library with it is installed there.
+Read for this video: RFC 8018 (PBKDF2), RFC 7914 (scrypt; memory of about 128*N*r bytes follows
+from its block sizes), RFC 9106 (Argon2), the OWASP Password Storage Cheat Sheet (parameters
+as of December 2026), NIST SP 800-63B-4. The GPU speed (about 20 billion SHA-256 per second on
+an RTX 4090) is from published hashcat 6.2.6 benchmarks, not measured here."""
+
+SCENES = [
+    ("intro", [
+        "In the last crypto video, a TLS handshake protected a password on its way to the server.",
+        "Today: what the server should do with it once it arrives.",
+        "The short answer is: never store it. The longer answer is that the obvious replacement, a hash, is nearly as bad.",
+        "We will break a small password file in under a second, repair it step by step, and measure what each step buys us.",
+        "Everything runs on a small VPS with Python 3.12 and OpenSSL 3. The users and their passwords are invented.",
+    ]),
+    ("threat", [
+        "Start with the threat. We assume that one day, the user database leaks.",
+        "It happens through an SQL injection, a lost backup, or a dishonest employee. From then on, the attacker works offline.",
+        "Offline means: no login form, no rate limit, no lockout. Only the attacker's own hardware, and as much time as they like.",
+        "And people reuse passwords. A password from a small forum may open an email account.",
+        "So the question is: if they have our file, how expensive can we make each guess?",
+    ]),
+    ("plain_hash", [
+        "The first idea is to store a hash. SHA 256 is one way, so nobody can compute the password back.",
+        "At login, we hash what the user typed, and compare.",
+        "Here is our file: six users, one digest each.",
+        "Look closely, and you can see something already. alice and carol have the same digest, so they have the same password.",
+        "And dave's digest starts with 5 e 8 8. Put it into a search engine, and you will find the word password.",
+    ]),
+    ("dictionary", [
+        "One way does not help, because the attacker does not go backwards. They guess, and go forwards.",
+        "People choose passwords in predictable ways. A word, a capital letter, a year, an exclamation mark. Or a 4 instead of an a.",
+        "Our generator takes 58 words, and applies those habits. That gives 376 thousand guesses.",
+        "Real attackers start from lists of passwords that leaked before, with many millions of entries.",
+    ]),
+    ("crack_plain", [
+        "The attack is short. Hash each guess, and look the result up in the stolen file.",
+        "One hash tests a guess against all users at once. With a million users, the work would be the same.",
+        "Five of six passwords fell. In 0.69 seconds, in plain Python, on one core of a small VPS.",
+        "Summer 2024 with an exclamation mark has an upper case letter, digits and a symbol. It passes many password rules, and it was in our tiny list.",
+        "Only frank survived, with a random password. No list contains it.",
+    ]),
+    ("tables", [
+        "It gets worse. Without anything specific to the user or the site, this work only has to be done once.",
+        "An attacker can hash a huge list in advance, sort it, and look up every leak of the future.",
+        "Rainbow tables are a clever version of that. They trade some extra computing for a much smaller table.",
+        "The flaw behind all of this is the same: equal passwords give equal hashes, everywhere.",
+    ]),
+    ("salt", [
+        "The repair for that is a salt: random bytes, different for each user, hashed together with the password.",
+        "The salt is not a secret. It is stored right next to the hash, because we need it to check a login.",
+        "Now alice and carol have different digests, although their passwords are the same.",
+        "A table computed in advance is useless, because it would need a copy for every possible salt.",
+        "16 random bytes from the operating system are enough. Not the user name, and not one salt for the whole site.",
+    ]),
+    ("crack_salted", [
+        "So, are we safe now? We run the attack again, on the salted file.",
+        "Now every user needs a separate run through the list. The attacker does 1.5 million hashes, instead of 376 thousand.",
+        "And the same five passwords fall, in under 3 seconds.",
+        "Salt stops the attacker from sharing work between users. It does not make a single guess more expensive.",
+        "That is not what a salt is for. We need a second tool.",
+    ]),
+    ("fast", [
+        "The real problem is speed. SHA 256 was designed to be fast, and for passwords that is exactly wrong.",
+        "Python did about 500 thousand guesses per second. OpenSSL on the same core reports 32 million bytes per second, in blocks of 16. That is about 2 million hashes.",
+        "And a graphics card is in another league. Published hashcat benchmarks for an RTX 4090 show about 20 billion SHA 256 hashes per second.",
+        "At that speed, every password of eight lower case letters and digits is tried in under three minutes.",
+        "The legitimate server checks one password per login. The attacker checks billions. So let us make each check slow, on purpose.",
+    ]),
+    ("pbkdf2", [
+        "The oldest standard way is PBKDF2. Its idea is simple: do it many times.",
+        "Feed the password and the salt into HMAC. Feed the result into HMAC again, and again, and combine all results with exclusive or.",
+        "The rounds form a chain. Each one needs the previous result, so one guess cannot be split over several cores.",
+        "Our version by hand is a few lines, and it matches Python's hashlib for 1, 2 and 1000 rounds.",
+        "The number of rounds is the cost. OWASP currently recommends 600 thousand for HMAC SHA 256. RFC 8018 still mentions a minimum of 1000, which is far too low today.",
+    ]),
+    ("pbkdf2_weak", [
+        "What does it cost? 600 thousand rounds take about 445 milliseconds here. One plain SHA 256, called from Python, takes about one microsecond.",
+        "A user does not notice half a second at login. The attacker pays it for every single guess.",
+        "But PBKDF2 has a weakness. It needs almost no memory.",
+        "A graphics card has thousands of small cores. Each of them can run its own PBKDF2, all at the same time.",
+        "So the attacker gets back a good part of the advantage. We need something that a graphics card is bad at.",
+    ]),
+    ("scrypt", [
+        "That something is memory. scrypt, from RFC 7914, is a memory-hard function.",
+        "It first fills a large array with pseudo-random blocks, each one computed from the one before.",
+        "Then it jumps around in that array. Which block it reads next depends on the data so far, so nobody can predict it.",
+        "If you keep the whole array, each jump is one read. If you do not, you must compute the missing blocks again.",
+        "Now a card with thousands of cores needs thousands of these arrays. It runs out of memory long before it runs out of cores.",
+    ]),
+    ("scrypt_params", [
+        "scrypt has three parameters. N sets the number of blocks, r the size of a block, and p how many times the whole thing is repeated.",
+        "The memory is about 128 times N times r bytes. With N at 2 to the 14, and r at 8, that is 16 mebibytes.",
+        "The table shows it. Doubling N doubles the memory, and roughly doubles the time. The numbers on this small VPS are noisy.",
+        "OWASP lists several settings of similar strength. The first uses 128 mebibytes. We use a smaller one: 16 mebibytes with p at 5, because this machine has little memory.",
+        "That costs about 380 milliseconds per guess here.",
+    ]),
+    ("verify", [
+        "Did we call it correctly? The RFC has test vectors, so we can check.",
+        "Password: password. Salt: NaCl, the chemist's joke. N is 1024, r is 8, and p is 16.",
+        "OpenSSL and Python agree, and the result starts with F D B A B E 1 C, just as in the RFC.",
+        "Always do this with a password function. A wrong parameter does not cause an error. It only gives you a different, perhaps weaker, hash.",
+    ]),
+    ("crack_scrypt", [
+        "Now the same attack against the scrypt file. We give it about 3 seconds per user.",
+        "47 guesses in 18 seconds. Not 500 thousand per second, but 3.",
+        "The complete list would now take about 41 hours for each user, instead of less than a second.",
+        "But look at dave. His password was the first guess in the list, and it still fell.",
+        "A slow hash protects average passwords. Nothing protects the word password.",
+    ]),
+    ("argon2", [
+        "The modern choice is Argon2, the winner of the Password Hashing Competition in 2015. It is described in RFC 9106.",
+        "It is memory-hard like scrypt, but its parameters are easier to understand: m is the memory, t is the number of passes, and p is the number of lanes.",
+        "Use the variant called Argon2id. It mixes two ways of choosing memory addresses, one that resists side channels, and one that resists graphics cards.",
+        "OWASP's minimum is 19 mebibytes, 2 passes and 1 lane. The RFC suggests 2 gibibytes with one pass, or 64 mebibytes with 3 passes.",
+        "We cannot show it running. OpenSSL supports Argon2 only since version 3.2, and this machine has 3.0. In your own project, use a library such as libsodium.",
+        "And bcrypt? It is still common, and acceptable for old systems. But it only looks at the first 72 bytes of the password.",
+    ]),
+    ("record", [
+        "Now let us store it properly. Here are real records from our demo.",
+        "One line holds everything: the algorithm, its parameters, the salt, and the hash.",
+        "That matters, because the right cost changes every few years. Each record says how it was made.",
+        "Linux does the same in its shadow file. Dollar 6 dollar means a scheme built on SHA 512. Ubuntu 24.04 uses yescrypt by default, a relative of scrypt.",
+        "To check a login, read the parameters from the record, compute the hash again, and compare.",
+    ]),
+    ("login", [
+        "The login function has three details worth copying.",
+        "First, the comparison is hmac compare digest, which takes the same time wherever the first difference is.",
+        "Second, an unknown user gets a dummy record. mallory does not exist, but the answer still takes about 380 milliseconds, and the message is the same.",
+        "Without that, a fast answer would tell an attacker which user names exist.",
+        "Third, the upgrade. bob had an old, cheap record. A successful login is the one moment when we know his password.",
+        "So we hash it again with today's parameters, and replace the record. His next login uses the new one.",
+    ]),
+    ("around", [
+        "A few things around the hash.",
+        "A pepper is an extra secret key, the same for all users, and kept outside the database. If only the database leaks, the attacker cannot even start guessing.",
+        "Slow hashes also cost you something. A thousand logins at once would need a lot of memory and CPU time. So limit the login rate.",
+        "NIST now says: no rules about symbols and digits, and no forced change every few months. Check new passwords against a list of known bad ones instead.",
+        "And allow long passwords. NIST asks for at least 15 characters when the password is the only factor, and a password manager makes that easy.",
+    ]),
+    ("recap", [
+        "Let us recap.",
+        "A leaked database means offline guessing. Plain SHA 256 lost five of six passwords in under a second.",
+        "A salt makes every hash unique. It stops tables, and shared work, but not guessing.",
+        "A slow function makes each guess expensive. PBKDF2 costs time. scrypt and Argon2 cost time and memory.",
+        "For new code: Argon2id from a good library, parameters stored in the record, and an upgrade at login.",
+        "Next in the crypto track: secure boot, and how a device decides which code it trusts. Thanks for watching.",
+    ]),
+]
