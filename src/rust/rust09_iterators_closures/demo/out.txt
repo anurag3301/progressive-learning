@@ -1,0 +1,205 @@
+$ rustc --version
+rustc 1.75.0 (82e1608df 2023-12-21) (built from a source tarball)
+
+$ rustc -O --edition 2021 lazy.rs
+warning: unused `Map` that must be used
+  --> lazy.rs:20:5
+   |
+20 |     v.iter().map(|x| println!("never printed {x}")); // warning: unused `Map`
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: iterators are lazy and do nothing unless consumed
+   = note: `#[warn(unused_must_use)]` on by default
+help: use `let _ = ...` to ignore the resulting value
+   |
+20 |     let _ = v.iter().map(|x| println!("never printed {x}")); // warning: unused `Map`
+   |     +++++++
+
+warning: `Iterator::map` call that discard the iterator's values
+  --> lazy.rs:20:14
+   |
+20 |     v.iter().map(|x| println!("never printed {x}")); // warning: unused `Map`
+   |              ^^^^---------------------------------^
+   |              |   |
+   |              |   this function returns `()`, which is likely not what you wanted
+   |              |   called `Iterator::map` with callable that returns `()`
+   |              after this call to map, the resulting iterator is `impl Iterator<Item = ()>`, which means the only information carried by the iterator is the number of items
+   |
+   = note: `Iterator::map`, like many of the methods on `Iterator`, gets executed lazily, meaning that its effects won't be visible until it is iterated
+   = note: `#[warn(map_unit_fn)]` on by default
+help: you might have meant to use `Iterator::for_each`
+   |
+20 |     v.iter().for_each(|x| println!("never printed {x}")); // warning: unused `Map`
+   |              ~~~~~~~~
+
+warning: 2 warnings emitted
+
+
+$ ./lazy
+build the chain
+chain built, nothing has run yet
+  filter 1
+  filter 2
+  map    2
+  filter 3
+  filter 4
+  map    4
+collected [4, 16]
+first square with remainder 4 mod 7: Some(4)
+
+$ rustc -O --edition 2021 by_hand.rs
+
+$ ./by_hand
+for:   3
+for:   2
+for:   1
+while: 3
+while: 2
+while: 1
+sum of even: 6
+zip: [(3, 'a'), (2, 'b'), (1, 'c')]
+size of MyMap: 16 bytes
+MyMap: [30, 20, 10]
+
+$ rustc -O --edition 2021 closures.rs
+
+$ ./closures
+closure 11, by hand 11
+Fn:     23
+FnMut:  total = 3
+FnOnce: ferris
+captures nothing:       0 bytes
+borrows an i64:         8 bytes
+moves an i64:           8 bytes
+borrows a String:       8 bytes
+moves a String:         24 bytes
+still callable twice:   4 4
+boxed pipeline(1):      25
+
+$ rustc --edition 2021 bad_once.rs
+error[E0507]: cannot move out of `name`, a captured variable in an `Fn` closure
+ --> bad_once.rs:8:29
+  |
+7 |     let name = String::from("ferris");
+  |         ---- captured outer variable
+8 |     println!("{}", twice(|| name));
+  |                          -- ^^^^ move occurs because `name` has type `String`, which does not implement the `Copy` trait
+  |                          |
+  |                          captured by this `Fn` closure
+
+error: aborting due to previous error
+
+For more information about this error, try `rustc --explain E0507`.
+
+$ rustc --edition 2021 bad_thread.rs
+error[E0373]: closure may outlive the current function, but it borrows `data`, which is owned by the current function
+ --> bad_thread.rs:6:27
+  |
+6 |     let h = thread::spawn(|| println!("{}", data.len()));
+  |                           ^^                ---- `data` is borrowed here
+  |                           |
+  |                           may outlive borrowed value `data`
+  |
+note: function requires argument type to outlive `'static`
+ --> bad_thread.rs:6:13
+  |
+6 |     let h = thread::spawn(|| println!("{}", data.len()));
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+help: to force the closure to take ownership of `data` (and any other referenced variables), use the `move` keyword
+  |
+6 |     let h = thread::spawn(move || println!("{}", data.len()));
+  |                           ++++
+
+error: aborting due to previous error
+
+For more information about this error, try `rustc --explain E0373`.
+
+$ rustc -O --edition 2021 collect.rs
+
+$ ./collect
+iter:      [3, 3, 5]
+iter_mut:  ["one!", "two!", "three!"]
+into_iter: one!two!three!
+counts:    {'e': 1, 'h': 1, 'l': 2, 'o': 1}
+good:      Ok([1, 2, 3])
+bad:       Err(ParseIntError { kind: InvalidDigit })
+
+$ rustc -O --edition 2021 --crate-type=lib --emit=asm sums.rs
+
+$ python3 asm.py sums.s stats
+sum_chain   53 instructions, 26 use xmm registers, bounds-check panics: 0
+sum_loop    53 instructions, 26 use xmm registers, bounds-check panics: 0
+dot_index   23 instructions,  0 use xmm registers, bounds-check panics: 1
+dot_zip     55 instructions, 28 use xmm registers, bounds-check panics: 0
+sum_chain and sum_loop: same instruction counts by name: True
+
+$ python3 asm.py sums.s show dot_index
+dot_index:
+        testq   %rsi, %rsi
+        je      .LBB2_1
+        leaq    -1(%rsi), %r8
+        xorl    %eax, %eax
+        xorl    %r9d, %r9d
+.LBB2_4:
+        cmpq    %rcx, %r8
+        jae     .LBB2_6
+        movl    (%rdx,%r9,4), %r10d
+        imull   (%rdi,%r9,4), %r10d
+        leaq    1(%r9), %r11
+        addl    %r10d, %eax
+        movq    %r11, %r9
+        cmpq    %r11, %rsi
+        jne     .LBB2_4
+        retq
+.LBB2_1:
+        xorl    %eax, %eax
+        retq
+.LBB2_6:
+        pushq   %rax
+        leaq    .L__unnamed_1(%rip), %rdx
+        movq    %rcx, %rdi
+        movq    %rcx, %rsi
+        callq   *_ZN4core9panicking18panic_bounds_check17h6879eeb39abdf99dE@GOTPCREL(%rip)
+        ud2
+
+$ rustc -O --edition 2021 bench.rs
+
+$ ./bench
+sum_loop     0.39 ns per item  (result 3849915462)
+sum_chain    0.47 ns per item  (result 3849915462)
+sum_dyn      1.39 ns per item  (result 3849915462)
+dot_index    0.76 ns per item  (result 1948460954)
+dot_zip      0.76 ns per item  (result 1948460954)
+
+$ rustc -O -C target-cpu=x86-64-v3 --edition 2021 bench.rs -o bench_v3
+
+$ ./bench_v3
+sum_loop     0.34 ns per item  (result 3849915462)
+sum_chain    0.36 ns per item  (result 3849915462)
+sum_dyn      2.11 ns per item  (result 3849915462)
+dot_index    0.33 ns per item  (result 1948460954)
+dot_zip      0.33 ns per item  (result 1948460954)
+
+$ objdump -d --disassemble=dot_index bench_v3 | grep -c ymm
+16
+
+$ objdump -d --disassemble=dot_zip bench_v3 | grep -c ymm
+16
+
+$ objdump -d --no-show-raw-insn --disassemble=dot_index bench_v3 | grep -E -m6 'test|cmp|ja|je|vpmulld'
+    8d00:	test   %rsi,%rsi
+    8d03:	je     8d21 <dot_index+0x21>
+    8d09:	cmp    %rcx,%rax
+    8d0c:	jae    8ddc <dot_index+0xdc>
+    8d12:	cmp    $0x20,%rsi
+    8d16:	jae    8d24 <dot_index+0x24>
+
+$ rustc --edition 2021 bench.rs -o bench_debug
+
+$ ./bench_debug
+sum_loop    13.39 ns per item  (result 3849915462)
+sum_chain   25.86 ns per item  (result 3849915462)
+sum_dyn     29.30 ns per item  (result 3849915462)
+dot_index    9.43 ns per item  (result 1948460954)
+dot_zip     14.64 ns per item  (result 1948460954)
+

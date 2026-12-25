@@ -1,0 +1,20 @@
+# rust09 pronunciation rules, applied before src/common/words.py
+EXTRA = [
+    (r"\brustc\b", "rust C"),
+    (r"\bdyn\b", "dine"),
+    (r"\bFnMut\b", "F N mute"),
+    (r"\bFnOnce\b", "F N once"),
+    (r"\bFn\b", "F N"),
+    (r"\biter mut\b", "iter mute"),
+    (r"\bi64\b", "I 64"),
+    (r"\bAVX2\b", "A V X two"),
+    (r"\basync\b", "A sync"),
+    (r"\bb of i\b", "B of I"),
+    (r"\bb could\b", "B could"),
+    (r"\bthan a\. The zip\b", "than A. The zip"),
+    (r"\badds n\b", "adds N"),
+    (r"\bto n,", "to N,"),
+    (r"\bOk\b", "okay"),
+    (r"\bVPS\b", "V P S"),
+    (r"\bC\+\+", "C plus plus"),
+]

@@ -1,0 +1,1 @@
+Rust 09: Iterators and closures (laziness, adapters, Fn/FnMut/FnOnce, zero cost in the assembly)

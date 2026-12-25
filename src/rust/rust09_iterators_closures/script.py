@@ -1,0 +1,162 @@
+"""rust09: Iterators and closures. All output is real (demo/run.sh on a small VPS: Ubuntu
+24.04, rustc 1.75, x86-64, Xeon E5-2680 v4; captured in demo/out.txt).
+Sources: std docs (std::iter, Iterator, FromIterator, Fn/FnMut/FnOnce), the Rust Reference
+(closure types, for loops), The Rust Programming Language ch. 13; from memory, checked
+against what the demos print. Closure layout is what rustc 1.75 did here, not a guarantee.
+That the final binary is vectorized by a later optimizer run (probably thin-local LTO
+across codegen units) is an inference: the lib listing and the binary's objdump differ."""
+
+SCENES = [
+    ("intro", [
+        "Last time in the Rust track, we used unsafe and talked to C++.",
+        "Today is the opposite: high-level code. Iterators and closures, the style that most Rust programs are written in.",
+        "A chain like filter, map, sum looks as if it must cost something. Function calls, objects, perhaps allocations.",
+        "The claim is that it costs nothing at run time. We will not believe that. We will read the assembly, and measure.",
+        "Everything runs on a small VPS with rustc 1.75. All output is real.",
+    ]),
+    ("trait", [
+        "An iterator is anything that implements the Iterator trait, and the trait needs exactly one method: next.",
+        "next returns an Option. Some with an item, or None when there are no more.",
+        "Here is one by hand. Countdown holds a number. Each call to next lowers it, and returns the old value.",
+        "That is all we wrote. But the trait has dozens of provided methods, all built on next: filter, map, zip, sum, and so on.",
+        "So Countdown can already be filtered and summed. 4 plus 2 is 6. It can be zipped with characters, too.",
+    ]),
+    ("for_loop", [
+        "The for loop is built on the same trait.",
+        "This is what the compiler turns it into, simplified. It calls into iter once, then calls next in a loop until it gets None.",
+        "Both versions print 3, 2, 1.",
+        "C++ has a pair of iterators, begin and end, and you compare them. Rust has one object, that knows by itself when it is done.",
+        "So there is no end iterator to mix up. And while the loop runs, the iterator borrows the vector, so nobody can change the vector under it.",
+    ]),
+    ("three_ways", [
+        "A collection gives you three kinds of iterators, and choosing between them is a choice about ownership.",
+        "iter lends you shared references. We read each word's length, and keep the vector.",
+        "iter mut lends you mutable references. Here we push an exclamation mark onto every string, in place.",
+        "into iter consumes the vector, and gives you the strings themselves. After that, words is gone.",
+        "A for loop over the vector itself uses into iter. That is why a second loop over the same vector is often a compile error. Loop over a reference instead.",
+    ]),
+    ("lazy", [
+        "Now the property that surprises people: adapters are lazy.",
+        "This chain filters, squares, and takes the first two. Each closure prints a line when it runs.",
+        "We build the chain, and print that it is built. Nothing has run yet. Not one closure.",
+        "Only collect starts the work, because it asks for items.",
+    ]),
+    ("lazy_order", [
+        "Now look at the order. It does not filter the whole list first, and then map it.",
+        "One item travels through the complete chain. 1 is filtered out. 2 passes the filter, and is mapped immediately. Then 3, then 4.",
+        "And then it stops. 5 and 6 are never touched, because take already has its two items.",
+        "There is no temporary list between the steps. Each step pulls one item from the step before it.",
+        "That is also why an endless range works. We ask for the first square that leaves remainder 4 when divided by 7, and find stops at 4.",
+    ]),
+    ("lazy_trap", [
+        "Laziness has a trap. This line maps over the vector to print something, and prints nothing.",
+        "Nobody asked for the items, so the closure never ran.",
+        "The compiler knows. Iterators are lazy and do nothing unless consumed.",
+        "And it suggests the fix: for each, which consumes the iterator. Or simply write a for loop.",
+        "Rule of thumb: map is for producing values. If you only want the side effect, use a loop.",
+    ]),
+    ("adapter", [
+        "What is an adapter, really? Let us write our own map.",
+        "It is a struct with two fields: the inner iterator, and the closure.",
+        "Its next method asks the inner iterator for an item, and passes it to the closure. That is all.",
+        "Look at the types. I and F are generic parameters, so the compiler knows exactly which iterator and which closure are inside.",
+        "A long chain is therefore one nested struct, which lives on the stack. Ours is 16 bytes. No allocation, and no pointers to functions.",
+        "And because every type is known, every call can be inlined. That is the whole secret behind zero cost.",
+    ]),
+    ("closure", [
+        "The other half is the closure. What is it, exactly?",
+        "A closure is an anonymous struct that holds whatever it captured, plus one function that uses it.",
+        "This closure adds n to its argument. Next to it is the same thing by hand: a struct with a reference to n, and a call method.",
+        "Both return 11. If you know C++ lambdas, this is the same idea, with one difference.",
+        "In C++ you write the capture list yourself. In Rust, the compiler works it out from the body: it borrows if it can, and moves only if it must.",
+    ]),
+    ("sizes", [
+        "We can check the struct idea by asking for sizes.",
+        "A closure that captures nothing is zero bytes.",
+        "One that borrows an i64 is 8 bytes: a pointer. One that moves the i64 is also 8 bytes, but now that is the number itself.",
+        "Borrowing a string costs 8 bytes. Moving it costs 24: the pointer, the length, and the capacity.",
+        "So creating a closure allocates nothing. It is as cheap as filling in a small struct.",
+        "Boxing is the exception. A list of different closures needs Box dyn Fn, because every closure has its own type.",
+    ]),
+    ("three_traits", [
+        "How may a closure be called? Three traits answer that, and they follow from what the body does with its captures.",
+        "Fn only reads them. It can be called many times, even from several places at once.",
+        "FnMut changes them. It can be called many times, but only through a mutable reference. Our total goes from 0 to 3.",
+        "FnOnce gives a capture away. This one returns the name itself, so it can run only once.",
+        "They are nested. Every Fn is also an FnMut, and every FnMut is also an FnOnce.",
+        "So when you write a function that takes a closure, ask for the least you need. FnOnce if you call it once, FnMut if you call it in a loop.",
+    ]),
+    ("bad_once", [
+        "Here is what happens if you ask for too much. twice calls its closure two times, so it requires Fn.",
+        "But this closure gives the name away. On the second call, there would be nothing left to give.",
+        "The compiler refuses: cannot move out of name, a captured variable in an Fn closure.",
+        "It marks the variable, the closure, and the exact place where the move happens.",
+        "The fix depends on what you want. Return a clone of the name, or let the function take an FnOnce, and call it one time.",
+    ]),
+    ("bad_thread", [
+        "The second classic error comes with threads.",
+        "The closure only reads the data, so it borrows it. But the new thread may still run after this function has returned.",
+        "The compiler says it: closure may outlive the current function, but it borrows data.",
+        "It even writes the fix: the keyword move. That forces the closure to take ownership of everything it uses.",
+        "Do not confuse move with FnOnce. A move closure can still be called many times. In our demo, a closure that owns a string is called twice.",
+        "move decides how a capture gets in. The body decides which of the three traits you get.",
+    ]),
+    ("collect", [
+        "At the end of a chain, collect builds a collection, and the type you ask for decides which one.",
+        "The same method makes a vector of lengths here, and one single string there.",
+        "The most useful case is collecting into a Result. Each parse can fail, so the iterator yields Results.",
+        "collect turns that inside out: one Result, with a vector inside.",
+        "1, 2, 3 gives Ok, with all three numbers. With an x in the middle, we get the error, and it stops at the first one.",
+        "In a loop, that would be an early return and a push. Here it is one line.",
+    ]),
+    ("asm_setup", [
+        "Now the promise: zero cost. Here are two versions of the same work.",
+        "The chain keeps the even numbers, multiplies by 3, and adds them up.",
+        "The loop does it with an index and an if.",
+        "On paper, the chain has three closures and three nested iterators, and calls next for every item.",
+        "We compile both with optimization, and count the instructions.",
+    ]),
+    ("asm_result", [
+        "53 instructions, and 53 instructions.",
+        "And not only the count. Instruction by name, both functions contain exactly the same ones.",
+        "26 of them use the vector registers. The compiler turned both versions into code that handles several numbers at once.",
+        "The closures, the adapters and the Options are all gone.",
+        "And the time agrees: about half a nanosecond per item, for both. The small difference in this run is noise. In other runs, the two were equal.",
+    ]),
+    ("bounds", [
+        "Sometimes the iterator even has an advantage. Here is a dot product: multiply pairs, and add them up.",
+        "The index version must check b of i, because b could be shorter than a. The zip version stops at the shorter one, so there is nothing to check.",
+        "In the assembly listing, the index version is a plain loop, one item at a time, with a call to panic at the end. zip is vectorized.",
+        "So I expected zip to win the benchmark. It did not. Both took the same time, even with AVX2 switched on.",
+    ]),
+    ("bounds_why", [
+        "Why? We look at the program that really ran, not at a separate listing.",
+        "In the final binary, both functions use the wide registers, 16 times each.",
+        "The bounds check is still there, but it moved. It runs once, before the loop. Probably a later optimizer pass, which the listing never saw.",
+        "Two lessons. Always inspect the binary that you measured.",
+        "And with zip, you do not depend on the optimizer being clever. There is no check to remove.",
+    ]),
+    ("cost", [
+        "When does an iterator cost something?",
+        "First, behind dyn. The compiler no longer knows the type, so every item is an indirect call, and nothing can be vectorized.",
+        "1.39 nanoseconds per item, against 0.47. Still fast, but about three times slower on this small VPS.",
+        "Second, without optimization. In a debug build, nothing is inlined. The chain takes 26 nanoseconds per item, and the loop 13.",
+        "So zero cost is a promise about optimized builds. Never judge the speed of Rust from a debug build.",
+        "And third, a collect in the middle of a chain. It allocates a whole vector, often for nothing. Keep the chain lazy until the end.",
+    ]),
+    ("mistakes", [
+        "Four common mistakes, before we finish.",
+        "One: collecting too early, only to iterate again. Pass the iterator on instead. A function can take impl Iterator as a parameter, and return one, too.",
+        "Two: surprise references. iter gives references, and filter's closure gets a reference to the item. So over iter, filter sees a reference to a reference. That is the star in our star x modulo 2.",
+        "Three: hiding side effects in a lazy chain. If a map changes a counter, that counter depends on how many items somebody pulls.",
+        "Four: a chain that nobody can read. When it needs nested closures and three folds, write the loop. The machine code will probably be the same.",
+    ]),
+    ("recap", [
+        "Let us recap.",
+        "An iterator is one method, next. Everything else is built on top of it.",
+        "Adapters are lazy structs. Nothing runs until something consumes the chain, and items pass through one at a time.",
+        "A closure is a struct of its captures. Fn reads, FnMut changes, FnOnce gives away.",
+        "In an optimized build, the chain and the loop became the same instructions. So write the one that is easier to read.",
+        "Next in the Rust track: async. Futures, wakers, and a tiny executor of our own. Thanks for watching.",
+    ]),
+]
