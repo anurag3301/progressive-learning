@@ -1,0 +1,13 @@
+TRACE {"op":"link","parent":null,"child":30}
+TRACE {"op":"cmp","key":10,"at":30}
+TRACE {"op":"link","parent":30,"child":10}
+TRACE {"op":"bal","node":30,"bf":-1}
+TRACE {"op":"cmp","key":20,"at":30}
+TRACE {"op":"cmp","key":20,"at":10}
+TRACE {"op":"link","parent":10,"child":20}
+TRACE {"op":"bal","node":10,"bf":1}
+TRACE {"op":"bal","node":30,"bf":-2}
+TRACE {"op":"rot","dir":"right","parent":null,"down":30,"top":10,"moved":20}
+TRACE {"op":"bal","node":30,"bf":-1}
+TRACE {"op":"bal","node":10,"bf":2}
+[30, 10, 20]: root 10, height 3, 1 rotation(s), 3 comparisons
