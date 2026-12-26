@@ -1,0 +1,246 @@
+$ gcc --version | head -1
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+
+$ grep -owE 'sse2|avx|avx2|fma|avx512f' /proc/cpuinfo | sort -u
+avx
+avx2
+fma
+sse2
+
+--- 1. one loop, three ways
+$ gcc -O2 -fno-tree-vectorize -c kernels.c -o scalar.o
+
+$ objdump -d --no-show-raw-insn --disassemble=add scalar.o | grep '^ '
+   0:	endbr64
+   4:	test   %ecx,%ecx
+   6:	jle    30 <add+0x30>
+   8:	movslq %ecx,%rcx
+   b:	xor    %eax,%eax
+   d:	shl    $0x2,%rcx
+  11:	nopl   0x0(%rax)
+  18:	movss  (%rsi,%rax,1),%xmm0
+  1d:	addss  (%rdx,%rax,1),%xmm0
+  22:	movss  %xmm0,(%rdi,%rax,1)
+  27:	add    $0x4,%rax
+  2b:	cmp    %rax,%rcx
+  2e:	jne    18 <add+0x18>
+  30:	ret
+
+$ gcc -O3 -c kernels.c -o sse.o
+
+$ objdump -d --no-show-raw-insn --disassemble=add sse.o | grep '^ '
+   0:	endbr64
+   4:	test   %ecx,%ecx
+   6:	jle    7b <add+0x7b>
+   8:	lea    -0x1(%rcx),%eax
+   b:	cmp    $0x2,%eax
+   e:	jbe    81 <add+0x81>
+  10:	mov    %ecx,%r8d
+  13:	xor    %eax,%eax
+  15:	shr    $0x2,%r8d
+  19:	shl    $0x4,%r8
+  1d:	nopl   (%rax)
+  20:	movups (%rsi,%rax,1),%xmm0
+  24:	movups (%rdx,%rax,1),%xmm2
+  28:	addps  %xmm2,%xmm0
+  2b:	movups %xmm0,(%rdi,%rax,1)
+  2f:	add    $0x10,%rax
+  33:	cmp    %rax,%r8
+  36:	jne    20 <add+0x20>
+  38:	mov    %ecx,%eax
+  3a:	and    $0xfffffffc,%eax
+  3d:	mov    %eax,%r8d
+  40:	cmp    %eax,%ecx
+  42:	je     80 <add+0x80>
+  44:	sub    %r8d,%ecx
+  47:	cmp    $0x1,%ecx
+  4a:	je     6a <add+0x6a>
+  4c:	movq   (%rsi,%r8,4),%xmm0
+  52:	movq   (%rdx,%r8,4),%xmm1
+  58:	addps  %xmm1,%xmm0
+  5b:	movlps %xmm0,(%rdi,%r8,4)
+  60:	test   $0x1,%cl
+  63:	je     7b <add+0x7b>
+  65:	and    $0xfffffffe,%ecx
+  68:	add    %ecx,%eax
+  6a:	cltq
+  6c:	movss  (%rsi,%rax,4),%xmm0
+  71:	addss  (%rdx,%rax,4),%xmm0
+  76:	movss  %xmm0,(%rdi,%rax,4)
+  7b:	ret
+  7c:	nopl   0x0(%rax)
+  80:	ret
+  81:	xor    %r8d,%r8d
+  84:	xor    %eax,%eax
+  86:	jmp    44 <add+0x44>
+
+$ gcc -O3 -mavx2 -c kernels.c -o avx2.o
+
+$ objdump -d --no-show-raw-insn --disassemble=add avx2.o | grep '^ ' | head -17
+   0:	endbr64
+   4:	test   %ecx,%ecx
+   6:	jle    d7 <add+0xd7>
+   c:	lea    -0x1(%rcx),%eax
+   f:	cmp    $0x6,%eax
+  12:	jbe    e4 <add+0xe4>
+  18:	mov    %ecx,%r8d
+  1b:	xor    %eax,%eax
+  1d:	shr    $0x3,%r8d
+  21:	shl    $0x5,%r8
+  25:	nopl   (%rax)
+  28:	vmovups (%rsi,%rax,1),%ymm1
+  2d:	vaddps (%rdx,%rax,1),%ymm1,%ymm0
+  32:	vmovups %ymm0,(%rdi,%rax,1)
+  37:	add    $0x20,%rax
+  3b:	cmp    %rax,%r8
+  3e:	jne    28 <add+0x28>
+
+--- 2. timing (ns per 1000 elements, measured on a small VPS)
+$ gcc -O2 -fno-tree-vectorize bench.c kernels.c -o b_scalar && ./b_scalar
+add           630
+add_u8        640
+mul           630
+clamp         839
+clamp_all     531
+sum_int       539
+sum_float    1229
+find          423
+
+$ gcc -O2 bench.c kernels.c -o b_o2 && ./b_o2
+add           630
+add_u8        638
+mul           631
+clamp         839
+clamp_all     531
+sum_int       539
+sum_float    1229
+find          423
+
+$ gcc -O3 bench.c kernels.c -o b_o3 && ./b_o3
+add           165
+add_u8         48
+mul           171
+clamp         839
+clamp_all     166
+sum_int       136
+sum_float    1227
+find          423
+
+$ gcc -O3 -mavx2 bench.c kernels.c -o b_avx2 && ./b_avx2
+add            98
+add_u8         30
+mul            92
+clamp         114
+clamp_all      65
+sum_int        66
+sum_float    1228
+find          423
+
+--- 3. ask the compiler
+$ gcc -O2 -fopt-info-vec -c kernels.c -o /dev/null
+kernels.c:12:23: optimized: loop vectorized using 16 byte vectors
+
+$ gcc -O3 -fopt-info-vec -c kernels.c -o /dev/null
+kernels.c:6:23: optimized: loop vectorized using 16 byte vectors
+kernels.c:6:23: optimized: loop vectorized using 8 byte vectors
+kernels.c:12:23: optimized: loop vectorized using 16 byte vectors
+kernels.c:18:23: optimized: loop vectorized using 16 byte vectors
+kernels.c:18:23: optimized: loop vectorized using 8 byte vectors
+kernels.c:23:23: optimized: loop vectorized using 16 byte vectors
+kernels.c:23:23: optimized:  loop versioned for vectorization because of possible aliasing
+kernels.c:23:23: optimized: loop vectorized using 8 byte vectors
+kernels.c:34:23: optimized: loop vectorized using 16 byte vectors
+kernels.c:34:23: optimized: loop vectorized using 8 byte vectors
+kernels.c:40:23: optimized: loop vectorized using 16 byte vectors
+kernels.c:47:23: optimized: loop vectorized using 16 byte vectors
+
+$ gcc -O3 -fopt-info-vec-missed -c kernels.c -o /dev/null 2>&1 | grep "couldn't vectorize loop" | sort -u
+kernels.c:28:23: missed: couldn't vectorize loop
+kernels.c:53:23: missed: couldn't vectorize loop
+kernels.c:59:14: missed: couldn't vectorize loop
+kernels.c:65:23: missed: couldn't vectorize loop
+
+$ clang --version | head -1
+Ubuntu clang version 18.1.3 (1ubuntu1)
+
+$ clang -O2 -Rpass-analysis=loop-vectorize -c kernels.c -o /dev/null 2>&1 | grep -oE 'kernels.*(loop not vectorized: [^;.[]*)'
+kernels.c:48:11: remark: loop not vectorized: cannot prove it is safe to reorder floating-point operations
+kernels.c:54:14: remark: loop not vectorized: unsafe dependent memory operations in loop
+kernels.c:58:5: remark: loop not vectorized: could not determine number of loop iterations 
+kernels.c:66:16: remark: loop not vectorized: call instruction cannot be vectorized 
+kernels.c:65:5: remark: loop not vectorized: instruction cannot be vectorized 
+
+--- 4. float sums and the order of additions
+$ objdump -d --no-show-raw-insn --disassemble=sum_float sse.o | grep '^ ' | sed -n '10,24p'
+ 477:	pxor   %xmm0,%xmm0
+ 47b:	shr    $0x2,%edx
+ 47e:	shl    $0x4,%rdx
+ 482:	add    %rdi,%rdx
+ 485:	nopl   (%rax)
+ 488:	addss  (%rax),%xmm0
+ 48c:	add    $0x10,%rax
+ 490:	addss  -0xc(%rax),%xmm0
+ 495:	addss  -0x8(%rax),%xmm0
+ 49a:	addss  -0x4(%rax),%xmm0
+ 49f:	cmp    %rdx,%rax
+ 4a2:	jne    488 <sum_float+0x28>
+ 4a4:	mov    %ecx,%eax
+ 4a6:	and    $0xfffffffc,%eax
+ 4a9:	test   $0x3,%cl
+
+$ gcc -O3 order.c kernels.c -o order && ./order
+(x + y) + z = 1
+x + (y + z) = 0
+sum of 1048576 x 0.1 = 105891.84
+
+$ gcc -O3 -ffast-math order.c kernels.c -o order_fast && ./order_fast
+(x + y) + z = 1
+x + (y + z) = 0
+sum of 1048576 x 0.1 = 104598.48
+
+$ gcc -O3 -mavx2 -ffast-math bench.c kernels.c -o b_fast && ./b_fast | grep sum_float
+sum_float     138
+
+--- 5. by hand, with intrinsics
+$ gcc -O2 -Wall hand.c -o hand && ./hand
+scalar  sum 2049.5   1240 ns per 1000 floats
+avx2    sum 2049.5     77 ns per 1000 floats
+
+$ objdump -d --no-show-raw-insn --disassemble=sum_avx2 hand | grep -m1 -A4 'vaddps (%rax)'
+    23a0:	vaddps (%rax),%ymm1,%ymm1
+    23a4:	vaddps 0x20(%rax),%ymm0,%ymm0
+    23a9:	add    $0x40,%rax
+    23ad:	cmp    %rcx,%rax
+    23b0:	jne    23a0 <sum_avx2+0x30>
+
+--- 6. when memory is the limit (ns per 1000 elements)
+$ gcc -O2 -fno-tree-vectorize sizes.c kernels.c -o s_scalar && ./s_scalar
+    12 KB    644
+    96 KB    746
+   768 KB   1516
+  6144 KB   1537
+ 49152 KB   5962
+
+$ gcc -O3 -mavx2 sizes.c kernels.c -o s_avx2 && ./s_avx2
+    12 KB     96
+    96 KB    255
+   768 KB    457
+  6144 KB    453
+ 49152 KB   2157
+
+--- 7. the right instructions for the right CPU
+$ gcc -O3 -mavx512f -mprefer-vector-width=512 bench.c kernels.c -o b_512
+
+$ ./b_512; echo exit status $?
+Illegal instruction (core dumped)
+exit status 132
+
+$ gcc -O3 clones.c -o clones && ./clones
+3 6 30
+
+$ nm clones | grep scale
+0000000000002470 i scale
+00000000000023a0 t scale.avx2
+0000000000002310 t scale.default
+0000000000002470 W scale.resolver
+
