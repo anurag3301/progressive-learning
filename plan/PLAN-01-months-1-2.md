@@ -191,11 +191,11 @@ data structures & algorithms 10, tools 10, networking 10.
 - [x] `tools09_reading_assembly`: **Reading compiler output.** x86-64 basics for C/C++ programmers: registers, calls, loads and stores, what `-O0` vs `-O2` changes. Demo: `objdump -d` and `gcc -S` on three small functions, read line by line.
 
 **Sat**
-- [ ] `net05_http_from_scratch`: **HTTP from scratch.** Request and response format, keep-alive, parsing pitfalls. Demo: a minimal HTTP server on top of the epoll server, tested with curl.
-- [ ] `rust09_iterators_closures`: **Iterators and closures.** Adaptors, laziness, `Fn`/`FnMut`/`FnOnce`, zero-cost abstraction. Demo: an iterator chain vs a manual loop, compared in the generated assembly.
+- [x] `net05_http_from_scratch`: **HTTP from scratch.** Request and response format, keep-alive, parsing pitfalls. Demo: a minimal HTTP server on top of the epoll server, tested with curl.
+- [x] `rust09_iterators_closures`: **Iterators and closures.** Adaptors, laziness, `Fn`/`FnMut`/`FnOnce`, zero-cost abstraction. Demo: an iterator chain vs a manual loop, compared in the generated assembly.
 
 **Sun**
-- [ ] `crypto09_password_hashing`: **Password hashing.** Why plain hashes fail, salts, slow KDFs (PBKDF2, scrypt, Argon2). Demo: a dictionary attack on unsalted SHA-256 vs the cost of a slow KDF.
+- [x] `crypto09_password_hashing`: **Password hashing.** Why plain hashes fail, salts, slow KDFs (PBKDF2, scrypt, Argon2). Demo: a dictionary attack on unsalted SHA-256 vs the cost of a slow KDF.
 - [ ] `linux09_timers_eventfd`: **timerfd, eventfd and signalfd.** Timers, wakeups and signals as file descriptors, all in one event loop. Demo: an epoll loop driven by all three.
 
 ## Week 8: catching the other tracks up (C++ paused)
