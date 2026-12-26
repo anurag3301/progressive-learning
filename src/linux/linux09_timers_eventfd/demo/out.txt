@@ -1,0 +1,144 @@
+$ uname -r
+6.8.0-31-generic
+
+$ gcc --version | head -1
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+
+--- 1. timerfd
+$ gcc -O2 -Wall -Wno-unused-result timer.c -o timer
+
+$ ./timer
+   52 ms  read: 1 expiration(s)
+  150 ms  read: 1 expiration(s)
+  250 ms  read: 1 expiration(s)
+        ... busy for 350 ms ...
+  600 ms  read: 3 expiration(s)
+disarmed: read = -1 (Resource temporarily unavailable)
+4-byte buffer: read = -1 (Invalid argument)
+
+$ gcc -O2 -Wall -Wno-unused-result drift.c -o drift
+
+$ ./drift
+20 periods of 50 ms, 5 ms of work in each
+nanosleep loop: 1117.8 ms
+timerfd loop:   1005.2 ms
+
+--- 2. eventfd
+$ gcc -O2 -Wall -Wno-unused-result event.c -o event
+
+$ ./event
+counter mode:
+  write 1 -> ok
+  write 1 -> ok
+  write 5 -> ok
+  read -> 7
+  read -> Resource temporarily unavailable
+semaphore mode:
+  write 3 -> ok
+  read -> 1
+  read -> 1
+  read -> 1
+  read -> Resource temporarily unavailable
+overflow:
+  write 18446744073709551614 -> ok
+  write 1 -> Resource temporarily unavailable
+
+--- 3. signalfd
+$ gcc -O2 -Wall -Wno-unused-result sig.c -o sig
+
+$ ./sig
+raising SIGUSR1 x3, SIGRTMIN x3, SIGTERM x1
+one read: 640 bytes = 5 signals
+  signal 10 from pid self, uid 1000
+  signal 15 from pid self, uid 1000
+  signal 34 from pid self, uid 1000
+  signal 34 from pid self, uid 1000
+  signal 34 from pid self, uid 1000
+
+$ ./sig noblock; echo exit status $?
+raising SIGUSR1 x3, SIGRTMIN x3, SIGTERM x1
+User defined signal 1
+exit status 138
+
+--- 4. all three in one epoll loop
+$ gcc -O2 -Wall -Wno-unused-result -pthread loop.c -o loop
+
+$ ./loop & sleep 0.55; kill -HUP $!; sleep 0.8; kill -TERM $!; wait
+  100 ms  timer   1 tick(s)
+  131 ms  event   counter 1, 1 result(s)
+  200 ms  timer   1 tick(s)
+  300 ms  timer   1 tick(s)
+  331 ms  event   counter 3, 3 result(s)
+  400 ms  timer   1 tick(s)
+  500 ms  timer   1 tick(s)
+  552 ms  signal  1
+  803 ms  timer   1 tick(s)
+ 1052 ms  timer   1 tick(s)
+ 1302 ms  timer   1 tick(s)
+ 1354 ms  signal  15
+clean exit after 12 epoll_wait calls
+
+$ strace -f -o st.txt timeout -s TERM 0.25 ./loop
+  101 ms  timer   1 tick(s)
+  133 ms  event   counter 1, 1 result(s)
+  202 ms  timer   1 tick(s)
+  246 ms  signal  15
+clean exit after 4 epoll_wait calls
+
+$ grep -oE '(signalfd4|timerfd_|eventfd2|epoll_ctl|epoll_wait).*' st.txt | head -14
+signalfd4(-1, [HUP INT TERM], 8, SFD_CLOEXEC|SFD_NONBLOCK) = 3
+timerfd_create(CLOCK_MONOTONIC, TFD_CLOEXEC|TFD_NONBLOCK) = 4
+eventfd2(0, EFD_CLOEXEC|EFD_NONBLOCK) = 5
+epoll_ctl(6, EPOLL_CTL_ADD, 3, {events=EPOLLIN, data={u32=3, u64=3}}) = 0
+epoll_ctl(6, EPOLL_CTL_ADD, 4, {events=EPOLLIN, data={u32=4, u64=4}}) = 0
+epoll_ctl(6, EPOLL_CTL_ADD, 5, {events=EPOLLIN, data={u32=5, u64=5}}) = 0
+timerfd_settime(4, 0, {it_interval={tv_sec=0, tv_nsec=100000000}, it_value={tv_sec=0, tv_nsec=100000000}}, NULL) = 0
+epoll_wait(6,  <unfinished ...>
+epoll_wait resumed>[{events=EPOLLIN, data={u32=4, u64=4}}], 8, -1) = 1
+epoll_wait(6,  <unfinished ...>
+epoll_wait resumed>[{events=EPOLLIN, data={u32=5, u64=5}}], 8, -1) = 1
+epoll_wait(6,  <unfinished ...>
+epoll_wait resumed>[{events=EPOLLIN, data={u32=4, u64=4}}], 8, -1) = 1
+epoll_wait(6,  <unfinished ...>
+
+--- 5. mistakes
+$ gcc -O2 -Wall -Wno-unused-result spin.c -o spin
+
+$ ./spin
+level, with read                  1 wakeup(s)
+level, read forgotten         95028 wakeup(s)
+edge, read forgotten              1 wakeup(s)
+
+$ gcc -O2 -Wall -Wno-unused-result inherit.c -o inherit
+
+$ ./inherit
+mask inherited:  child gone after 1002 ms: exit status 0
+mask reset:      child gone after  101 ms: killed by Terminated
+
+--- 6. a look from outside
+$ gcc -O2 -Wall -Wno-unused-result look.c -o look
+
+$ ./look
+fd 3 -> anon_inode:[timerfd]
+     clockid: 1
+     ticks: 1
+     it_value: (0, 0)
+     it_interval: (0, 100000000)
+fd 4 -> anon_inode:[eventfd]
+     eventfd-count:                7
+     eventfd-id: 22
+     eventfd-semaphore: 0
+fd 5 -> anon_inode:[signalfd]
+     sigmask:	0000000000004000
+
+--- 7. cost (measured on a small VPS; varies)
+$ gcc -O2 -Wall -Wno-unused-result -pthread bench.c -o bench
+
+$ ./bench
+eventfd  write+read  1391 ns   thread round trip  68.9 us
+pipe     write+read  1623 ns   thread round trip  54.4 us
+
+$ ./bench
+eventfd  write+read  1383 ns   thread round trip  49.2 us
+pipe     write+read  1638 ns   thread round trip  52.2 us
+
