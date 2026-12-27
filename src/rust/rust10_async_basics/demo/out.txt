@@ -1,0 +1,118 @@
+$ rustc --version
+rustc 1.75.0 (82e1608df 2023-12-21) (built from a source tarball)
+
+--- 1. a future does nothing until it is polled
+$ rustc -O --edition 2021 lazy.rs && ./lazy
+called launch(): nothing has run yet
+poll number 1
+  launch: started
+  -> Pending
+poll number 2
+  -> Pending
+poll number 3
+  launch: got "liftoff"
+  -> Ready(7)
+
+$ rustc --edition 2021 noawait.rs && ./noawait
+warning: unused implementer of `Future` that must be used
+ --> noawait.rs:6:5
+  |
+6 |     save(); // no .await: nothing happens
+  |     ^^^^^^
+  |
+  = note: futures do nothing unless you `.await` or poll them
+  = note: `#[warn(unused_must_use)]` on by default
+
+warning: 1 warning emitted
+
+
+--- 2. two tasks on our own executor
+$ rustc -O --edition 2021 two.rs && ./two
+   0 ms  A: step 1
+   0 ms  B: step 1
+ 100 ms  A: step 2
+ 150 ms  B: step 2
+ 200 ms  A: done
+ 300 ms  B: done
+ 300 ms  all finished: 6 polls, 0 stuck
+
+$ ./two seq
+   0 ms  A: step 1
+ 100 ms  A: step 2
+ 200 ms  A: done
+ 200 ms  B: step 1
+ 350 ms  B: step 2
+ 500 ms  B: done
+ 500 ms  all finished: 5 polls, 0 stuck
+
+$ ./two block
+   0 ms  A: step 1
+ 100 ms  A: step 2
+ 200 ms  A: done
+ 200 ms  B: step 1
+ 350 ms  B: step 2
+ 500 ms  B: done
+ 500 ms  all finished: 2 polls, 0 stuck
+
+$ ./two stuck
+   0 ms  A: step 1
+ 100 ms  A: step 2
+ 200 ms  A: done
+ 200 ms  all finished: 4 polls, 1 stuck
+
+$ strace -f -e trace=clone3,clock_nanosleep ./two 2>&1 | grep -vE ' ms  '
+clock_nanosleep(CLOCK_REALTIME, 0, {tv_sec=0, tv_nsec=99948352}, 0x7ffe9e840c60) = 0
+clock_nanosleep(CLOCK_REALTIME, 0, {tv_sec=0, tv_nsec=47781094}, 0x7ffe9e840c60) = 0
+clock_nanosleep(CLOCK_REALTIME, 0, {tv_sec=0, tv_nsec=51588961}, 0x7ffe9e840c60) = 0
+clock_nanosleep(CLOCK_REALTIME, 0, {tv_sec=0, tv_nsec=97398146}, 0x7ffe9e840c60) = 0
++++ exited with 0 +++
+
+--- 3. what a future is made of
+$ rustc -O --edition 2021 size.rs && ./size
+nothing():     1 bytes
+one(1):       24 bytes
+across():   4098 bytes
+before():     16 bytes
+
+$ rustc -O --edition 2021 cancel.rs && ./cancel
+transfer: money taken from A
+main: Pending, I give up
+guard: cleaned up
+main: the rest of transfer() never ran
+
+$ rustc --edition 2021 notsend.rs
+error: future cannot be sent between threads safely
+  --> notsend.rs:8:5
+   |
+8  |     spawn_anywhere(async {
+   |     ^^^^^^^^^^^^^^ future created by async block is not `Send`
+   |
+   = help: within `{async block@notsend.rs:8:20: 12:6}`, the trait `Send` is not implemented for `Rc<i32>`
+note: future is not `Send` as this value is used across an await
+  --> notsend.rs:10:19
+   |
+9  |         let shared = Rc::new(1);
+   |             ------ has type `Rc<i32>` which is not `Send`
+10 |         ready(()).await; // the task may continue on another thread
+   |                   ^^^^^ await occurs here, with `shared` maybe used later
+note: required by a bound in `spawn_anywhere`
+  --> notsend.rs:5:50
+   |
+5  | fn spawn_anywhere(_f: impl Future<Output = ()> + Send + 'static) {}
+   |                                                  ^^^^ required by this bound in `spawn_anywhere`
+
+error: aborting due to previous error
+
+
+--- 4. tasks and threads (measured on a small VPS)
+$ rustc -O --edition 2021 many.rs
+
+$ ./many tasks 300
+300 tasks: 1.00 s, 1 thread(s), memory 1920 kB -> peak 2176 kB
+
+$ ./many threads 300
+300 threads: 1.02 s, 301 thread(s), memory 1920 kB -> peak 5120 kB
+
+$ ./many tasks 100000
+100000 tasks: 1.11 s, 1 thread(s), memory 1920 kB -> peak 21956 kB
+
