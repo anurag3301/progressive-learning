@@ -196,12 +196,12 @@ data structures & algorithms 10, tools 10, networking 10.
 
 **Sun**
 - [x] `crypto09_password_hashing`: **Password hashing.** Why plain hashes fail, salts, slow KDFs (PBKDF2, scrypt, Argon2). Demo: a dictionary attack on unsalted SHA-256 vs the cost of a slow KDF.
-- [ ] `linux09_timers_eventfd`: **timerfd, eventfd and signalfd.** Timers, wakeups and signals as file descriptors, all in one event loop. Demo: an epoll loop driven by all three.
+- [x] `linux09_timers_eventfd`: **timerfd, eventfd and signalfd.** Timers, wakeups and signals as file descriptors, all in one event loop. Demo: an epoll loop driven by all three.
 
 ## Week 8: catching the other tracks up (C++ paused)
 **Mon**
-- [ ] `arch09_simd_basics`: **SIMD basics.** Vector registers, auto-vectorization and why it fails. Demo: one loop with and without vectorization, timed, with the generated instructions.
-- [ ] `dsa10_avl_trees`: **Self-balancing trees: AVL.** Balance factors, the four rotation cases, O(log n) height; where red-black trees and `BTreeMap` fit. Demo (Rust): rotations replayed from a real trace while inserting 1..15.
+- [x] `arch09_simd_basics`: **SIMD basics.** Vector registers, auto-vectorization and why it fails. Demo: one loop with and without vectorization, timed, with the generated instructions.
+- [x] `dsa10_avl_trees`: **Self-balancing trees: AVL.** Balance factors, the four rotation cases, O(log n) height; where red-black trees and `BTreeMap` fit. Demo (Rust): rotations replayed from a real trace while inserting 1..15.
 
 **Tue**
 - [ ] `tools10_reproducible_builds`: **Reproducible builds.** Why two builds of the same source differ (timestamps, paths, build ids, ordering), `SOURCE_DATE_EPOCH`, `-ffile-prefix-map`. Demo: build twice, find every difference, then make the checksums match.
