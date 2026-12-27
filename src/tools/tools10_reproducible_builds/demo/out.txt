@@ -1,0 +1,195 @@
+$ gcc --version | head -1; ld --version | head -1; tar --version | head -1; python3 --version
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+GNU ld (GNU Binutils for Ubuntu) 2.42
+tar (GNU tar) 1.35
+Python 3.12.3
+
+--- 1. two builds of the same source
+$ diff -r alice/shrink bob/work/shrink && echo same source
+same source
+
+$ (cd alice/shrink && sh build_naive.sh)
+
+$ (cd bob/work/shrink && sh build_naive.sh)
+
+$ sha256sum alice/shrink/shrink bob/work/shrink/shrink
+ff2f78b71a9ea6433380f45ce088056b55a89501e6e0569fbce9ab5239b220a1  alice/shrink/shrink
+4f4c757d8809c15cf7d433d754222ade4a29a65d7a10040b2eccf312661650b9  bob/work/shrink/shrink
+
+$ alice/shrink/shrink
+shrink 1.0, built Dec 28 2026 04:02:31
+features: dict threads stream stats crc32
+codecs:   gzip lz4 zstd
+
+$ bob/work/shrink/shrink
+shrink 1.0, built Dec 28 2026 04:02:34
+features: crc32 threads stream stats dict
+codecs:   zstd lz4 gzip
+
+--- 2. find the differences
+$ cmp -l alice/shrink/shrink bob/work/shrink/shrink | wc -l
+cmp: EOF on alice/shrink/shrink after byte 22464
+6784
+
+$ strings alice/shrink/shrink > a.txt; strings bob/work/shrink/shrink > b.txt; diff a.txt b.txt | grep -E '/dev/shm|:[0-9][0-9]:'
+< 04:02:31
+> /dev/shm/rb/bob/work/shrink/registry.c
+> 04:02:34
+< /dev/shm/rb/alice/shrink/registry.c
+< /dev/shm/rb/alice/shrink
+< /dev/shm/rb/alice/shrink/codec_gzip.c
+< /dev/shm/rb/alice/shrink/codec_lz4.c
+< /dev/shm/rb/alice/shrink/codec_zstd.c
+< /dev/shm/rb/alice/shrink/main.c
+> /dev/shm/rb/bob/work/shrink
+> /dev/shm/rb/bob/work/shrink/registry.c
+> /dev/shm/rb/bob/work/shrink/main.c
+< /dev/shm/rb/alice/shrink/registry.c
+> /dev/shm/rb/bob/work/shrink/codec_zstd.c
+> /dev/shm/rb/bob/work/shrink/codec_lz4.c
+> /dev/shm/rb/bob/work/shrink/codec_gzip.c
+
+$ for d in alice bob/work; do readelf --debug-dump=info $d/shrink/shrink | grep -m1 DW_AT_comp_dir; done
+    <16>   DW_AT_comp_dir    : (indirect line string, offset: 0): /dev/shm/rb/alice/shrink
+    <16>   DW_AT_comp_dir    : (indirect line string, offset: 0): /dev/shm/rb/bob/work/shrink
+
+$ for d in alice bob/work; do readelf -n $d/shrink/shrink | grep 'Build ID'; done
+    Build ID: 9304d0a724f9fc11d41eb770ef5c341f624001d2
+    Build ID: 5cbc5668949809e3a1e8920537682efcde74544a
+
+$ for d in alice bob/work; do strip -o $d/stripped $d/shrink/shrink; done; sha256sum alice/stripped bob/work/stripped
+83f99d263512e855a4cc659a7160d93c9c9b7cf24a2d2fbb8350d398ab9df2a3  alice/stripped
+2c21e067cc5ccf6fb1027af83ec5b49981984cd903f6446b0d6d4a6871019adc  bob/work/stripped
+
+--- 3. time
+$ gcc stamp.c -o s1; sleep 1; gcc stamp.c -o s2; ./s1; ./s2; cmp s1 s2
+built Dec 28 2026 04:02:34
+built Dec 28 2026 04:02:35
+s1 s2 differ: byte 889, line 1
+
+$ export SOURCE_DATE_EPOCH=1798416000; gcc stamp.c -o s1; sleep 1; gcc stamp.c -o s2; ./s1; cmp s1 s2 && echo identical
+built Dec 28 2026 00:00:00
+identical
+
+$ date -u -d @1798416000
+Mon Dec 28 12:00:00 AM UTC 2026
+
+$ SOURCE_DATE_EPOCH=yesterday gcc stamp.c -o s1
+stamp.c: In function ‘main’:
+stamp.c:3:1: error: environment variable ‘SOURCE_DATE_EPOCH’ must expand to a non-negative integer less than or equal to 253402300799
+    3 | int main(void) { puts("built " __DATE__ " " __TIME__); return 0; }
+      | ^~~
+
+$ gcc -Wdate-time -c stamp.c -o /dev/null
+stamp.c: In function ‘main’:
+stamp.c:3:32: warning: macro "__DATE__" might prevent reproducible builds [-Wdate-time]
+    3 | int main(void) { puts("built " __DATE__ " " __TIME__); return 0; }
+      |                                ^~~~~~~~
+stamp.c:3:45: warning: macro "__TIME__" might prevent reproducible builds [-Wdate-time]
+    3 | int main(void) { puts("built " __DATE__ " " __TIME__); return 0; }
+      |                                             ^~~~~~~~
+
+--- 4. paths
+$ gcc -g -c $PWD/registry.c -o r.o; strings r.o | grep /dev/shm; readelf --debug-dump=info r.o | grep -m1 comp_dir
+/dev/shm/rb/alice/shrink/registry.c
+/dev/shm/rb/alice/shrink
+/dev/shm/rb/alice/shrink/registry.c
+/dev/shm/rb/alice/shrink
+/dev/shm/rb/alice/shrink
+    <16>   DW_AT_comp_dir    : (indirect line string, offset: 0): /dev/shm/rb/alice/shrink
+
+$ gcc -g -ffile-prefix-map=$PWD=. -c $PWD/registry.c -o r.o; strings r.o | grep -c /dev/shm; readelf --debug-dump=info r.o | grep -m1 comp_dir
+0
+    <16>   DW_AT_comp_dir    : (indirect line string, offset: 0xd): .
+
+$ readelf --debug-dump=info r.o | grep -m1 producer
+    <d>   DW_AT_producer    : (indirect string, offset: 0x3e): GNU C17 13.3.0 -mtune=generic -march=x86-64 -g -fasynchronous-unwind-tables -fstack-protector-strong -fstack-clash-protection -fcf-protection
+
+--- 5. order
+$ cd alice/shrink; find . -name 'codec_*.c'
+./codec_gzip.c
+./codec_lz4.c
+./codec_zstd.c
+
+$ cd bob/work/shrink; find . -name 'codec_*.c'
+./codec_zstd.c
+./codec_lz4.c
+./codec_gzip.c
+
+$ for i in 1 2 3; do python3 alice/shrink/gen_features.py | grep '    ' | tr -d '\n'; echo; done
+    "dict",    "threads",    "stream",    "stats",    "crc32",
+    "threads",    "stream",    "dict",    "crc32",    "stats",
+    "dict",    "stream",    "threads",    "crc32",    "stats",
+
+$ locale -a | tr '\n' ' '
+C C.utf8 en_US.utf8 POSIX 
+$ printf 'b\nA\na\nB\n' > names; LC_ALL=C sort names | tr '\n' ' '; LC_ALL=en_US.UTF-8 sort names | tr '\n' ' '
+A B a b a A b B 
+--- 6. packages
+$ cp s2 prog; tar -cf 1.tar prog; sleep 1; touch prog; tar -cf 2.tar prog; cmp 1.tar 2.tar
+1.tar 2.tar differ: byte 147, line 1
+
+$ FLAGS='--sort=name --mtime=@1798416000 --owner=0 --group=0 --numeric-owner --mode=u=rwX,go=rX'
+$ tar $FLAGS -cf 1.tar prog; touch prog; chmod 700 prog; tar $FLAGS -cf 2.tar prog; cmp 1.tar 2.tar && echo identical; TZ=UTC tar -tvf 2.tar
+identical
+-rwxr-xr-x 0/0           15960 2026-12-28 00:00 prog
+
+$ gzip -c 1.tar > 1.gz; sleep 1; touch 1.tar; gzip -c 1.tar > 2.gz; cmp 1.gz 2.gz
+1.gz 2.gz differ: byte 5, line 1
+
+$ gzip -nc 1.tar > 1.gz; sleep 1; touch 1.tar; gzip -nc 1.tar > 2.gz; cmp 1.gz 2.gz && echo identical
+identical
+
+$ gcc -c stamp.c -o s.o; ar rcU 1.a s.o; sleep 1; touch s.o; ar rcU 2.a s.o; cmp 1.a 2.a
+1.a 2.a differ: byte 34, line 2
+
+$ rm -f *.a; ar rc 1.a s.o; sleep 1; touch s.o; ar rc 2.a s.o; cmp 1.a 2.a && echo identical; TZ=UTC ar tv 2.a
+identical
+rw-r--r-- 0/0   1512 Jan  1 00:00 1970 s.o
+
+--- 7. random names inside the compiler
+$ gcc -flto -c registry.c -o 1.o; gcc -flto -c registry.c -o 2.o; cmp 1.o 2.o; for i in 1 2; do readelf -SW $i.o | grep -m1 -o 'gnu.lto_.inline[^ ]*'; done
+1.o 2.o differ: byte 3593, line 12
+gnu.lto_.inline.9babdde649a5a725
+gnu.lto_.inline.8162386d4c0ce400
+
+$ for i in 1 2; do gcc -flto -frandom-seed=registry.c -c registry.c -o $i.o; done; cmp 1.o 2.o && echo identical
+identical
+
+--- 8. one fix at a time
+$ sh steps.sh
+nothing fixed              6783 bytes differ   different
++ SOURCE_DATE_EPOCH        6782 bytes differ   different
++ -ffile-prefix-map        4498 bytes differ   different
++ sorted file list           48 bytes differ   different
++ sorted generator            0 bytes differ   identical
+
+--- 9. the reproducible build, under hostile conditions
+$ (cd alice/shrink && sh build_repro.sh)
+
+$ (cd bob/work/shrink && umask 077 && TZ=Asia/Kolkata LC_ALL=en_US.UTF-8 HOME=/ sh build_repro.sh)
+
+$ sha256sum alice/shrink/shrink bob/work/shrink/shrink
+0e7a6979c24825a8ffb8c2fe80f32166a12cab284489001c213780172020807a  alice/shrink/shrink
+0e7a6979c24825a8ffb8c2fe80f32166a12cab284489001c213780172020807a  bob/work/shrink/shrink
+
+$ sha256sum alice/shrink/shrink.tar.gz bob/work/shrink/shrink.tar.gz
+a983b63dcf8b3348a9a2981033c7c4a0cc774a436b85c7e49e29353a0f07f5cf  alice/shrink/shrink.tar.gz
+a983b63dcf8b3348a9a2981033c7c4a0cc774a436b85c7e49e29353a0f07f5cf  bob/work/shrink/shrink.tar.gz
+
+$ bob/work/shrink/shrink
+shrink 1.0, built Dec 28 2026 00:00:00
+features: crc32 dict stats stream threads
+codecs:   gzip lz4 zstd
+
+--- 10. the toolchain is an input too
+$ readelf -p .comment alice/shrink/shrink
+
+String dump of section '.comment':
+  [     0]  GCC: (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+
+
+$ gcc -O2 -c registry.c -o a.o; gcc -O1 -c registry.c -o b.o; cmp a.o b.o; clang -O2 -c registry.c -o c.o; cmp a.o c.o
+a.o b.o differ: byte 69, line 1
+a.o c.o differ: byte 41, line 1
+
