@@ -1,0 +1,136 @@
+$ uname -r; cat /proc/sys/kernel/io_uring_disabled
+6.8.0-31-generic
+0
+
+$ g++ -std=c++17 -O2 -Wall -o first first.cpp && ./first
+submitted 4 requests with 1 syscall
+user_data 2  res   0  ok
+user_data 3  res  -9  Bad file descriptor
+user_data 4  res   5  ok
+user_data 1  res   5  ok
+the read got: hello
+
+$ strace ./first 2>&1 | grep -E 'io_uring|^(read|write|recv).*hello'
+io_uring_setup(8, {flags=0, sq_thread_cpu=0, sq_thread_idle=0, sq_entries=8, cq_entries=16, features=IORING_FEAT_SINGLE_MMAP|IORING_FEAT_NODROP|IORING_FEAT_SUBMIT_STABLE|IORING_FEAT_RW_CUR_POS|IORING_FEAT_CUR_PERSONALITY|IORING_FEAT_FAST_POLL|IORING_FEAT_POLL_32BITS|IORING_FEAT_SQPOLL_NONFIXED|IORING_FEAT_EXT_ARG|IORING_FEAT_NATIVE_WORKERS|IORING_FEAT_RSRC_TAGS|IORING_FEAT_CQE_SKIP|IORING_FEAT_LINKED_FILE|IORING_FEAT_REG_REG_RING, sq_off={head=0, tail=4, ring_mask=16, ring_entries=24, flags=36, dropped=32, array=320, user_addr=0}, cq_off={head=8, tail=12, ring_mask=20, ring_entries=28, overflow=44, cqes=64, flags=40, user_addr=0}}) = 3
+io_uring_enter(3, 4, 4, IORING_ENTER_GETEVENTS, NULL, 0) = 4
+
+--- 1. the server, one request per operation
+$ g++ -std=c++17 -O2 -Wall -o echo echo.cpp
+
+$ g++ -std=c++17 -O2 -Wall -o multi multi.cpp
+
+$ g++ -std=c++17 -O2 -o load ../../net04_epoll_tcp_server/demo/load.cpp && g++ -std=c++17 -O2 -o server ../../net04_epoll_tcp_server/demo/server.cpp
+
+$ ./echo 5601 &
+$ ./load 5601 200 100 512
+load: 200 clients x 100 round trips of 512 bytes
+load: connected 200, round trips 20000, bytes echoed 10240000, wrong bytes 0
+load: 0.34 s, 58561 round trips/s, latency p50 3236 us, p99 5054 us, max 16790 us
+
+$ kill -TERM %1
+echo: accepted 200, closed 200, bytes in 10240000, out 10240000, short sends 0
+echo: completions 40601, io_uring_enter calls 8562, 4.7 completions per call
+
+$ ./echo 5601 &
+$ ./load 5601 slow 16
+slow: sent 16 MiB, started reading after 1 s, got 16777216 bytes back, 0 wrong, 1.03 s
+
+$ kill -TERM %1
+echo: accepted 1, closed 1, bytes in 16777216, out 16777216, short sends 5
+echo: completions 531, io_uring_enter calls 531, 1.0 completions per call
+
+--- 2. multishot and a buffer ring
+$ ./multi 5602 &
+$ ./load 5602 200 100 512
+load: 200 clients x 100 round trips of 512 bytes
+load: connected 200, round trips 20000, bytes echoed 10240000, wrong bytes 0
+load: 0.26 s, 75802 round trips/s, latency p50 2290 us, p99 3634 us, max 3875 us
+
+$ kill -TERM %1
+multi: accepted 200, closed 200, bytes in 10240000, out 10240000
+multi: completions 40601, io_uring_enter calls 1575, recv requests 200, out of buffers 0
+
+$ ./multi 5602 8 &
+$ ./load 5602 50 20 512
+load: 50 clients x 20 round trips of 512 bytes
+load: connected 50, round trips 1000, bytes echoed 512000, wrong bytes 0
+load: 0.02 s, 47598 round trips/s, latency p50 724 us, p99 1454 us, max 1531 us
+
+$ kill -TERM %1
+multi: accepted 50, closed 50, bytes in 512000, out 512000
+multi: completions 4199, io_uring_enter calls 505, recv requests 2098, out of buffers 2048
+
+--- 3. syscalls: 10000 round trips, 100 connections
+$ strace -f -c -o trace.txt ./server 5600 &
+$ ./load 5600 100 100 512
+load: 100 clients x 100 round trips of 512 bytes
+load: connected 100, round trips 10000, bytes echoed 5120000, wrong bytes 0
+load: 4.42 s, 2262 round trips/s, latency p50 42074 us, p99 69481 us, max 83492 us
+$ head -7 trace.txt
+% time     seconds  usecs/call     calls    errors syscall
+------ ----------- ----------- --------- --------- ----------------
+ 49.39    0.365169          18     20104     10000 read
+ 48.31    0.357202          35     10000           sendto
+  0.97    0.007197          69       104           epoll_wait
+  0.80    0.005944          55       108           close
+  0.13    0.000985           9       101         1 accept4
+
+$ strace -f -c -o trace.txt ./echo 5601 &
+$ ./load 5601 100 100 512
+load: 100 clients x 100 round trips of 512 bytes
+load: connected 100, round trips 10000, bytes echoed 5120000, wrong bytes 0
+load: 0.18 s, 56709 round trips/s, latency p50 1182 us, p99 9229 us, max 63289 us
+$ head -7 trace.txt
+% time     seconds  usecs/call     calls    errors syscall
+------ ----------- ----------- --------- --------- ----------------
+ 96.62    0.104551         127       823           io_uring_enter
+  1.55    0.001673          45        37           brk
+  0.77    0.000836          33        25           mmap
+  0.31    0.000338          67         5           close
+  0.12    0.000130          21         6           fstat
+
+$ strace -f -c -o trace.txt ./multi 5602 &
+$ ./load 5602 100 100 512
+load: 100 clients x 100 round trips of 512 bytes
+load: connected 100, round trips 10000, bytes echoed 5120000, wrong bytes 0
+load: 0.14 s, 72510 round trips/s, latency p50 1140 us, p99 2224 us, max 3049 us
+$ head -7 trace.txt
+% time     seconds  usecs/call     calls    errors syscall
+------ ----------- ----------- --------- --------- ------------------
+ 92.57    0.097685          83      1172           io_uring_enter
+  5.52    0.005822          20       290           brk
+  0.88    0.000929         464         2           munmap
+  0.46    0.000489          18        27           mmap
+  0.11    0.000114          19         6           mprotect
+
+--- 4. speed: three runs each (measured on a small VPS)
+$ ./load PORT CLIENTS ROUNDS 512      # 1 x 10000 and 100 x 500 round trips
+./server     1 clients  load: 1.53 s, 6549 round trips/s, latency p50 149 us, p99 564 us, max 4766 us
+./server     1 clients  load: 1.23 s, 8114 round trips/s, latency p50 85 us, p99 507 us, max 3606 us
+./server     1 clients  load: 1.06 s, 9419 round trips/s, latency p50 77 us, p99 447 us, max 3363 us
+./server   100 clients  load: 0.65 s, 77177 round trips/s, latency p50 1207 us, p99 2111 us, max 3776 us
+./server   100 clients  load: 0.66 s, 75662 round trips/s, latency p50 1201 us, p99 2638 us, max 5135 us
+./server   100 clients  load: 0.64 s, 77785 round trips/s, latency p50 1185 us, p99 2218 us, max 3442 us
+./echo       1 clients  load: 0.99 s, 10127 round trips/s, latency p50 74 us, p99 352 us, max 3375 us
+./echo       1 clients  load: 1.26 s, 7945 round trips/s, latency p50 87 us, p99 514 us, max 3709 us
+./echo       1 clients  load: 1.50 s, 6655 round trips/s, latency p50 148 us, p99 485 us, max 3709 us
+./echo     100 clients  load: 0.77 s, 64960 round trips/s, latency p50 1264 us, p99 4464 us, max 9703 us
+./echo     100 clients  load: 0.81 s, 61467 round trips/s, latency p50 1329 us, p99 3851 us, max 6440 us
+./echo     100 clients  load: 0.66 s, 76169 round trips/s, latency p50 1203 us, p99 3323 us, max 5175 us
+./multi      1 clients  load: 1.52 s, 6577 round trips/s, latency p50 147 us, p99 713 us, max 5489 us
+./multi      1 clients  load: 1.51 s, 6606 round trips/s, latency p50 149 us, p99 508 us, max 10537 us
+./multi      1 clients  load: 1.46 s, 6851 round trips/s, latency p50 147 us, p99 464 us, max 6905 us
+./multi    100 clients  load: 0.68 s, 73276 round trips/s, latency p50 1216 us, p99 3224 us, max 5089 us
+./multi    100 clients  load: 0.69 s, 72000 round trips/s, latency p50 1228 us, p99 3432 us, max 7165 us
+./multi    100 clients  load: 0.65 s, 77120 round trips/s, latency p50 1211 us, p99 2448 us, max 4645 us
+
+--- 5. who owns the buffer?
+$ g++ -std=c++17 -O2 -Wall -o lifetime lifetime.cpp && ./lifetime
+before: my important note
+after:  XXXXXXXXtant note
+
+$ g++ -std=c++17 -g -fsanitize=address -o lifetime_asan lifetime.cpp && ./lifetime_asan; echo exit status $?
+before: my important note
+after:  my important note
+exit status 0
+
