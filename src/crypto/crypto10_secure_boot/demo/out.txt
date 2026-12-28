@@ -1,0 +1,85 @@
+--- build and boot
+$ openssl version
+OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)
+
+$ sh build.sh
+
+$ ls flash
+bootloader
+bootloader.sig
+kernel
+kernel.sig
+rootfs
+root.pub
+
+$ head -4 flash/bootloader
+bootloader v1
+-----BEGIN PUBLIC KEY-----
+MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwlysATnEPEr4/ApxIrmd
+/4RePHO4VroeH8XDO1uuGk9MeMmwJqoZp0ZbmUTbdVhWYU0hv31tmU2fMb2eQwOz
+
+$ cat flash/kernel
+kernel v1
+rootfs-hash 15875eaa4cec24ee2fa4cb12ac76fda41913fbc83724a4b79cda8bc31e7bee8d
+
+$ wc -c flash/kernel.sig
+256 flash/kernel.sig
+
+$ cat fuses
+6693d9a235dc328f096415b3952b5c7876a4fe487cba705949ca5dca6fdb464d
+
+$ sh boot.sh
+boot ROM    root key matches the fuses   ok
+boot ROM    bootloader signature         ok
+bootloader  kernel signature             ok
+kernel      rootfs hash                  ok
+running: rootfs v1: login, network, apps
+
+--- Mallory climbs the chain
+$ sh attack.sh 1
+
+$ sh boot.sh
+boot ROM    root key matches the fuses   ok
+boot ROM    bootloader signature         ok
+bootloader  kernel signature             ok
+kernel      rootfs hash                  BAD
+STOP
+
+$ sh attack.sh 2
+
+$ sh boot.sh
+boot ROM    root key matches the fuses   ok
+boot ROM    bootloader signature         ok
+bootloader  kernel signature             BAD
+STOP
+
+$ sh attack.sh 3
+
+$ sh boot.sh
+boot ROM    root key matches the fuses   ok
+boot ROM    bootloader signature         BAD
+STOP
+
+$ sh attack.sh 4
+
+$ sh boot.sh
+boot ROM    root key matches the fuses   BAD
+STOP
+
+--- an update, then an old image comes back
+$ sh boot.sh
+boot ROM    root key matches the fuses   ok
+boot ROM    bootloader signature         ok
+bootloader  kernel signature             ok
+kernel      rootfs hash                  ok
+running: rootfs v2: login (bug fixed), network, apps
+
+$ cp old/kernel old/kernel.sig old/rootfs flash/
+
+$ sh boot.sh
+boot ROM    root key matches the fuses   ok
+boot ROM    bootloader signature         ok
+bootloader  kernel signature             ok
+kernel      rootfs hash                  ok
+running: rootfs v1: login, network, apps
+
