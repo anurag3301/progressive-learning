@@ -1,4 +1,4 @@
-"""Piper narration: one wav per sentence, cached by MD5 of the spoken text.
+"""Piper narration: one wav per sentence, cached by MD5 of the speed + spoken text.
 
 Run from the video dir (or pass it as argv[1]) with the venv that has piper-tts:
     ~/.venvs/video/Scripts/python ../../common/tts.py
@@ -13,15 +13,17 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from paths import VOICE, build_dir, load_script, video_dir  # noqa: E402
+from pace import LENGTH_SCALE, summary  # noqa: E402
 from words import speakable  # noqa: E402
 
 
 def synth(voice, text, path):
     with wave.open(str(path), "wb") as wf:
         if hasattr(voice, "synthesize_wav"):      # piper-tts >= 1.3
-            voice.synthesize_wav(text, wf)
+            from piper import SynthesisConfig
+            voice.synthesize_wav(text, wf, syn_config=SynthesisConfig(length_scale=LENGTH_SCALE))
         else:                                     # piper-tts 1.2
-            voice.synthesize(text, wf)
+            voice.synthesize(text, wf, length_scale=LENGTH_SCALE)
 
 
 def main():
@@ -52,7 +54,7 @@ def main():
         out[sid] = []
         for i, s in enumerate(sents):
             spoken = say(s)
-            wav = adir / (hashlib.md5(spoken.encode()).hexdigest() + ".wav")
+            wav = adir / (hashlib.md5(f"{LENGTH_SCALE}|{spoken}".encode()).hexdigest() + ".wav")
             if not wav.exists():
                 if voice is None:
                     from piper import PiperVoice
@@ -69,6 +71,7 @@ def main():
     if not dj.exists() or dj.read_text(encoding="utf-8") != text:
         dj.write_text(text, encoding="utf-8")
     print(f"total narration {total/60:.1f} min, {made} new wavs")
+    print(summary(out))
 
 
 if __name__ == "__main__":

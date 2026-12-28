@@ -1,4 +1,4 @@
-# Video plan 01 (112 videos)
+# Video plan 01 (90 videos)
 
 This is the first slice of [SCOPE.md](SCOPE.md).
 
@@ -17,12 +17,12 @@ This is the first slice of [SCOPE.md](SCOPE.md).
   tracks furthest from 10 videos, until every track has 10 (Linux, architecture, Rust,
   crypto, DSA, tools and networking). Within a track the order is kept, except that
   `linux07_epoll` comes before the epoll server `net04` and what builds on it.
-- **C++ resumes in Week 9** with the remaining C++ videos, two a day.
+- **C++ resumes in PLAN-02**, about every third video.
 - **Ids:** each id is the `python video.py <id>` target, under `src/<track>/<id>/`.
 - **Tracking:** a box is ticked when its mp4 is rendered (watching is tracked per viewer
   on the course page).
 
-Per-track totals for this plan: C++ 42, Linux 10, architecture 10, Rust 10, crypto 10,
+Per-track totals for this plan: C++ 20, Linux 10, architecture 10, Rust 10, crypto 10,
 data structures & algorithms 10, tools 10, networking 10.
 
 ---
@@ -55,28 +55,28 @@ data structures & algorithms 10, tools 10, networking 10.
 
 **Tue**
 - [x] `cpp07_perfect_forwarding`: **Forwarding references and `std::forward`.** Reference collapsing and `emplace_back`. Demo: a `make_logged<T>(args...)` factory.
-- [ ] `arch02_caches`: **Caches and the memory hierarchy.** Cache lines, associativity, latency numbers. Demo: row-major vs column-major traversal, timed.
+- [x] `arch02_caches`: **Caches and the memory hierarchy.** Cache lines, associativity, latency numbers. Demo: row-major vs column-major traversal, timed.
 
 **Wed**
-- [ ] `cpp08_unique_ptr`: **`std::unique_ptr` inside out.** Ownership transfer, custom deleters, empty-base optimisation, `sizeof` tricks. Demo: read libstdc++'s `unique_ptr` and wrap `FILE*`.
-- [ ] `rust02_borrowing`: **Borrowing and lifetimes.** `&` vs `&mut`, aliasing XOR mutability, and lifetimes as the compiler sees them. Demo: the classic iterator-invalidation bug, which Rust rejects.
+- [x] `cpp08_unique_ptr`: **`std::unique_ptr` inside out.** Ownership transfer, custom deleters, empty-base optimisation, `sizeof` tricks. Demo: read libstdc++'s `unique_ptr` and wrap `FILE*`.
+- [x] `rust02_borrowing`: **Borrowing and lifetimes.** `&` vs `&mut`, aliasing XOR mutability, and lifetimes as the compiler sees them. Demo: the classic iterator-invalidation bug, which Rust rejects.
 
 **Thu**
-- [ ] `cpp09_shared_ptr`: **`shared_ptr` and `weak_ptr`.** The control block, atomic refcounts, `make_shared`, cycles. Demo: a cycle leak, fixed with `weak_ptr`.
-- [ ] `crypto02_hash_functions`: **Hash functions.** Preimage, second preimage and collision resistance; how SHA-256 is built (Merkle-Damgård); length extension. Demo: `sha256sum`, then the avalanche effect.
+- [x] `cpp09_shared_ptr`: **`shared_ptr` and `weak_ptr`.** The control block, atomic refcounts, `make_shared`, cycles. Demo: a cycle leak, fixed with `weak_ptr`.
+- [x] `crypto02_hash_functions`: **Hash functions.** Preimage, second preimage and collision resistance; how SHA-256 is built (Merkle-Damgård); length extension. Demo: `sha256sum`, then the avalanche effect.
 
 **Fri**
-- [ ] `cpp10_owning_types`: **Writing your own owning type.** A move-only `UniqueFd` with `release()`/`reset()` and a strong exception guarantee. Demo: use it around `open`/`pipe`.
-- [ ] `net01_sockets_basics`: **Networking from a programmer's view.** Layers, IP and ports, and the sockets API (`socket`/`bind`/`listen`/`accept`/`connect`). Demo: a minimal TCP echo server and client.
+- [x] `cpp10_owning_types`: **Writing your own owning type.** A move-only `UniqueFd` with `release()`/`reset()` and a strong exception guarantee. Demo: use it around `open`/`pipe`.
+- [x] `net01_sockets_basics`: **Networking from a programmer's view.** Layers, IP and ports, and the sockets API (`socket`/`bind`/`listen`/`accept`/`connect`). Demo: a minimal TCP echo server and client.
 
 ## Week 3: memory and layout
 **Mon**
-- [ ] `cpp11_layout_alignment`: **Object layout.** `sizeof`, `alignof`, padding, member order, trivially copyable types. Demo: shrink a struct by reordering its members; check with `pahole`.
-- [ ] `linux03_processes`: **Processes.** `fork`, `exec`, `wait`, zombies and orphans, copy-on-write. Demo: a tiny shell that runs one command.
+- [x] `cpp11_layout_alignment`: **Object layout.** `sizeof`, `alignof`, padding, member order, trivially copyable types. Demo: shrink a struct by reordering its members; check with `pahole`.
+- [x] `linux03_processes`: **Processes.** `fork`, `exec`, `wait`, zombies and orphans, copy-on-write. Demo: a tiny shell that runs one command.
 
 **Tue**
-- [ ] `cpp12_vtables`: **Virtual functions under the hood.** vptr and vtable, the cost of a virtual call, devirtualisation, `final`. Demo: Compiler Explorer output, and a vtable dump in GDB.
-- [ ] `arch03_virtual_memory`: **Virtual memory.** Page tables, the TLB, page faults, what RSS and VSZ mean. Demo: `/proc/self/maps` and touching pages to watch RSS grow.
+- [x] `cpp12_vtables`: **Virtual functions under the hood.** vptr and vtable, the cost of a virtual call, devirtualisation, `final`. Demo: Compiler Explorer output, and a vtable dump in GDB.
+- [x] `arch03_virtual_memory`: **Virtual memory.** Page tables, the TLB, page faults, what RSS and VSZ mean. Demo: `/proc/self/maps` and touching pages to watch RSS grow.
 
 **Wed**
 - [x] `cpp13_undefined_behaviour`: **Undefined behaviour.** What it is, why optimisers exploit it, common UB (signed overflow, out-of-bounds access, lifetime). Demo: a signed-overflow loop that `-O2` turns infinite; UBSan catches it.
@@ -172,7 +172,7 @@ data structures & algorithms 10, tools 10, networking 10.
 ## Week 7: catching the other tracks up (C++ paused)
 **Mon**
 - [x] `arch07_linking_loading`: **Linking and loading.** Static vs dynamic linking, `ld.so`, PLT and GOT, lazy binding, `LD_PRELOAD`. Demo: intercept `malloc` with `LD_PRELOAD`.
-- [ ] `dsa08_binary_heaps`: **Binary heaps and priority queues.** An array-backed heap, sift up and down, heapify in O(n), `BinaryHeap`. Demo (Rust): sift operations replayed from a trace; top-k with a heap.
+- [x] `dsa08_binary_heaps`: **Binary heaps and priority queues.** An array-backed heap, sift up and down, heapify in O(n), `BinaryHeap`. Demo (Rust): sift operations replayed from a trace; top-k with a heap.
 
 **Tue**
 - [x] `tools08_static_analysis`: **Warnings and static analysis.** Which warning flags matter, `-Werror` policy, clang-tidy checks, `-fanalyzer`. Demo: one small buggy file, and what each tool finds (and misses).
@@ -215,53 +215,6 @@ data structures & algorithms 10, tools 10, networking 10.
 - [ ] `linux10_inotify_locking`: **inotify and file locking.** Watching files for changes; `flock` vs `fcntl` locks and their surprises. Demo: two processes contending for one lock.
 - [ ] `arch10_cache_coherence`: **Cache coherence (MESI).** How cores agree on memory, and cache-line ping-pong. Demo: false sharing measured and explained with MESI states.
 
-## Week 9: C++ resumes, every track at 10
-**Mon**
-- [ ] `cpp21_exceptions`: **How exceptions work.** Throwing, unwinding tables (the zero-cost model), exception safety guarantees. Demo: `readelf --debug-dump=frames` and the cost of a throw.
-- [ ] `cpp22_error_codes_expected`: **Errors without exceptions.** `std::error_code`, `std::expected` (C++23), when to use which. Demo: refactor the fd wrapper to return `expected`.
-
-**Tue**
-- [ ] `cpp23_optional_variant`: **`optional`, `variant` and `visit`.** Sum types in C++, the overload pattern, costs. Demo: the protocol state machine from rust03, rewritten in C++.
-- [ ] `cpp24_views_span_string_view`: **Non-owning views.** `string_view` and `span`, lifetime pitfalls. Demo: a dangling `string_view` that ASan catches.
-
-**Wed**
-- [ ] `cpp25_lambdas`: **Lambdas under the hood.** Closure types, captures by value and by reference, `mutable`, generic lambdas. Demo: the compiler-generated class in C++ Insights.
-- [ ] `cpp26_threads`: **Threads in C++.** `std::thread`, join vs detach, `jthread` and `stop_token`. Demo: a worker pool that can be cancelled.
-
-**Thu**
-- [ ] `cpp27_memory_model`: **Data races and the C++ memory model.** Happens-before, sequenced-before, why races are UB. Demo: TSan on a racy counter.
-- [ ] `cpp28_mutexes`: **Mutexes and locking.** `mutex`, `lock_guard`, `scoped_lock`, `shared_mutex`, deadlock and lock ordering. Demo: cause a deadlock, then fix it with `scoped_lock`.
-
-**Fri**
-- [ ] `cpp29_condition_variables`: **Condition variables.** Waiting correctly, spurious wakeups, a producer-consumer queue. Demo: a bounded blocking queue.
-- [ ] `cpp30_atomics`: **`std::atomic` and memory orders.** Relaxed, acquire/release, seq_cst; how they map to x86 and ARM. Demo: a message-passing flag, plus Compiler Explorer output for both ISAs.
-
-**Sat**
-- [ ] `cpp31_spsc_ring_buffer`: **A lock-free SPSC ring buffer.** Head and tail indices, acquire/release, power-of-two masks. Demo: build it, then stress-test it with TSan.
-- [ ] `cpp32_futures_async`: **Futures, promises and `std::async`.** Launch policies, the blocking-destructor trap, their limits. Demo: a parallel file checksum.
-
-**Sun**
-- [ ] `cpp33_cache_friendly`: **Cache-friendly C++.** Array of structs vs struct of arrays, false sharing, `hardware_destructive_interference_size`. Demo: a false-sharing benchmark, before and after padding.
-- [ ] `cpp34_benchmarking`: **Measuring performance.** Google Benchmark, `DoNotOptimize`, variance, CPU frequency pitfalls. Demo: benchmark a `map` vs `unordered_map` vs sorted `vector` lookup.
-
-## Week 10: C++ continued
-**Mon**
-- [ ] `cpp35_optimizer`: **What the optimiser does.** Inlining, LTO, PGO, `-O2` vs `-O3`, reading the generated assembly. Demo: PGO on a branchy program.
-- [ ] `cpp36_odr_static_init`: **The ODR and static initialisation.** `inline` variables, the static init order fiasco, function-local statics. Demo: reproduce the fiasco across two TUs, then fix it.
-
-**Tue**
-- [ ] `cpp37_shared_libs_abi`: **Shared libraries and ABI.** Symbol visibility, sonames, ABI breaks, pimpl. Demo: break the ABI by adding a member, then fix it with pimpl.
-- [ ] `cpp38_modules`: **C++20 modules vs headers.** What modules fix, how GCC and Clang support them today, CMake support. Demo: convert a small library to a module.
-
-**Wed**
-- [ ] `cpp39_sanitizers`: **Sanitizers in practice.** ASan, UBSan, TSan and MSan: how they work (shadow memory) and their cost. Demo: one buggy program, four sanitizers.
-- [ ] `cpp40_codebase_hygiene`: **A healthy C++ codebase.** Warning flags, clang-tidy, clang-format, CMake targets, CI. Capstone: set up a template repo for the next plan.
-
-**Thu**
-- [ ] `cpp41_ranges_views`: **Ranges and views (C++20).** Lazy pipelines with `views::filter`/`transform`, dangling protection, cost. Demo: a view pipeline vs a hand-written loop, compared in the generated code.
-- [ ] `cpp42_coroutines_intro`: **Coroutines, a first look (C++20).** `co_await`, `co_yield`, the coroutine frame and where it is allocated. Demo: a small generator and what the compiler builds for it.
-
-
-## After week 10
-Write `PLAN-02` from the "Months 3-4" row in [SCOPE.md](SCOPE.md) (it continues the DSA
-track: trees, tries, graphs, dynamic programming, union-find). Adjust by what felt weak.
+## After week 8
+Continue with [PLAN-02](PLAN-02-every-track-to-20.md): every track to 20 videos, with the
+remaining C++ videos (cpp21 to cpp42) mixed in.

@@ -51,7 +51,7 @@ class Video:
         self.scenes = build.scene_classes(self.dir)
         self.bdir = ROOT / "temp" / self.topic / vid
         words = sum(len(s.split()) for _, sents in build.load_script(self.dir) for s in sents)
-        self.minutes = words / 2.6 / 60                       # Piper speaks ~2.6 words/s
+        self.minutes = words / 135                            # words per minute, pauses included (see pace.py)
         self.state = "pending"
 
     def scene_mp4s(self):
@@ -59,7 +59,7 @@ class Video:
 
     def done_scenes(self):
         """Scenes whose 1080p render is current (what the build will reuse)."""
-        inputs = [self.dir / "script.py", self.bdir / "durations.json", build.COMMON / "kit.py"]
+        inputs = [self.dir / "script.py", self.bdir / "durations.json", build.COMMON / "kit.py", build.COMMON / "pace.py"]
         return sum(1 for (_, f, _), mp4 in zip(self.scenes, self.scene_mp4s()) if build.fresh(mp4, [f, *inputs]))
 
 

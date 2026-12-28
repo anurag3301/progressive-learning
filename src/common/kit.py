@@ -12,6 +12,7 @@ from manim import (
     RoundedRectangle, Scene, SurroundingRectangle, Text, VGroup, config,
 )
 
+import pace
 from paths import durations
 
 config.background_color = "#14161b"
@@ -135,13 +136,14 @@ def hl(mob, color=YELLOW, buff=0.07):
 class Sec(Scene):
     """One section of narration. Subclasses set SID and implement body()."""
     SID = None
-    PAD = 0.35
+    PAD = pace.PAD
 
     def construct(self):
         self._sents = durations(Path.cwd())[self.SID]
         self._k = 0
         self._sub = None
         self.body()
+        self.wait(pace.SCENE_PAD)          # a breath before the next idea
         if self._k != len(self._sents):
             print(f"OVERRUN-CHECK {self.SID}: used {self._k} of {len(self._sents)} sentences")
 

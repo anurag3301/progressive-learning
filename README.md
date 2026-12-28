@@ -15,7 +15,8 @@ Setup and the full workflow: [.claude/skills/tutorial-video/SKILL.md](.claude/sk
 
 ## Plan
 - [plan/SCOPE.md](plan/SCOPE.md): what a systems programmer needs to learn (the long-term map).
-- [plan/PLAN-01-months-1-2.md](plan/PLAN-01-months-1-2.md): the first 80 videos, 2 per working day.
+- [plan/PLAN-01-months-1-2.md](plan/PLAN-01-months-1-2.md): the first 90 videos, every track to 10 or more.
+- [plan/PLAN-02-every-track-to-20.md](plan/PLAN-02-every-track-to-20.md): the next 92, every track to 20.
 
 ## Course page
 A local course page for watching the videos with progress tracking:

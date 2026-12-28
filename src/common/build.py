@@ -11,6 +11,7 @@ A video is any src/<topic>/<video>/ with a script.py. Scene files are scenes*.py
 a scene is a class with a SID attribute, rendered in script.py order.
 """
 import ast
+import json
 import os
 import re
 import shutil
@@ -20,6 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pace  # noqa: E402
 from paths import COMMON, ROOT, build_dir, load_script, out_mp4  # noqa: E402
 
 WIN = os.name == "nt"
@@ -124,7 +126,7 @@ def render_scene(vdir, bdir, env, f, cls, ql):
     mp4 = scene_mp4(bdir, f, cls, "480p15" if ql else "1080p24")
     # resume: a final scene render newer than everything it depends on is reused, so an
     # interrupted build only re-renders the scenes it had not finished
-    if not ql and fresh(mp4, [f, vdir / "script.py", bdir / "durations.json", COMMON / "kit.py"]):
+    if not ql and fresh(mp4, [f, vdir / "script.py", bdir / "durations.json", COMMON / "kit.py", COMMON / "pace.py"]):
         print(f"reuse {cls} (already rendered)", flush=True)
         return cls, mp4, []
     # Under heavy parallel load a manim process occasionally dies with a native crash
@@ -202,7 +204,8 @@ LINT_FLAGS = os.environ.get("LINT_FLAGS", "-ql -s --dry_run").split()
 def lint_video(name):
     """No-render check for machines that cannot render (the VPS): runs TTS, then
     every scene with LAYOUT_LINT=1 in Manim dry-run mode. Reports OVERRUN,
-    exceptions and layout problems (off-frame, subtitle zone, overlapping text).
+    exceptions, layout problems (off-frame, subtitle zone, overlapping text) and
+    PACE (narration too dense or too fast, see pace.py).
     Writes temp/<topic>/<video>/lint.txt; exit code 1 if anything was found."""
     vdir = videos().get(name) or sys.exit(f"unknown video {name}")
     bdir = build_dir(vdir)
@@ -211,7 +214,8 @@ def lint_video(name):
     env["LAYOUT_LINT"] = "1"
     run([sys.executable, COMMON / "transcript.py", vdir])
     run([venv_py("video"), COMMON / "tts.py", vdir], env=env)
-    found = []
+    durs = json.loads((bdir / "durations.json").read_text(encoding="utf-8"))
+    found = [f"PACE {p}" for p in pace.check(durs)]
     for sid, f, cls in scene_classes(vdir):
         log = bdir / "logs" / f"lint_{cls}.log"
         cmd = [venv_py("manim"), "-m", "manim", "render", *LINT_FLAGS, "--disable_caching",
@@ -228,6 +232,7 @@ def lint_video(name):
     (bdir / "lint.txt").write_text("\n".join(found) + ("\n" if found else ""), encoding="utf-8")
     for b in found:
         print("  " + b)
+    print(pace.summary(durs))
     print(f"lint {name}: {'CLEAN' if not found else str(len(found)) + ' issue(s)'}")
     if found:
         sys.exit(1)

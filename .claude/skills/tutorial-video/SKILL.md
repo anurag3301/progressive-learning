@@ -15,20 +15,49 @@ Reference video: `src/cpp/cpp_raii_demo/` (4 scenes, ~40 s). Copy its structure.
 
 ## The plan (what to make next)
 - `plan/SCOPE.md`: the long-term map and the video format rules (2 videos a day, weekends
-  too, each 10-15 min; keep the tracks balanced: C++ is paused until the others have 10;
+  too, each 10-15 min; keep the tracks balanced: the plan mixes them;
   id = `<track><NN>_<slug>`, track = topic dir: cpp, linux, arch, rust, crypto, dsa, tools, net).
-- `plan/PLAN-01-months-1-2.md`: the current plan, 112 videos with ids, scope and demo per video.
+- `plan/PLAN-01-months-1-2.md` (first 90 videos), then `plan/PLAN-02-every-track-to-20.md` (92
+  more: every track to 20, C++ to 42), with ids, scope and demo per video.
 - "Make today's videos": take the **first day with unchecked boxes** (order, not date),
   build both videos, and tick each box only after its mp4 rendered and passed ffprobe
   (`[x]`). The user ticks "watched" themselves if they want; say playback was not reviewed.
-- **Length: every video is 10-15 minutes (user rule, 2026-11-29). Never under 10.**
-  That is about 16-22 scenes / 95-130 sentences of narration. Check the total printed by
-  tts.py BEFORE animating: under 9.5 min of narration (scene padding adds ~5%), go deeper
-  in the script (more worked examples, edge cases, a second demo, common mistakes,
-  "what the docs/standard says") rather than slowing the pacing or adding filler; over
-  14 min, trim. cpp01 (6:23) and linux01 (5:57) predate this rule and stay as they are.
+- **Length: 10-15 minutes, at a calm pace (user rules, 2026-11-29 and 2026-12-28).**
+  About 14-17 scenes, 100-120 short sentences, 1,300-1,600 words. See "Calm pace" below;
+  it wins over covering everything. If a script is too short, stay longer on the main
+  example; never add facts to reach the length. Videos before 2026-12-28 are denser
+  (~2,100 words) and stay as they are.
 - When a plan's last week is done, draft the next `PLAN-NN-...md` from SCOPE.md's roadmap
   and show it to the user before making videos from it.
+
+## Calm pace (user rule, 2026-12-28: "too much info/words in short time, it is not a documentation readout, keep it calm like a YouTube video")
+Write like a friendly person explaining one thing to a friend at a whiteboard, not like a
+man page read aloud. The viewer cannot re-read a sentence, so say less and let it land.
+- **One idea per video, one small idea per scene.** Before writing, name the 3-4 things the
+  viewer should remember. Anything that serves none of them is cut, however interesting.
+- **Why before what.** Start from a problem or a question the viewer can picture, then show
+  the answer. Give the everyday picture first and the technical name after it.
+- **Short spoken sentences.** One thought each, about 8-14 words. Contractions and "you" are
+  good. No chains of commas, no lists of flags, options or numbers in the narration.
+- **Leave detail out.** Edge cases, version differences, exact flags and extra numbers go in
+  slides.md, or nowhere. At most one new term per scene, and one number that matters.
+- **Do not read the screen aloud.** For code, say what it does and point at the one line
+  that matters. For output, say what to notice. Show at most ~8 lines at a time.
+- **Breathing room.** After a key point, follow with a short plain sentence, a "so what", or a
+  look at the picture. Repeat the main idea in other words before building on it.
+- **Quiet pictures too.** One thing moves at a time. Finish an animation before the sentence ends.
+- **Read it aloud in your head.** If it sounds like documentation, rewrite it.
+
+Too dense: "epoll_wait returns up to maxevents ready events, level-triggered by default, or
+edge-triggered with EPOLLET, in which case you must drain the fd until EAGAIN."
+Calm: "So we ask the kernel one question: who has something for me? / And it answers with a
+short list. / Everyone else can keep sleeping. / That is all epoll does."
+
+The numbers live in `src/common/pace.py` and `video.py lint` fails with `PACE ...` when a
+script breaks them: at most 1,600 words, 145 words a minute with pauses, 14 words per
+sentence on average, 22 in any sentence, 120 in any scene; 10-15 minutes. The voice speed
+and the pauses after sentences and scenes are set there too. Never raise the limits, and
+never squeeze facts into fewer words to pass: cut facts.
 
 ## Mandatory rules (read first, they override anything below)
 1. **Check the system tools first; ask the user to install what is missing.** Needed:
@@ -82,9 +111,9 @@ progressive-learning/
    media dir makes parallel processes race on cached text SVGs (`ParseError: no element found`).
    Logs in `temp/.../logs/`; fails on `OVERRUN`, `Traceback`, `...Error:`.
 4. Concatenates with ffmpeg (libx264 `-preset slow -crf 20` + aac 160k, `+faststart`).
-   Each scene's audio ends ~0.3 s before its video (the final pad has no sound), so the
+   Each scene's audio ends ~1.7 s before its video (the final pad has no sound), so the
    concat uses `-af aresample=async=1:first_pts=0` to fill those joins with silence;
-   without it every later scene's narration starts ~0.3 s early.
+   without it every later scene's narration starts too early.
    `ENC=amf python video.py <video>` (PowerShell: `$env:ENC='amf'`) uses the AMD GPU encoder (`h264_amf`, cqp 18/20) instead.
 5. Checks the result with `ffprobe` (1920x1080 h264 + aac).
 
@@ -110,7 +139,8 @@ scenes in parallel. (The OpenGL renderer could use the GPU but is less mature; n
   (window style, one-dark theme). `c.lines[i]` is source line i for `hl()`. Auto-scales
   to 13 units wide. Blank lines are padded with a space (empty lines crash Pango).
 - `Sec(Scene)`: `self.L(k, *steps)` adds sentence k's audio, shows the subtitle, plays
-  the steps (Animation; list = parallel; number = wait) and pads to audio + 0.35 s.
+  the steps (Animation; list = parallel; number = wait) and pads to audio + `pace.PAD`; every
+  scene ends with a `pace.SCENE_PAD` beat.
   Prints `OVERRUN` if the animations are longer than the audio. Call every sentence
   index once, in order (asserted). Unused sentences are also reported as OVERRUN.
 
@@ -118,7 +148,8 @@ scenes in parallel. (The OpenGL renderer could use the GPU but is less mature; n
 1. **Research first, read only.** Read the docs and the real source. Record file:line
    facts. Do not claim anything you did not see. Hand-built examples must be labelled
    (the `head=` of `code()`). Hedge facts recalled from memory.
-2. **Write `script.py`.** 16-22 scenes, 4-7 sentences each, 10-15 min (never under 10). Plain spoken English. Add pronunciation rules to `src/common/words.py`
+2. **Write `script.py`.** 14-17 scenes, 5-8 short sentences each, 10-15 min, following
+   "Calm pace" above. Plain spoken English. Add pronunciation rules to `src/common/words.py`
    (`WORDS`, regex list applied before TTS; subtitles keep the original text).
 3. **TTS**: `python video.py preview <video>` runs it, or alone:
    `~/.venvs/video/Scripts/python src/common/tts.py src/<topic>/<video>`.
@@ -282,7 +313,7 @@ else's diagram.
   network tools). The VPS writes demos/script/scenes for the next 3 videos (PL_VIDEOS to
   change), strictly in plan day order (day by day, slot A then B; gaps first, never by topic), runs demos on real Linux, runs TTS, and checks layout with
   `python3 video.py lint <id>` (Manim dry run, no frames: OVERRUN, SUBTITLE-ZONE, OFF-FRAME,
-  TEXT-OVERLAP after every sentence), writes `demo/out.txt` and `slides.md` (checked with
+  TEXT-OVERLAP after every sentence, plus PACE for the narration), writes `demo/out.txt` and `slides.md` (checked with
   `course/check_slides.py`), then commits one commit per video. It never renders.
   Logs: ~/progressive-learning/temp/nightly/<date>.log; tag `vps-<date>` marks each night.
 - **PC**: at login `course/start_server.vbs` also starts `course/render_window.py` (tkinter,
@@ -318,7 +349,7 @@ else's diagram.
   (all in `.gitignore`). Do commit scripts, scenes, TITLE, `demo/` sources and run scripts,
   plan files, the course page, and `assets/` + `CREDITS.md` (downloaded images cannot be
   regenerated by the build).
-- Commit author: Anurag Kumar Singh <anurag3301.0x0@gmail.com>.
+- Commit author: Claude <noreply@anthropic.com>, unsigned (user rule, 2026-12-14).
 - No Co-Authored-By or other AI attribution trailer in commit messages or PRs (user rule,
   2026-11-30); the nightly settings set includeCoAuthoredBy: false.
 

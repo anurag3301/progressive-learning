@@ -5,13 +5,16 @@ render video; the user's PC renders at login. You prepare everything else.
 
 ## Read first
 - .claude/skills/tutorial-video/SKILL.md (the whole skill; it is the authority on format)
+- Its "Calm pace" section twice: this is what the user cares about most. The videos were too
+  dense and felt like documentation read aloud. They must feel like a calm YouTube explainer.
 - plan/SCOPE.md section "Video format", and plan/PLAN-*.md
-- One finished example end to end: src/cpp/cpp06_move_semantics/{script.py,scenes.py,demo/run.sh,words_extra.py}
+- One finished example for file structure and scene code only: src/cpp/cpp06_move_semantics/{script.py,scenes.py,demo/run.sh,words_extra.py}.
+  Do NOT copy its narration: every script before 2026-12-28 is far too dense.
 - src/common/kit.py (T, title, box, chip, arrow(how=), cells, code(lines, language=), term, hl, Sec.L)
 
 ## Which videos (strict day order)
-The plan is a sequence of days; each day has two videos, in the order listed (C++ is
-paused while the other tracks catch up to 10 videos each; the plan header explains it).
+The plan is a sequence of days; each day has two videos, in the order listed,
+with the tracks mixed on purpose.
 Walk plan/PLAN-*.md top to bottom, day by day, and within a day first then second, and take the first {{N}} video ids whose src/<topic>/<id>/scenes.py does not
 exist yet (<topic> is the id prefix before the digits: cpp, linux, arch, rust, crypto,
 dsa, tools, net). This fills gaps in earlier days before starting later days, so the topics
@@ -32,19 +35,24 @@ Make the videos one after the other.
    DSA videos (dsa*): the implementation is Rust (std only) and the main visuals replay
    its own trace with src/dsa/_common/algo.py; follow the skill's "DSA track" section
    exactly (Tracer calls, committed demo/out/*.txt, arr.replay fitted to each sentence).
-3. script.py: 10-15 minutes. Run TTS and read the total it prints:
+3. script.py: calm, 10-15 minutes, 1,300-1,600 words, 14-17 scenes. First write down the 3-4
+   things the viewer should remember, and cut everything that serves none of them. The plan
+   line is a menu, not a checklist: covering part of it calmly beats covering all of it.
+   Run TTS and read the "pace:" line it prints:
    `~/.venvs/video/bin/python src/common/tts.py src/<topic>/<id>`
-   Under 9.5 min: add depth (examples, edge cases, a second demo, common mistakes) and
-   re-run. Over 14 min: trim. Pronunciation fixes go in src/<topic>/<id>/words_extra.py
+   Too short: stay longer on the main example (another look at it, a picture, a question),
+   never add facts. Too long or too dense: remove facts or a whole scene, never compress
+   sentences. Then read the script once as a tired viewer hearing it for the first time, and
+   rewrite whatever sounds like documentation. Pronunciation fixes go in src/<topic>/<id>/words_extra.py
    (EXTRA = [(regex, replacement)]).
 4. scenes.py, TITLE (one line, "C++ 07: ..." style), following the skill's layout rules.
    Keep every content group above y = -2.6: use a local fit helper that scales groups
    to sit between the title and y = -2.5 (see cpp05/cpp06 scenes for examples).
 5. Lint instead of visual review (no rendering here; it costs no tokens):
    `python3 video.py lint <id>`   -> must end with "lint <id>: CLEAN"
-   It reports OVERRUN (animations longer than the sentence), Python errors,
+   It reports PACE (narration too dense: fix script.py, never src/common/pace.py), OVERRUN (animations longer than the sentence), Python errors,
    SUBTITLE-ZONE (content below y=-2.6), OFF-FRAME and TEXT-OVERLAP after every sentence.
-   Fix and re-run until CLEAN (at most 5 rounds; if something is still flagged and you
+   Fix and re-run until CLEAN (at most 5 rounds; PACE has no false positives; if something else is still flagged and you
    are sure it is a false positive, explain it in the commit message).
 6. Code slides (skill section "Code slides"; example src/cpp/cpp02_object_lifetime/slides.md):
    save the full real run as demo/out.txt (`cd src/<topic>/<id>/demo && sh run.sh > out.txt 2>&1`,
@@ -52,7 +60,7 @@ Make the videos one after the other.
    output (never invented or edited output), and run `python3 course/check_slides.py <id>`
    until it prints ok. Timings in the bullets: say they were measured on a small VPS.
 7. Commit only that video's folder:
-   `git add src/<topic>/<id> && git commit -m "vps {{DATE}}: <id> - <title>" -m "<narration minutes>, <scene count> scenes, lint CLEAN, <slide count> slides ok. <unverified facts, if any>"`
+   `git add src/<topic>/<id> && git commit -m "vps {{DATE}}: <id> - <title>" -m "<the pace: line>, <scene count> scenes, lint CLEAN, <slide count> slides ok. <unverified facts, if any>"`
 
 ## Rules
 - Only create or edit files inside src/<topic>/<id>/ for your videos (plus scratch in temp/).
@@ -64,6 +72,6 @@ Make the videos one after the other.
 - Memory is tight (653 MB + swap): run one heavy command at a time; JOBS=1 is set.
 - If you run low on budget, stop at a clean point: an unfinished video simply stays
   uncommitted and the next night continues it.
-- End with a short report: which videos were committed, narration length, lint result,
+- End with a short report: which videos were committed, the pace: line, lint result,
   slide count and check_slides result,
   and anything the PC session should double check visually.

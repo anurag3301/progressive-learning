@@ -248,21 +248,17 @@ what I learned.
 ## Video format (applies to every plan)
 
 - **Schedule:** 2 videos a day, 7 days a week (weekends too, from 2026-12-11), so 14 a week.
-- **Length:** 10 to 15 minutes each, never under 10. That is about 16-22 scenes.
-  (The first two videos, cpp01 and linux01, came before this rule and are about 6 minutes.)
+- **Length:** 10 to 15 minutes each, about 14-17 scenes and 1,300-1,600 spoken words.
+  (cpp01 and linux01 came before this rule and are about 6 minutes.)
+- **Pace (2026-12-28): calm, like a YouTube explainer, never a documentation readout.** Few
+  ideas, short spoken sentences, real pauses. Details go in the code slides or are left out.
+  The tutorial-video skill, "Calm pace", has the rules; `video.py lint` checks the numbers.
 - **The plan is a queue, not a calendar.** The course page lays it out per viewer from
   today: two unfinished videos per day, weekends included; past days show what was finished then.
-- **Video A:** C++ (the main track) Monday to Thursday; on Friday, data structures and
-  algorithms (`dsa`).
-- **Video B, by weekday:**
-  - Mon: Linux systems programming.
-  - Tue: architecture and OS internals.
-  - Wed: Rust.
-  - Thu: crypto and security.
-  - Fri: tooling and debugging, alternating with networking.
+- **Order:** the plan files mix the tracks; follow them top to bottom.
 - **Balance (2026-12-11):** no track should run far ahead of the others. When it does,
-  pause it and give the days to the tracks furthest behind until they catch up (PLAN-01
-  pauses C++ after cpp20 until every other track has 10 videos).
+  pause it and give the days to the tracks furthest behind until they catch up. PLAN-01
+  brings every other track to 10 videos; PLAN-02 brings them to 20 with C++ mixed in.
 - **DSA videos** are implemented in Rust and animated from the implementation's own trace
   (see the tutorial-video skill, "DSA track").
 - **Content of each video:**

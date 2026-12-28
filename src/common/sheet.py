@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build import scene_classes, scene_mp4  # noqa: E402
 from paths import build_dir, durations, video_dir  # noqa: E402
 
-PAD = 0.35  # must match kit.Sec.PAD
+from pace import PAD  # noqa: E402
 
 
 def main():
