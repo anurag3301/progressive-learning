@@ -1,0 +1,80 @@
+--- two processes, one counter
+$ gcc --version | head -1
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+
+$ gcc -O2 -Wall -Wno-unused-result counter.c -o counter
+
+$ gcc -O2 -Wall -Wno-unused-result turns.c -o turns
+
+$ gcc -O2 -Wall -Wno-unused-result surprise.c -o surprise
+
+$ gcc -O2 -Wall -Wno-unused-result watch.c -o watch
+
+
+$ echo 00000000 > count
+
+$ ./counter count 100000 & ./counter count 100000 & wait
+
+$ cat count
+00140320
+
+$ echo 00000000 > count
+
+$ ./counter count 100000 lock & ./counter count 100000 lock & wait
+
+$ cat count
+00200000
+
+--- waiting for a turn
+$ ./turns
+    0 ms  A: I have the lock
+  200 ms  B: I want the lock
+ 1000 ms  A: done, unlocking
+ 1000 ms  B: I have the lock
+
+$ ./turns kill
+    0 ms  A: I have the lock
+  200 ms  B: I want the lock
+ 1000 ms  kill: A dies without unlocking
+ 1000 ms  B: I have the lock
+
+--- a lock is only a promise
+$ flock count sleep 1 & sleep 0.3; echo hello > count; cat count; wait
+hello
+
+$ flock count sleep 1 & sleep 0.3; flock --nonblock count echo mine || echo 'busy'; wait
+busy
+
+--- the surprise
+$ ./surprise fcntl
+I have the lock
+  other process: busy, go away
+I call a helper that opens and closes the same file
+  other process: got the lock!
+
+$ ./surprise flock
+I have the lock
+  other process: busy, go away
+I call a helper that opens and closes the same file
+  other process: busy, go away
+
+--- watching one file
+$ ./watch conf/app.conf &
+$ echo color=red > conf/app.conf
+  [watch] conf/app.conf was written
+$ echo color=green > conf/new; mv conf/new conf/app.conf
+  [watch] conf/app.conf is gone
+  [watch] this watch is over
+$ echo color=black > conf/app.conf
+$ cat conf/app.conf
+color=black
+
+--- watching the directory
+$ ./watch conf &
+$ echo color=red > conf/app.conf
+  [watch] app.conf was written
+$ echo color=green > conf/new; mv conf/new conf/app.conf
+  [watch] new was written
+  [watch] app.conf was replaced
+$ echo color=black > conf/app.conf
+  [watch] app.conf was written
