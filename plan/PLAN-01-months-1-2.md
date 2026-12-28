@@ -204,11 +204,11 @@ data structures & algorithms 10, tools 10, networking 10.
 - [x] `dsa10_avl_trees`: **Self-balancing trees: AVL.** Balance factors, the four rotation cases, O(log n) height; where red-black trees and `BTreeMap` fit. Demo (Rust): rotations replayed from a real trace while inserting 1..15.
 
 **Tue**
-- [ ] `tools10_reproducible_builds`: **Reproducible builds.** Why two builds of the same source differ (timestamps, paths, build ids, ordering), `SOURCE_DATE_EPOCH`, `-ffile-prefix-map`. Demo: build twice, find every difference, then make the checksums match.
-- [ ] `net10_io_uring_networking`: **io_uring for networking.** Submission and completion rings, accept/recv/send as requests, compared with epoll. Demo: an io_uring echo server (liburing if installed, else the raw syscalls), checked against the epoll server.
+- [x] `tools10_reproducible_builds`: **Reproducible builds.** Why two builds of the same source differ (timestamps, paths, build ids, ordering), `SOURCE_DATE_EPOCH`, `-ffile-prefix-map`. Demo: build twice, find every difference, then make the checksums match.
+- [x] `net10_io_uring_networking`: **io_uring for networking.** Submission and completion rings, accept/recv/send as requests, compared with epoll. Demo: an io_uring echo server (liburing if installed, else the raw syscalls), checked against the epoll server.
 
 **Wed**
-- [ ] `rust10_async_basics`: **async Rust basics.** Futures, `poll`, wakers, executors; why async is not threads. Demo: a tiny hand-written executor running two futures.
+- [x] `rust10_async_basics`: **async Rust basics.** Futures, `poll`, wakers, executors; why async is not threads. Demo: a tiny hand-written executor running two futures.
 - [ ] `crypto10_secure_boot`: **Secure boot chains.** Signed bootloader, kernel and rootfs; the chain of trust from boot ROM to userspace (i.MX HAB, U-Boot verified boot). Demo: sign and verify a FIT image.
 
 **Thu**
