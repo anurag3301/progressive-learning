@@ -1,38 +1,37 @@
-"""net08 scenes. Every terminal panel is copied from demo/out.txt (the real run of
-demo/run.sh on a small VPS: Ubuntu 24.04, kernel 6.8, gcc 13.3). Shortened panels say so
-in their head."""
+"""net08 scenes. Terminal panels are copied from demo/out.txt (the real run of demo/run.sh on a
+small VPS: Ubuntu 24.04, kernel 6.8, gcc 13.3); shortened panels say so in their head. Code panels
+are excerpts read from demo/nodelay.c, or marked hand-written."""
 from pathlib import Path
-
-import numpy as np
 
 from manim import (
     DOWN, LEFT, RIGHT, UP, Arrow, Create, FadeIn, FadeOut, GrowArrow, GrowFromEdge, Indicate,
-    LaggedStart, Line, Transform, VGroup, Write,
+    Line, Rectangle, Transform, VGroup, Write,
 )
 
 from kit import (
-    BLUE, DIM, FG, GREEN, PURPLE, RED, YELLOW, Sec, T, box, chip, code, hl, term, title,
+    BLUE, DIM, FG, GREEN, PURPLE, RED, YELLOW, Sec, T, arrow, box, chip, code, hl, term, title,
 )
 
-ENV = "bash  (small VPS: Ubuntu 24.04, kernel 6.8, gcc 13.3)"
+ENV = "bash  (small VPS: Ubuntu 24.04, kernel 6.8)"
+SHORT = ENV + "  # shortened"
 TOP, BOT = 2.55, -2.5
 OUT = Path("demo/out.txt").read_text(encoding="utf-8").splitlines()
 NODE = Path("demo/nodelay.c").read_text(encoding="utf-8").splitlines()
 
 
-def fit(g, top=TOP, bottom=BOT, w=13.2):
+def fit(g, top=TOP, bottom=BOT, w=13.0):
     """Scale g to fit between the title and the subtitle zone, centred on x = 0."""
     s = min(1.0, w / g.width, (top - bottom) / g.height)
     if s < 1:
         g.scale(s)
-    g.move_to([0, top - g.height / 2, 0])
+    g.move_to([0, (top + bottom) / 2, 0])
     return g
 
 
-def run(cmd):
-    """Lines printed by `$ cmd` in demo/out.txt (up to the next blank line)."""
-    k = OUT.index("$ " + cmd)
-    res = []
+def cmd(c):
+    """The command c of demo/out.txt, plus its output."""
+    k = OUT.index("$ " + c)
+    res = [OUT[k]]
     for l in OUT[k + 1:]:
         if l == "" or l.startswith("$ "):
             break
@@ -40,204 +39,214 @@ def run(cmd):
     return res
 
 
-def cmd(c):
-    return ["$ " + c] + [l.replace("\t", "  ") for l in run(c)]
-
-
-def tm(lines, size=18, head=ENV, **kw):
-    return term(lines, size, head=head, **kw)
-
-
-def src(first, last):
-    """Lines of nodelay.c from the line containing `first` to the one containing `last`."""
+def src(first, last, dedent=0):
+    """Lines of nodelay.c from the one containing first to the next one containing last."""
     a = next(i for i, l in enumerate(NODE) if first in l)
-    b = next(i for i, l in enumerate(NODE) if i >= a and last in l)
-    return NODE[a:b + 1]
+    b = next(i for i in range(a, len(NODE)) if last in NODE[i])
+    return [l[dedent:] for l in NODE[a:b + 1]]
 
 
-def c_(lines, size=18, head=None):
+def c_(lines, size=22, head="demo/nodelay.c (excerpt)"):
     return code(lines, size, head=head, language="c")
 
 
-def reveal(t, upto=0):
-    for ln in t.lines[upto:]:
-        ln.set_opacity(0)
+def tm(lines, size=22, head=ENV):
+    return term(lines, size, head=head)
 
 
-def show(t, a, b):
-    return VGroup(*t.lines[a:b]).animate.set_opacity(1)
+def up(m, **kw):
+    return FadeIn(m, shift=UP * 0.2, **kw)
 
 
-def chips(items, color=BLUE, size=21, buff=0.18):
-    return VGroup(*[chip(s, color, size) for s in items]).arrange(DOWN, buff=buff)
+def stack(*ms, buff=0.3, **kw):
+    return VGroup(*ms).arrange(DOWN, buff=buff, **kw)
 
 
-def up(m):
-    return FadeIn(m, shift=UP * 0.2)
+def row(*ms, buff=0.5, **kw):
+    return VGroup(*ms).arrange(RIGHT, buff=buff, **kw)
 
 
-# ---------------------------------------------------------------- intro
+def hide(panel, start=1):
+    for l in panel.lines[start:]:
+        l.set_opacity(0)
+
+
+def show(panel, a, b=None):
+    return VGroup(*panel.lines[a:b or a + 1]).animate.set_opacity(1)
+
+
 class Intro(Sec):
     SID = "intro"
 
     def body(self):
         kick = T("SYSTEMS PROGRAMMING  ·  NETWORKING  ·  08", 20, BLUE, weight="BOLD")
-        big = T("Socket options that matter", 56, weight="BOLD")
-        card = VGroup(kick, big).arrange(DOWN, buff=0.3)
-        bar = Line(LEFT * 3, RIGHT * 3, color=BLUE, stroke_width=6).next_to(card, DOWN, buff=0.3)
-        t1 = chip("a bug worth exactly 40 ms per request: Nagle + delayed ACK", RED, 21)
-        t2 = chip("buffer sizes: why you never get what you asked for", YELLOW, 21)
-        t3 = chip("address already in use: SO_REUSEADDR vs SO_REUSEPORT", PURPLE, 21)
-        t4 = chip("keepalive and the system-wide settings", BLUE, 21)
-        env = T("small C programs  ·  small VPS  ·  Linux 6.8  ·  all output is real", 20, GREEN)
-        fit(VGroup(card, bar, t1, t2, t3, t4, env).arrange(DOWN, buff=0.22), top=3.4)
-        self.L(0, [FadeIn(kick, shift=DOWN * 0.2), Write(big, run_time=1.0)], GrowFromEdge(bar, LEFT))
-        self.L(1, up(t1))
-        self.L(2, up(t2))
-        self.L(3, up(t3))
-        self.L(4, up(t4))
-        self.L(5, up(env))
+        big = T("Socket options that matter", 54, weight="BOLD")
+        bar = Line(LEFT * 3, RIGHT * 3, color=BLUE, stroke_width=6)
+        a, b = box("client", 3.0, 1.1, YELLOW, size=26), box("server", 3.0, 1.1, PURPLE, size=26)
+        r = row(a, b, buff=3.6)
+        n = T("41 ms", 48, RED, weight="BOLD")
+        fit(stack(kick, big, bar, r, n, buff=0.5), top=3.3)
+        d = UP * 0.25
+        a1 = Arrow(a.get_right() + d, b.get_left() + d, buff=0.1, color=YELLOW, stroke_width=4)
+        a2 = Arrow(b.get_left() - d, a.get_right() - d, buff=0.1, color=PURPLE, stroke_width=4)
+        l1 = T("20 bytes", 20, YELLOW).next_to(a1, UP, buff=0.08)
+        l2 = T("1 byte", 20, PURPLE).next_to(a2, DOWN, buff=0.08)
+        self.L(0, [FadeIn(kick), Write(big, run_time=1.2)])
+        self.L(1, [FadeIn(a), FadeIn(b)], [GrowArrow(a1), FadeIn(l1)])
+        self.L(2, [GrowArrow(a2), FadeIn(l2)])
+        self.L(3)
+        self.L(4, up(n))
+        self.L(5)
+        self.L(6)
+        self.L(7)
+        self.L(8, GrowFromEdge(bar, LEFT))
+        self.L(9)
 
 
-class Api(Sec):
-    SID = "api"
+class Program(Sec):
+    SID = "program"
 
     def body(self):
-        t = title("One call for all of them")
-        c = c_(["int one = 1;",
-                "setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);",
-                " ",
-                "int v; socklen_t len = sizeof v;",
-                "getsockopt(fd, SOL_SOCKET, SO_RCVBUF, &v, &len);"], 22, head="example (hand-written)")
-        l1 = chip("SOL_SOCKET: the socket layer (buffers, reuse, keepalive)", BLUE, 21)
-        l2 = chip("IPPROTO_TCP: TCP itself (TCP_NODELAY, keepalive timers)", YELLOW, 21)
-        rb = chip("habit: read it back with getsockopt; the kernel may change it", GREEN, 21)
-        fit(VGroup(c, l1, l2, rb).arrange(DOWN, buff=0.3))
+        t = title("Write, write, read")
+        l = src("if (write(s, hdr", "read_full(s, &rep", 8)
+        l = [x.strip() for x in l]
+        c = c_(l, 23)
+        i = next(k for k, x in enumerate(l) if "read_full" in x)
+        rq = row(box("header", 3.0, 0.9, YELLOW, size=24, sub="10 bytes"), box("body", 3.0, 0.9, GREEN, size=24, sub="10 bytes"), buff=0.1)
+        s = box("server: wait for 20 bytes, then answer with 1", 8.6, 0.9, PURPLE, size=23)
+        fit(stack(rq, c, s, buff=0.55))
         self.add(t)
-        self.L(0, FadeIn(c))
-        self.L(1, Create(x := hl(c.lines[1], YELLOW)))
-        self.L(2, up(l1), Transform(x, hl(c.lines[4], BLUE)))
-        self.L(3, up(l2), Transform(x, hl(c.lines[1], YELLOW)))
-        self.L(4, up(rb), Transform(x, hl(VGroup(*c.lines[3:5]), GREEN)))
+        self.L(0)
+        self.L(1, [FadeIn(rq[0]), FadeIn(rq[1])])
+        self.L(2, FadeIn(c), Create(h := hl(c.lines[0], YELLOW)))
+        self.L(3, Transform(h, hl(c.lines[1], GREEN)))
+        self.L(4, Transform(h, hl(c.lines[i], BLUE)))
+        self.L(5, FadeOut(h))
+        self.L(6, FadeIn(s))
+        self.L(7)
+        self.L(8)
 
 
-# ---------------------------------------------------------------- Nagle and delayed ACK
+class Slow(Sec):
+    SID = "slow"
+
+    def body(self):
+        t = title("Twenty rounds")
+        p = tm(cmd("./nodelay nagle 20"), 24)
+        n = chip("always about 40 ms: that smells like a timer", YELLOW, 25)
+        fit(stack(p, n, buff=0.6))
+        hide(p)
+        self.add(t)
+        self.L(0, FadeIn(p))
+        self.L(1, show(p, 1))
+        self.L(2, show(p, 2))
+        self.L(3, Create(h := hl(p.lines[2], RED)))
+        self.L(4, show(p, 3, 5))
+        self.L(5, show(p, 5, 7))
+        self.L(6, Transform(h, hl(VGroup(*p.lines[2:6]), RED)))
+        self.L(7)
+        self.L(8, up(n))
+        self.L(9)
+
+
 class Nagle(Sec):
     SID = "nagle"
 
     def body(self):
-        t = title("Nagle's algorithm (RFC 896, 1984)")
-        pk = VGroup()
-        for ch in "ls -l":
-            pk.add(VGroup(box("hdr 40 B", 1.5, 0.6, DIM, size=16), box(ch if ch != " " else "' '", 0.7, 0.6, GREEN, size=18)).arrange(RIGHT, buff=0.02))
-        pk.arrange(RIGHT, buff=0.15)
-        pl = T("one keystroke per packet: 1 byte of data, 40 bytes of headers", 19, DIM)
-        rule = chip("data unacknowledged? hold new small writes, send them together on the ACK", YELLOW, 21)
-        full = chip("full-sized segments always go; small ones wait only while data is in flight", BLUE, 20)
-        dflt = chip("on by default for every Linux TCP socket: TCP_NODELAY = 0", GREEN, 21)
-        fit(VGroup(VGroup(pk, pl).arrange(DOWN, buff=0.15), rule, full, dflt).arrange(DOWN, buff=0.4))
+        t = title("The courier with a rule")
+        a = box("you", 2.2, 1.1, YELLOW, size=26)
+        b = box("post office", 2.8, 1.1, PURPLE, size=26)
+        road = row(a, b, buff=6.6).move_to([0, 1.5, 0])
+        way = Line(a.get_right() + RIGHT * 0.15, b.get_left() + LEFT * 0.15, color=DIM, stroke_width=3)
+        bag = box(" ", 3.4, 1.0, DIM).move_to([a.get_x() + 0.6, -0.35, 0])
+        bl = T("the bag", 20, DIM).next_to(bag, DOWN, buff=0.12)
+
+        def note():
+            return box("note", 1.0, 0.5, GREEN, size=17)
+        n1 = note().move_to([-1.6, 1.5, 0])
+        n2 = note().move_to(bag.get_center() + LEFT * 0.6)
+        n3 = note().move_to(bag.get_center() + RIGHT * 0.6)
+        nm = chip("Nagle's algorithm: on by default", BLUE, 26).move_to([0, -1.95, 0])
         self.add(t)
-        self.L(0, 0.3)
-        self.L(1, LaggedStart(*[up(p) for p in pk], lag_ratio=0.3, run_time=2.0), FadeIn(pl))
-        self.L(2, up(rule))
-        self.L(3, up(full))
-        self.L(4, up(dflt))
+        self.L(0)
+        self.L(1, [FadeIn(a), FadeIn(b), Create(way)])
+        self.L(2, FadeIn(n1))
+        self.L(3)
+        self.L(4, [FadeIn(bag), FadeIn(bl)], [FadeIn(n2), FadeIn(n3)])
+        self.L(5, FadeOut(n1), [n2.animate.move_to([-0.6, 1.5, 0]), n3.animate.move_to([0.6, 1.5, 0])])
+        self.L(6)
+        self.L(7, up(nm))
+        self.L(8)
+        self.L(9)
 
 
 class Delack(Sec):
     SID = "delack"
 
     def body(self):
-        t = title("Delayed ACKs, and the combination")
-        d1 = chip("receiver waits before ACKing: piggyback on a reply, or ACK two segments at once", BLUE, 20)
-        d2 = chip("standards allow up to 0.5 s; Linux waits at least 40 ms", BLUE, 20)
-        snd = box("sender (Nagle)", 5.0, 1.1, YELLOW, size=22, sub="holds its 2nd small write until the 1st is ACKed")
-        rcv = box("receiver (delayed ACK)", 5.0, 1.1, PURPLE, size=22, sub="holds the ACK: no reply yet, request incomplete")
-        pair = VGroup(snd, rcv).arrange(RIGHT, buff=0.6)
-        both = chip("both wait for the delayed-ACK timer:  write, write, read", RED, 22)
-        fit(VGroup(d1, d2, pair, both).arrange(DOWN, buff=0.4))
+        t = title("The receiver waits a little, too")
+        s, r = box("sender", 2.8, 1.1, YELLOW, size=26), box("receiver", 2.8, 1.1, PURPLE, size=26)
+        g = row(s, r, buff=4.6)
+        w = Rectangle(width=6.4, height=0.55, color=RED, stroke_width=2, fill_color=RED, fill_opacity=0.3)
+        wl = T("wait: at least 40 ms on Linux", 22, FG)
+        n = chip("delayed ACK", BLUE, 28)
+        fit(stack(g, w, n, buff=0.8))
+        wl.move_to(w)
+        d = UP * 0.25
+        a1 = Arrow(s.get_right() + d, r.get_left() + d, buff=0.1, color=GREEN, stroke_width=4)
+        a2 = Arrow(r.get_left() - d, s.get_right() - d, buff=0.1, color=BLUE, stroke_width=4)
+        l1 = T("data", 20, GREEN).next_to(a1, UP, buff=0.08)
+        l2 = T("ACK: got it", 20, BLUE).next_to(a2, DOWN, buff=0.08)
         self.add(t)
-        self.L(0, 0.3)
-        self.L(1, up(d1))
-        self.L(2, up(d2))
-        self.L(3, up(snd))
-        self.L(4, up(rcv))
-        self.L(5, up(both))
-
-
-# ---------------------------------------------------------------- the test program
-class Code(Sec):
-    SID = "code"
-
-    def body(self):
-        t = title("The test: nodelay.c")
-        srv = c_(src("if (fork() == 0)", "_exit(0);"), 16, head="demo/nodelay.c (excerpt: server)")
-        cli = c_(src("int s = socket", "read_full(s, &rep, 1);"), 16, head="demo/nodelay.c (excerpt: client)")
-        g = VGroup(srv, cli).arrange(RIGHT, buff=0.3, aligned_edge=UP)
-        fit(g)
-        ci = lambda s: next(i for i, l in enumerate(src("int s = socket", "read_full(s, &rep, 1);")) if s in l)
-        self.add(t)
-        self.L(0, FadeIn(g))
-        self.L(1, Create(x := hl(VGroup(*srv.lines), BLUE)))
-        self.L(2, Transform(x, hl(VGroup(*cli.lines[ci("write(s, hdr"):ci("read_full") + 1]), YELLOW)))
-        self.L(3, Transform(x, hl(VGroup(*cli.lines[ci("TCP_NODELAY") - 1:ci("TCP_NODELAY") + 1]), GREEN)))
-        self.L(4, Transform(x, hl(VGroup(*cli.lines[ci("struct iovec"):ci("writev(") + 1]), PURPLE)))
-
-
-C_NAGLE = "./nodelay nagle 20"
-
-
-class RunNagle(Sec):
-    SID = "run_nagle"
-
-    def body(self):
-        t = title("Default socket: Nagle on")
-        a = tm(cmd(C_NAGLE), 22)
-        rate = chip("at most ~25 requests per second, on loopback, on an idle machine", RED, 20)
-        qa = chip("round 0 is fast: likely Linux's quick-ack mode at connection start", BLUE, 20)
-        fit(VGroup(a, rate, qa).arrange(DOWN, buff=0.35))
-        reveal(a, 1)
-        self.add(t)
-        self.L(0, FadeIn(a))
-        self.L(1, show(a, 1, 2), Create(x := hl(a.lines[1], GREEN)))
-        self.L(2, show(a, 2, 6), Transform(x, hl(VGroup(*a.lines[2:6]), RED)))
-        self.L(3, show(a, 6, 7), Transform(x, hl(a.lines[6], RED)), up(rate))
-        self.L(4, Transform(x, hl(a.lines[1], GREEN)), up(qa))
+        self.L(0, [FadeIn(s), FadeIn(r)])
+        self.L(1, [GrowArrow(a1), FadeIn(l1)])
+        self.L(2, [GrowArrow(a2), FadeIn(l2)])
+        self.L(3)
+        self.L(4, [a2.animate.set_opacity(0.3), l2.animate.set_opacity(0.3)])
+        self.L(5)
+        self.L(6, GrowFromEdge(w, LEFT), FadeIn(wl))
+        self.L(7)
+        self.L(8, up(n))
 
 
 class Timeline(Sec):
     SID = "timeline"
 
     def body(self):
-        t = title("Round 1, on a timeline")
-        cx, sx, y0, y1 = -3.4, 3.4, 2.2, -1.95
-        cl = T("client", 22, YELLOW).move_to([cx, y0 + 0.25, 0])
-        sl = T("server", 22, PURPLE).move_to([sx, y0 + 0.25, 0])
+        t = title("One round, slowly")
+        cx, sx, y0, y1 = -3.0, 3.0, 2.1, -2.3
+        cl = T("client", 24, YELLOW).move_to([cx, y0 + 0.28, 0])
+        sl = T("server", 24, PURPLE).move_to([sx, y0 + 0.28, 0])
         lc = Line([cx, y0, 0], [cx, y1, 0], color=DIM)
         ls = Line([sx, y0, 0], [sx, y1, 0], color=DIM)
 
-        def msg(ya, yb, color, label, rev=False):
-            a, b = ([sx, ya, 0], [cx, yb, 0]) if rev else ([cx, ya, 0], [sx, yb, 0])
+        def msg(y, color, label, rev=False):
+            a, b = ([sx, y, 0], [cx, y - 0.3, 0]) if rev else ([cx, y, 0], [sx, y - 0.3, 0])
             ar = Arrow(a, b, buff=0, color=color, stroke_width=4, max_tip_length_to_length_ratio=0.04)
-            lb = T(label, 18, color).move_to(ar.get_center() + UP * 0.28)
-            return ar, lb
+            return ar, T(label, 20, color).move_to(ar.get_center() + UP * 0.3)
 
-        h, hlb = msg(1.85, 1.5, GREEN, "header (10 bytes)")
-        held = T("body: held by Nagle", 18, YELLOW).next_to(np.array([cx, 1.0, 0]), LEFT, buff=0.15)
-        note = T("10 of 20 bytes:\nno reply, ACK delayed", 18, PURPLE).next_to(np.array([sx, 0.8, 0]), RIGHT, buff=0.15)
-        gap = Line([sx + 0.15, 1.5, 0], [sx + 0.15, -0.35, 0], color=RED, stroke_width=6)
-        gl = T("40 ms", 22, RED).next_to(gap, RIGHT, buff=0.12).shift(DOWN * 0.3)
-        ack, alb = msg(-0.35, -0.7, BLUE, "ACK", rev=True)
-        bd, blb = msg(-0.85, -1.2, GREEN, "body (10 bytes)")
-        rp, rlb = msg(-1.35, -1.7, GREEN, "reply: k", rev=True)
-        tot = chip("round trip: just over 40 ms", RED, 19).move_to([0, -2.25, 0])
+        h, hlb = msg(1.65, GREEN, "header")
+        ack, alb = msg(-0.55, BLUE, "ACK", rev=True)
+        bd, blb = msg(-1.2, GREEN, "body")
+        rp, rlb = msg(-1.8, PURPLE, "answer", rev=True)
+        held = T("body: in the bag", 21, YELLOW).move_to([cx - 0.25, 0.95, 0], aligned_edge=RIGHT)
+        n10 = T("10 of 20 bytes", 21, PURPLE).move_to([sx + 0.45, 0.95, 0], aligned_edge=LEFT)
+        nack = T("ACK: later", 21, BLUE).move_to([sx + 0.45, 0.45, 0], aligned_edge=LEFT)
+        gap = Line([sx + 0.2, 1.3, 0], [sx + 0.2, -0.5, 0], color=RED, stroke_width=7)
+        gl = T("40 ms", 26, RED, weight="BOLD").move_to([sx + 0.45, -0.15, 0], aligned_edge=LEFT)
         self.add(t)
         self.L(0, [FadeIn(cl), FadeIn(sl), Create(lc), Create(ls)])
         self.L(1, GrowArrow(h), FadeIn(hlb))
         self.L(2, up(held))
-        self.L(3, up(note))
-        self.L(4, Create(gap), FadeIn(gl), GrowArrow(ack), FadeIn(alb))
-        self.L(5, [GrowArrow(bd), FadeIn(blb)], [GrowArrow(rp), FadeIn(rlb)], up(tot))
+        self.L(3)
+        self.L(4, Indicate(held, color=YELLOW))
+        self.L(5, up(n10))
+        self.L(6)
+        self.L(7, up(nack))
+        self.L(8, Create(gap))
+        self.L(9, FadeIn(gl))
+        self.L(10, [GrowArrow(ack), FadeIn(alb)])
+        self.L(11, [GrowArrow(bd), FadeIn(blb)], [GrowArrow(rp), FadeIn(rlb)])
 
 
 C_STRACE = "strace -T -e trace=write,read ./nodelay nagle 3 2>&1 | grep -E '^(write|read)\\(4'"
@@ -247,257 +256,278 @@ class Strace(Sec):
     SID = "strace"
 
     def body(self):
-        t = title("strace -T: where the time goes")
-        a = tm(cmd(C_STRACE), 18)
-        msg = chip("no function is slow: the program waits for a timer in the kernel", PURPLE, 21)
-        fit(VGroup(a, msg).arrange(DOWN, buff=0.4))
+        t = title("Where does the time show up?")
+        o = cmd(C_STRACE)
+        p = tm(["$ strace -T ./nodelay nagle 3"] + o[4:7], 21, ENV + "  # command and output shortened: one round")
+        n = chip("a read that takes 40 ms: think of the two waits", YELLOW, 25)
+        fit(stack(p, n, buff=0.9))
+        hide(p)
         self.add(t)
-        self.L(0, FadeIn(a))
-        self.L(1, Create(x := hl(VGroup(*a.lines[4:6]), GREEN)))
-        self.L(2, Transform(x, hl(a.lines[6], RED)), Create(y := hl(a.lines[9], RED)))
-        self.L(3, Transform(x, hl(a.lines[3], GREEN)))
-        self.L(4, FadeOut(x), FadeOut(y), up(msg))
+        self.L(0)
+        self.L(1, FadeIn(p))
+        self.L(2, show(p, 1, 3), Create(h := hl(VGroup(*p.lines[1:3]), GREEN)))
+        self.L(3)
+        self.L(4)
+        self.L(5)
+        self.L(6, show(p, 3), Transform(h, hl(p.lines[3], RED)))
+        self.L(7)
+        self.L(8)
+        self.L(9)
+        self.L(10, up(n))
 
 
-class Fixes(Sec):
-    SID = "fixes"
+def avg(mode):
+    return cmd(f"./nodelay {mode} 20")[-1]
+
+
+class FixOne(Sec):
+    SID = "fix_one"
 
     def body(self):
-        t = title("Two fixes")
-        a = tm(cmd("./nodelay nodelay 20"), 18)
-        b = tm(cmd("./nodelay writev 20"), 18)
-        row = VGroup(a, b).arrange(RIGHT, buff=0.4, aligned_edge=UP)
-        why = chip("writev: one syscall, one segment; no small segment ever waits", PURPLE, 20)
-        f1 = chip("fix 1: build the whole message, write it once (writev or your own buffer)", GREEN, 20)
-        ck = chip("Linux TCP_CORK: hold partial segments until uncorked (header + sendfile)", BLUE, 20)
-        fit(VGroup(row, why, f1, ck).arrange(DOWN, buff=0.3))
+        t = title("Fix one: send it in one piece")
+        rq = row(box("header", 2.6, 0.8, YELLOW, size=22), box("body", 2.6, 0.8, GREEN, size=22), buff=0.9)
+        l = [x.strip() for x in src("struct iovec v[2]", "if (writev")]
+        c = c_(l, 23)
+        p = tm(["$ ./nodelay nagle 20", avg("nagle"), "$ ./nodelay writev 20", avg("writev")], 21, SHORT)
+        fit(stack(rq, c, p, buff=0.3))
+        d = (rq[1].get_left()[0] - rq[0].get_right()[0] - 0.05) / 2
+        hide(p, 0)
         self.add(t)
-        self.L(0, 0.3)
-        self.L(1, FadeIn(a), Create(x := hl(a.lines[-1], GREEN)))
-        self.L(2, FadeIn(b), Create(y := hl(b.lines[-1], GREEN)))
-        self.L(3, up(why))
-        self.L(4, up(f1))
-        self.L(5, up(ck))
+        self.L(0, [FadeIn(rq[0]), FadeIn(rq[1])])
+        self.L(1, [rq[0].animate.shift(RIGHT * d), rq[1].animate.shift(LEFT * d)])
+        self.L(2)
+        self.L(3, FadeIn(c), Create(h := hl(c.lines[1], GREEN)))
+        self.L(4)
+        self.L(5)
+        self.L(6, FadeOut(h))
+        self.L(7, FadeIn(p), show(p, 0, 2))
+        self.L(8, show(p, 2, 4), Create(hl(p.lines[3], GREEN)))
+        self.L(9)
 
 
-class WhenNodelay(Sec):
-    SID = "when_nodelay"
+class FixTwo(Sec):
+    SID = "fix_two"
 
     def body(self):
-        t = title("When to set TCP_NODELAY")
-        items = chips(["small messages where latency matters: RPC, interactive protocols, games, trading",
-                       "many runtimes do it for you: Go's net package turns Nagle off by default",
-                       "the cost: many tiny writes become many tiny packets (40 bytes of headers each)",
-                       "best: TCP_NODELAY plus your own buffering; you decide when a message is done"], BLUE, 20)
-        for c, col in zip(items, (GREEN, BLUE, RED, PURPLE)):
-            c[0].set_stroke(col)
-        fit(items)
+        t = title("Fix two: TCP_NODELAY")
+        c = c_([x.strip() for x in src("int one = 1", "TCP_NODELAY")], 22)
+        p = tm(["$ ./nodelay nodelay 20", avg("nodelay")], 22, SHORT)
+        n = row(chip("one piece: 1 packet", GREEN, 23), chip("two writes: 2 packets", YELLOW, 23), buff=0.7)
+        fit(stack(c, p, n, buff=0.65))
         self.add(t)
-        self.L(0, 0.3)
-        for i in range(4):
-            self.L(i + 1, up(items[i]))
+        self.L(0)
+        self.L(1, FadeIn(c), Create(h := hl(c.lines[1])))
+        self.L(2)
+        self.L(3)
+        self.L(4, FadeOut(h), FadeIn(p), Create(hl(p.lines[1], GREEN)))
+        self.L(5)
+        self.L(6, up(n))
+        self.L(7, Indicate(n[1], color=YELLOW))
 
 
-# ---------------------------------------------------------------- buffers
-class Buffers(Sec):
-    SID = "buffers"
+class Both(Sec):
+    SID = "both"
 
     def body(self):
-        t = title("Socket buffer sizes")
-        sb = box("send buffer", 3.4, 0.9, YELLOW, size=22, sub="SO_SNDBUF")
-        rb = box("receive buffer", 3.4, 0.9, BLUE, size=22, sub="SO_RCVBUF")
-        k = VGroup(sb, rb).arrange(RIGHT, buff=0.6)
-        kl = T("in the kernel, per TCP socket", 18, DIM).next_to(k, UP, buff=0.12)
-        a = tm(cmd("./sockopts")[:5], 20, head=ENV + "  (shortened: keepalive lines left out)")
-        mx = chip("425984 = rmem_max 212992, doubled", RED, 20)
-        req = chip("SO_RCVBUF is a request, not a command: read it back", GREEN, 21)
-        fit(VGroup(VGroup(kl, k), a, mx, req).arrange(DOWN, buff=0.3))
-        reveal(a, 1)
+        t = title("Which one? Often, both")
+        a = box("send the whole message at once", 8.4, 1.0, GREEN, size=26)
+        b = box("quick answers matter: TCP_NODELAY too", 8.4, 1.0, BLUE, size=26)
+        n = T("you decide when a message is ready, not a timer", 25, YELLOW)
+        fit(stack(a, b, n, buff=0.6))
         self.add(t)
-        self.L(0, FadeIn(kl), FadeIn(k))
-        self.L(1, FadeIn(a), show(a, 1, 2), Create(x := hl(a.lines[1], BLUE)))
-        self.L(2, show(a, 2, 3), Transform(x, hl(a.lines[2], YELLOW)))
-        self.L(3, show(a, 3, 4), Transform(x, hl(a.lines[3], GREEN)))
-        self.L(4, show(a, 4, 5), Transform(x, hl(a.lines[4], RED)), up(mx))
-        self.L(5, up(req))
+        self.L(0)
+        self.L(1, up(a))
+        self.L(2, up(b))
+        self.L(3)
+        self.L(4, FadeIn(n))
+        self.L(5)
+        self.L(6)
+        self.L(7)
 
 
-C_RMEM = "cd /proc/sys/net && grep -H . core/rmem_default core/rmem_max core/wmem_max ipv4/tcp_rmem ipv4/tcp_wmem"
-
-
-class Autotune(Sec):
-    SID = "autotune"
-
-    def body(self):
-        t = title("Defaults and auto-tuning")
-        a = tm(cmd(C_RMEM), 17)
-        c1 = chip("tcp_rmem = min, default, max;  default 131072 = our new socket", BLUE, 20)
-        c2 = chip("auto-tuning grows the receive buffer up to max (~4.4 MB here)", GREEN, 20)
-        c3 = chip("set SO_RCVBUF yourself: size locked, auto-tuning leaves it alone", RED, 20)
-        c4 = chip("and capped by rmem_max: about 200 KB here", RED, 20)
-        c5 = chip("needed ~ bandwidth x round trip: 1 Gbit/s x 100 ms = 12.5 MB", YELLOW, 20)
-        c6 = chip("not measured a problem? leave TCP buffers to the kernel", PURPLE, 20)
-        g = VGroup(a, VGroup(c1, c2, c3, c4, c5, c6).arrange(DOWN, buff=0.12)).arrange(DOWN, buff=0.3)
-        fit(g)
-        self.add(t)
-        self.L(0, FadeIn(a), Create(x := hl(a.lines[4], BLUE)))
-        self.L(1, up(c1))
-        self.L(2, up(c2))
-        self.L(3, up(c3))
-        self.L(4, up(c4), Transform(x, hl(a.lines[2], RED)))
-        self.L(5, up(c5))
-        self.L(6, up(c6), FadeOut(x))
-
-
-# ---------------------------------------------------------------- reuse
 class Restart(Sec):
     SID = "restart"
 
     def body(self):
-        t = title("Restarting a server: address already in use")
-        err = chip("bind(): Address already in use", RED, 22)
-        tw = chip("TIME_WAIT: the side that closes first keeps the connection for a while", BLUE, 20)
-        a = tm(cmd("./reuse restart 0"), 19)
-        fit(VGroup(err, tw, a).arrange(DOWN, buff=0.3))
-        reveal(a, 1)
+        t = title("Stop the server, start it again")
+        e = chip("bind: Address already in use", RED, 28)
+        old = box("old server", 3.4, 1.1, DIM, size=24)
+        tb = box("old connection", 3.8, 1.1, YELLOW, size=24, sub="TIME_WAIT", subsize=18)
+        new = box("new server", 3.4, 1.1, GREEN, size=24)
+        r = row(old, tb, new, buff=0.8)
+        n = T("the guests have left, the table isn't cleared yet", 25, YELLOW)
+        fit(stack(e, r, n, buff=0.8))
+        sub = tb[1][1]
+        tb[1].remove(sub)
         self.add(t)
-        self.L(0, up(err))
-        self.L(1, up(tw))
-        self.L(2, FadeIn(a), show(a, 1, 3))
-        self.L(3, show(a, 3, 5), Create(x := hl(a.lines[4], YELLOW)))
-        self.L(4, show(a, 5, 7), Transform(x, hl(a.lines[6], RED)))
-        self.L(5, show(a, 7, 8), Transform(x, hl(a.lines[7], RED)))
+        self.L(0)
+        self.L(1, FadeIn(old), [old.animate.set_opacity(0.3), FadeIn(new)])
+        self.L(2, up(e))
+        self.L(3)
+        self.L(4, FadeIn(tb))
+        self.L(5, Indicate(tb, color=YELLOW))
+        self.L(6)
+        self.L(7)
+        self.L(8, FadeIn(n))
+        self.L(9, FadeIn(sub))
 
 
-class Restart2(Sec):
-    SID = "restart2"
+def restart(k):
+    """The listen lines of one ./reuse restart run (the ss lines are left out)."""
+    o = cmd(f"./reuse restart {k}")
+    return [l for l in o if not l.startswith(("Recv-Q", "0 "))]
+
+
+class Reuse(Sec):
+    SID = "reuse"
 
     def body(self):
-        t = title("SO_REUSEADDR on both servers")
-        why = chip("socket(7): the option must be set in both the earlier and the later program", PURPLE, 20)
-        a = tm(cmd("./reuse restart 1"), 19)
+        t = title("SO_REUSEADDR")
+        a, b = restart(0), restart(1)
+        assert "already in use" in a[-1] and b[-1].endswith("ok")
+        p, q = tm(a, 20, SHORT), tm(b, 20, SHORT)
+        fit(stack(p, q, buff=0.2, aligned_edge=LEFT))
+        hide(p, 1)
+        hide(q, 1)
+        self.add(t)
+        self.L(0)
+        self.L(1)
+        self.L(2, FadeIn(p), show(p, 1, len(a) - 1))
+        self.L(3, show(p, len(a) - 1), Create(hl(p.lines[len(a) - 1], RED)))
+        self.L(4)
+        self.L(5)
+        self.L(6, Create(h := hl(p.lines[2], YELLOW)))
+        self.L(7)
+        self.L(8, FadeOut(h), FadeIn(q), [show(q, 1, 3), Create(h2 := hl(q.lines[2], GREEN))])
+        self.L(9, FadeOut(h2), [show(q, 3, len(b)), Create(hl(q.lines[len(b) - 1], GREEN))])
+        self.L(10)
+
+
+class Always(Sec):
+    SID = "always"
+
+    def body(self):
+        t = title("Every server, every start")
         c = c_(["int one = 1;",
                 "setsockopt(ls, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);",
-                "bind(ls, ...);   listen(ls, ...);"], 20, head="every listening socket, before bind (hand-written)")
-        safe = chip("safe: it does not let two servers listen on one port", GREEN, 20)
-        fit(VGroup(why, a, VGroup(c, safe).arrange(DOWN, buff=0.2)).arrange(DOWN, buff=0.3))
-        reveal(a, 1)
+                "bind(ls, ...);",
+                "listen(ls, ...);"], 22, head="example (hand-written)")
+        a = chip("two servers on one port: still not allowed", BLUE, 24)
+        b = chip("leftovers of old connections: ignored", GREEN, 24)
+        fit(stack(c, a, b, buff=0.5))
         self.add(t)
-        self.L(0, up(why))
-        self.L(1, FadeIn(a), show(a, 1, 5), Create(x := hl(a.lines[2], GREEN)))
-        self.L(2, show(a, 5, 7), Transform(x, hl(a.lines[6], RED)))
-        self.L(3, show(a, 7, 8), Transform(x, hl(a.lines[7], GREEN)))
-        self.L(4, FadeIn(c), FadeOut(x))
-        self.L(5, up(safe))
+        self.L(0)
+        self.L(1, FadeIn(c), Create(h := hl(VGroup(*c.lines[0:2]), GREEN)))
+        self.L(2)
+        self.L(3)
+        self.L(4)
+        self.L(5, up(a))
+        self.L(6, up(b))
+        self.L(7)
+        self.L(8, Indicate(h, color=GREEN))
 
 
 class Reuseport(Sec):
     SID = "reuseport"
 
     def body(self):
-        t = title("SO_REUSEPORT: many listeners, one port")
-        a = tm(cmd("./reuse port"), 20)
-        port = box("port", 1.8, 0.8, FG, size=22)
-        ws = VGroup(*[box(f"listener {i}", 2.4, 0.7, PURPLE, size=20, sub=f"worker {i}") for i in (1, 2, 3)]).arrange(DOWN, buff=0.15)
-        dia = VGroup(port, ws).arrange(RIGHT, buff=1.4)
-        uid = chip("all sockets: same effective user ID (no port hijacking)", YELLOW, 20)
-        ver = chip("Linux 3.9+; nginx offers it as an option", BLUE, 20)
-        right = VGroup(dia, uid, ver).arrange(DOWN, buff=0.25)
-        fit(VGroup(a, right).arrange(RIGHT, buff=0.5))
-        reveal(a, 1)
-        arrs = VGroup(*[Arrow(port.get_right(), w.get_left(), buff=0.1, color=DIM, stroke_width=3) for w in ws])
+        t = title("SO_REUSEPORT: sharing a port")
+        p = tm(cmd("./reuse port"), 21)
+        port = box("one port", 2.4, 0.9, YELLOW, size=22)
+        ws = stack(*[box(f"worker {i}", 2.4, 0.75, PURPLE, size=21) for i in (1, 2)], buff=0.25)
+        dia = row(port, ws, buff=2.0)
+        n = row(chip("REUSEADDR: restart", GREEN, 23), chip("REUSEPORT: share", PURPLE, 23), buff=0.6)
+        fit(stack(p, dia, n, buff=0.35))
+        ar = VGroup(*[Arrow(port.get_right(), w.get_left(), buff=0.1, color=DIM, stroke_width=3) for w in ws])
+        hide(p)
         self.add(t)
-        self.L(0, FadeIn(a))
-        self.L(1, show(a, 1, 3), Create(x := hl(a.lines[2], RED)))
-        self.L(2, show(a, 3, 5), Transform(x, hl(VGroup(*a.lines[3:5]), GREEN)))
-        self.L(3, FadeIn(port), LaggedStart(*[GrowArrow(r) for r in arrs], lag_ratio=0.3, run_time=1.2), FadeIn(ws))
-        self.L(4, up(uid))
-        self.L(5, up(ver))
+        self.L(0)
+        self.L(1, FadeIn(p))
+        self.L(2)
+        self.L(3, show(p, 1, 3), Create(h := hl(p.lines[2], RED)))
+        self.L(4, [show(p, 3, 5), Transform(h, hl(VGroup(*p.lines[3:5]), GREEN))])
+        self.L(5, FadeIn(port), [FadeIn(ws), *[GrowArrow(x) for x in ar]])
+        self.L(6)
+        self.L(7, up(n[0]))
+        self.L(8, up(n[1]))
 
 
-# ---------------------------------------------------------------- keepalive
-C_KA = "cd /proc/sys/net && grep -H . ipv4/tcp_keepalive_time ipv4/tcp_keepalive_intvl ipv4/tcp_keepalive_probes"
-
-
-class Keepalive(Sec):
-    SID = "keepalive"
+class Buffers(Sec):
+    SID = "buffers"
 
     def body(self):
-        t = title("Keepalive")
-        idle = chip("an idle TCP connection sends nothing: a vanished peer goes unnoticed", BLUE, 20)
-        so = run("./sockopts")
-        a = tm(["$ ./sockopts"] + so[4:], 19, head=ENV + "  (shortened: buffer lines left out)")
-        b = tm(cmd(C_KA), 17)
-        slow = chip("7200 s + 9 x 75 s = over 2 hours", RED, 20)
-        fast = chip("30 s + 3 x 5 s: about 45 seconds", GREEN, 20)
-        more = chip("also: TCP_USER_TIMEOUT (unacked data), or heartbeats in your protocol", PURPLE, 20)
-        g = VGroup(idle, a, b, VGroup(slow, fast).arrange(RIGHT, buff=0.3), more).arrange(DOWN, buff=0.25)
-        fit(g)
-        reveal(a, 1)
+        t = title("Asking for a bigger buffer")
+        o = cmd("./sockopts")
+        p = tm([o[0], next(l for l in o if "1000000" in l)], 24, SHORT)
+        full = Rectangle(width=10.0, height=0.6, color=DIM, stroke_width=2)
+        got = Rectangle(width=10.0 * 0.425984, height=0.6, color=BLUE, fill_color=BLUE, fill_opacity=0.5, stroke_width=0)
+        got.align_to(full, LEFT)
+        e = T("asked for: 1,000,000 bytes", 22, DIM)
+        n = chip("a wish, not an order", YELLOW, 27)
+        fit(stack(p, e, VGroup(full, got), n, buff=0.5))
+        g1 = T("got", 21, FG).move_to(got)
+        hide(p)
         self.add(t)
-        self.L(0, up(idle))
-        self.L(1, FadeIn(a), show(a, 1, 2), Create(x := hl(a.lines[1], RED)))
-        self.L(2, show(a, 2, 3), Transform(x, hl(a.lines[2], YELLOW)), FadeIn(b))
-        self.L(3, up(slow))
-        self.L(4, show(a, 3, 4), Transform(x, hl(a.lines[3], GREEN)), up(fast))
-        self.L(5, up(more), FadeOut(x))
+        self.L(0)
+        self.L(1)
+        self.L(2, FadeIn(p))
+        self.L(3, FadeIn(e), Create(full))
+        self.L(4, show(p, 1), [GrowFromEdge(got, LEFT), FadeIn(g1)])
+        self.L(5)
+        self.L(6)
+        self.L(7)
+        self.L(8, up(n))
+        self.L(9)
 
 
-C_SYS = "cd /proc/sys/net && grep -H . core/somaxconn ipv4/tcp_max_syn_backlog ipv4/ip_local_port_range ipv4/tcp_fin_timeout"
-
-
-class Sysctls(Sec):
-    SID = "sysctls"
+class Autotune(Sec):
+    SID = "autotune"
 
     def body(self):
-        t = title("System-wide settings")
-        a = tm(cmd(C_SYS), 17)
-        cs = [chip("somaxconn: listen() backlogs above it are silently capped", BLUE, 20),
-              chip("tcp_max_syn_backlog: connections still in the handshake", BLUE, 20),
-              chip("~28 000 ephemeral ports to one destination address and port", YELLOW, 20),
-              chip("tcp_fin_timeout is FIN_WAIT2, not TIME_WAIT (fixed at 60 s)", RED, 20),
-              chip("change with sysctl, with a measured reason, in one place", PURPLE, 20)]
-        fit(VGroup(a, VGroup(*cs).arrange(DOWN, buff=0.14)).arrange(DOWN, buff=0.3))
+        t = title("Linux grows it for you")
+        k = 9.5 / 4416320
+        a = Rectangle(width=131072 * k, height=0.7, color=GREEN, fill_color=GREEN, fill_opacity=0.5, stroke_width=1)
+        b = Rectangle(width=9.5, height=0.7, color=GREEN, fill_color=GREEN, fill_opacity=0.5, stroke_width=1)
+        d = Rectangle(width=425984 * k, height=0.7, color=RED, fill_color=RED, fill_opacity=0.5, stroke_width=1)
+        la = T("left alone: grows when needed", 23, GREEN)
+        ld = T("our own size: stuck", 23, RED)
+        n = chip("don't touch it, unless you've measured a problem", YELLOW, 25)
+        fit(stack(la, b, ld, d, n, buff=0.4))
+        for m in (la, ld, d, a):
+            m.align_to(b, LEFT)
+        a.set_y(b.get_y())
+        vb = T("up to 4.4 million bytes", 22, FG).move_to(b)
+        vd = T("about 0.4 million bytes", 22, FG).next_to(d, RIGHT, buff=0.25)
         self.add(t)
-        self.L(0, FadeIn(a))
-        self.L(1, Create(x := hl(a.lines[1], BLUE)), up(cs[0]))
-        self.L(2, Transform(x, hl(a.lines[2], BLUE)), up(cs[1]))
-        self.L(3, Transform(x, hl(a.lines[3], YELLOW)), up(cs[2]))
-        self.L(4, Transform(x, hl(a.lines[4], RED)), up(cs[3]))
-        self.L(5, FadeOut(x), up(cs[4]))
-
-
-class Mistakes(Sec):
-    SID = "mistakes"
-
-    def body(self):
-        t = title("Common mistakes")
-        items = chips(["one message in several small writes, then a read: write once, or TCP_NODELAY",
-                       "setting SO_RCVBUF / SO_SNDBUF by habit: no auto-tuning, capped by rmem_max",
-                       "SO_REUSEADDR only on the restarted server: set it on every listener",
-                       "SO_REUSEADDR (survive TIME_WAIT) vs SO_REUSEPORT (share a port)",
-                       "keepalive defaults to find a dead peer: two hours; tune it or send heartbeats"], RED, 20)
-        fit(items)
-        self.add(t)
-        self.L(0, 0.3)
-        for i in range(5):
-            self.L(i + 1, up(items[i]))
+        self.L(0)
+        self.L(1, FadeIn(la), FadeIn(a))
+        self.L(2, Transform(a, b, run_time=2.0))
+        self.L(3, FadeIn(vb))
+        self.L(4, FadeIn(ld), GrowFromEdge(d, LEFT))
+        self.L(5, FadeIn(vd))
+        self.L(6)
+        self.L(7)
+        self.L(8, up(n))
 
 
 class Recap(Sec):
     SID = "recap"
 
     def body(self):
-        t = title("Recap")
-        items = chips(["setsockopt(level, option): SOL_SOCKET or IPPROTO_TCP; read it back",
-                       "write, write, read: 41 ms per request;  writev 40 us,  TCP_NODELAY 98 us",
-                       "buffer sizes are doubled and capped; setting them stops auto-tuning",
-                       "SO_REUSEADDR on every listener; SO_REUSEPORT to share a port",
-                       "keepalive: off by default, over two hours by default"], BLUE, 20)
-        nxt = chip("next in networking: net09, zero-copy I/O (sendfile, splice, MSG_ZEROCOPY)", PURPLE, 21)
-        fit(VGroup(items, nxt).arrange(DOWN, buff=0.35))
+        t = title("What to remember")
+        g = stack(*[box(s, 10.5, 0.8, c, size=24) for s, c in (
+            ("write, write, read: two waits, 40 ms", RED),
+            ("send one piece, and TCP_NODELAY for speed", GREEN),
+            ("SO_REUSEADDR on every start", BLUE),
+            ("leave the buffer sizes to the kernel", YELLOW))], buff=0.25)
+        n = T("Next: net 09, sending a file without copying it", 22, DIM)
+        fit(stack(g, n, buff=0.4))
         self.add(t)
-        self.L(0, 0.3)
-        for i in range(5):
-            self.L(i + 1, up(items[i]))
-        self.L(6, up(nxt))
+        self.L(0)
+        self.L(1, up(g[0]))
+        self.L(2)
+        self.L(3, up(g[1]))
+        self.L(4, up(g[2]))
+        self.L(5, up(g[3]))
+        self.L(6)
+        self.L(7, up(n))
