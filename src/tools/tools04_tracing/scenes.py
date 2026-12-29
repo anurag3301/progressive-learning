@@ -1,32 +1,20 @@
-"""tools04 scenes. Every terminal panel is cut from demo/out.txt (the real run of
-demo/run.sh on a small VPS, Ubuntu 24.04, kernel 6.8, as a normal user). Long lines are
-cut and the demo directory is shortened to .../demo/, and the panel head says so."""
-import math
+"""tools04 scenes. Every terminal panel is cut from demo/out.txt (the real run of demo/run.sh on a small
+VPS, Ubuntu 24.04, kernel 6.8, as a normal user). Panels say "shortened" where lines or line ends are
+left out. The bpftrace one-liner is from the bpftrace v0.20.2 tutorial."""
 from pathlib import Path
 
 from manim import (
-    DOWN, LEFT, RIGHT, UP, Create, FadeIn, FadeOut, GrowArrow, GrowFromEdge, Indicate,
-    LaggedStart, Line, Rectangle, Transform, VGroup, Write,
+    DOWN, LEFT, RIGHT, UP, Create, FadeIn, FadeOut, GrowArrow, GrowFromEdge, Indicate, Line, Rectangle,
+    Transform, VGroup, Write,
 )
 
 from kit import (
-    BLUE, DIM, FG, GREEN, PURPLE, RED, YELLOW, Sec, T, arrow, box, chip, code, hl, term,
-    title,
+    BLUE, DIM, FG, GREEN, PURPLE, RED, YELLOW, Sec, T, arrow, box, chip, code, hl, term, title,
 )
 
 ENV = "bash  (small VPS: Ubuntu 24.04, kernel 6.8, normal user)"
-TOP, BOT = 2.55, -2.5
-DEMO = "/home/anurag/progressive-learning/src/tools/tools04_tracing/demo/"
+SHORT = ENV + "  # shortened"
 OUT = Path("demo/out.txt").read_text(encoding="utf-8").splitlines()
-
-
-def fit(g, top=TOP, bottom=BOT, w=13.2):
-    """Scale g to fit between the title and the subtitle zone, centred on x = 0."""
-    s = min(1.0, w / g.width, (top - bottom) / g.height)
-    if s < 1:
-        g.scale(s)
-    g.move_to([0, top - g.height / 2, 0])
-    return g
 
 
 def block(cmd):
@@ -38,563 +26,456 @@ def block(cmd):
             break
         lines.append(l)
     return lines
-
-
-def tidy(lines, width=84):
-    """Shorten the demo path and cut long lines (the panel head must say so)."""
-    res = []
-    for l in lines:
-        l = l.replace(DEMO, ".../demo/")
-        if len(l) > width:
-            l = l[:width - 4] + " ..."
-        res.append(l)
-    return res
-
-
-def tm(lines, size=18, note="", **kw):
-    head = ENV + (f"  ·  {note}" if note else "")
-    return term(lines, size, head=head, **kw)
-
-
-def c_(lines, size=19, head=None):
-    return code(lines, size, head=head, language="c")
-
-
-def sh_(lines, size=20, head=None):
-    return code(lines, size, head=head, language="bash")
-
-
-def reveal(p, upto=0):
-    for ln in p.lines[upto:]:
-        ln.set_opacity(0)
-
-
-def show(p, a, b):
-    return VGroup(*p.lines[a:b]).animate.set_opacity(1)
-
-
-def bullets(items, color=BLUE, size=22):
-    return VGroup(*[chip(s, color, size) for s in items]).arrange(DOWN, buff=0.2, aligned_edge=LEFT)
-
-
 def ns_of(cmd):
     """The ns figure printed by one loop run."""
     line = [l for l in block(cmd) if "getppid calls" in l][0]
     return int(line.split(":")[1].split()[0])
+TOP, BOT = 2.55, -2.5
 
 
-# ---------------------------------------------------------------- intro
+def fit(g, top=TOP, bottom=BOT, w=13.0):
+    """Scale g to fit between the title and the subtitle zone, centred on x = 0."""
+    s = min(1.0, w / g.width, (top - bottom) / g.height)
+    if s < 1:
+        g.scale(s)
+    g.move_to([0, (top + bottom) / 2, 0])
+    return g
+
+
+def up(m, **kw):
+    return FadeIn(m, shift=UP * 0.2, **kw)
+
+
+def stack(*ms, buff=0.4, **kw):
+    return VGroup(*ms).arrange(DOWN, buff=buff, **kw)
+
+
+def row(*ms, buff=0.5, **kw):
+    return VGroup(*ms).arrange(RIGHT, buff=buff, **kw)
+
+
+def hide(panel, start=0):
+    for l in panel.lines[start:]:
+        l.set_opacity(0)
+
+
+def show(panel, a, b=None):
+    return VGroup(*panel.lines[a:b or a + 1]).animate.set_opacity(1)
+
+
+def lines(panel, a, b, color=YELLOW):
+    """Outline lines a..b-1 of a panel."""
+    return hl(VGroup(*panel.lines[a:b]), color)
+
+
+def recap(self, items, nxt):
+    g = stack(*[box(s, 11.0, 0.8, c, size=24) for s, c in items], buff=0.22)
+    n = T(nxt, 22, DIM)
+    fit(stack(g, n, buff=0.35))
+    self.add(title("What to remember"))
+    return g, n
+
+
+def intro(self, num, name, *body, size=56):
+    kick = T(f"SYSTEMS PROGRAMMING  ·  TOOLS  ·  {num}", 20, BLUE, weight="BOLD")
+    big = T(name, size, weight="BOLD")
+    bar = Line(LEFT * 3, RIGHT * 3, color=BLUE, stroke_width=6)
+    fit(stack(kick, big, bar, *body, buff=0.5), top=3.3)
+    return [FadeIn(kick), Write(big, run_time=1.2), FadeIn(bar)]
+
+
+LINES = block("strace -e trace=openat,read ./app slow 2>&1 | head -12")
+READS = "strace -e trace=openat,read ./app slow"
+
+
+def room(w=3.6, h=1.6):
+    """The picture of the video: a program, the counter, and the kernel behind it."""
+    p = box("your program", w, h, GREEN, size=25, sub="in its room", subsize=17)
+    c = Rectangle(width=0.35, height=h + 0.5, color=YELLOW, fill_color=YELLOW, fill_opacity=0.35, stroke_width=2)
+    k = box("the kernel", w, h, PURPLE, size=25, sub="the clerk", subsize=17)
+    return p, c, k
+
+
 class Intro(Sec):
     SID = "intro"
 
     def body(self):
-        kick = T("SYSTEMS PROGRAMMING  ·  TOOLS  ·  04", 20, BLUE, weight="BOLD")
-        big = T("Tracing", 64, weight="BOLD")
-        card = VGroup(kick, big).arrange(DOWN, buff=0.3)
-        bar = Line(LEFT * 3, RIGHT * 3, color=BLUE, stroke_width=6).next_to(card, DOWN, buff=0.3)
-        prev = chip("tools03: Valgrind, ASan and massif", DIM, 20).next_to(bar, DOWN, buff=0.4)
-        q = chip("what is my program doing right now, without changing its code?", YELLOW, 20).next_to(prev, DOWN, buff=0.3)
-        tools = VGroup(*[chip(s, PURPLE, 20) for s in ("strace", "ltrace", "ftrace", "eBPF / bpftrace")]).arrange(RIGHT, buff=0.25)
-        tools.next_to(q, DOWN, buff=0.25)
-        goals = VGroup(*[chip(s, BLUE, 20) for s in ("a real performance bug", "a process tree", "what tracing costs")]).arrange(RIGHT, buff=0.25)
-        goals.next_to(tools, DOWN, buff=0.2)
-        env = T("small VPS  ·  Ubuntu 24.04  ·  kernel 6.8  ·  no root  ·  all output is real", 20, GREEN).next_to(goals, DOWN, buff=0.35)
-        fit(VGroup(card, bar, prev, q, tools, goals, env), top=3.4)
-        self.L(0, [FadeIn(kick, shift=DOWN * 0.2), Write(big, run_time=1.2)], [GrowFromEdge(bar, LEFT), FadeIn(prev)])
-        self.L(1, FadeIn(q, shift=UP * 0.2))
-        self.L(2, LaggedStart(*[FadeIn(c, shift=UP * 0.2) for c in tools], lag_ratio=0.3, run_time=1.5))
-        self.L(3, LaggedStart(*[FadeIn(c, shift=UP * 0.2) for c in goals], lag_ratio=0.3, run_time=1.5))
-        self.L(4, FadeIn(env, shift=UP * 0.2))
+        q = row(chip("why is it slow?", RED, 24), chip("which file does it want?", YELLOW, 24), buff=0.7)
+        s = chip("strace", GREEN, 32)
+        first = intro(self, "04", "Listening to a program", q, s)
+        self.L(0, first)
+        self.L(1, up(q[0]), up(q[1]))
+        self.L(2)
+        self.L(3)
+        self.L(4)
+        self.L(5)
+        self.L(6)
+        self.L(7, up(s))
+        self.L(8)
 
 
-# ---------------------------------------------------------------- the map
-class Map(Sec):
-    SID = "map"
+class Counter(Sec):
+    SID = "counter"
 
     def body(self):
-        t = title("Each tracer watches a boundary")
-        layers = VGroup(box("your code", 4.2, 0.75, GREEN, size=22),
-                        box("libraries (libc)", 4.2, 0.75, BLUE, size=22),
-                        box("kernel", 4.2, 0.75, PURPLE, size=22)).arrange(DOWN, buff=0.75)
-        b1 = Line(layers[0].get_bottom(), layers[1].get_top(), color=DIM, stroke_width=3)
-        b2 = Line(layers[1].get_bottom(), layers[2].get_top(), color=DIM, stroke_width=3)
-        l1 = T("library calls", 18, DIM).next_to(b1, LEFT, buff=0.2)
-        l2 = T("system calls", 18, DIM).next_to(b2, LEFT, buff=0.2)
-        lt = chip("ltrace", YELLOW, 22)
-        st = chip("strace", YELLOW, 22)
-        ft = chip("ftrace: kernel functions and events", PURPLE, 20)
-        bp = chip("eBPF / bpftrace: checked programs, attached anywhere", PURPLE, 20)
-        diag = VGroup(layers, b1, b2, l1, l2)
-        side = VGroup(ft, bp).arrange(DOWN, buff=0.15, aligned_edge=LEFT)
-        who = VGroup(chip("strace, ltrace: normal user, own processes", GREEN, 20),
-                     chip("ftrace, bpftrace: root", RED, 20)).arrange(RIGHT, buff=0.3)
-        fit(VGroup(diag, who).arrange(DOWN, buff=0.4))
-        lt.next_to(b1, RIGHT, buff=0.3)
-        st.next_to(b2, RIGHT, buff=0.3)
-        side.next_to(layers[2], RIGHT, buff=0.3)
-        if side.get_right()[0] > 6.9:
-            side.scale((6.9 - side.get_left()[0]) / side.width).next_to(layers[2], RIGHT, buff=0.3)
+        t = title("The counter")
+        p, c, k = room()
+        r = row(p, c, k, buff=1.9)
+        o = row(*[chip(s, DIM, 22) for s in ("files", "network", "screen")], buff=0.4)
+        st = chip("strace: writes down every question", BLUE, 25)
+        fit(stack(o, r, st, buff=0.55))
+        o.set_x(k.get_x()).align_to([6.6, 0, 0], RIGHT)
+        ct = T("counter", 19, YELLOW).next_to(c, UP, buff=0.12)
+        a = arrow(p, k, how="right")
+        sc = T("system call", 22, FG).next_to(p, RIGHT, buff=0.12).align_to(p, UP)
         self.add(t)
-        self.L(0, FadeIn(diag))
-        self.L(1, FadeIn(lt, shift=LEFT * 0.2), Indicate(b1, color=YELLOW))
-        self.L(2, FadeIn(st, shift=LEFT * 0.2), Indicate(b2, color=YELLOW))
-        self.L(3, FadeIn(ft, shift=LEFT * 0.2))
-        self.L(4, FadeIn(bp, shift=LEFT * 0.2))
-        self.L(5, FadeIn(who, shift=UP * 0.2))
-
-
-# ---------------------------------------------------------------- the program
-APP_A = ['static const char *paths[] = {"/etc/demoapp.conf", "app.conf"};',
-         "",
-         "static int open_config(void) {",
-         "    for (int i = 0; i < 2; i++) {",
-         "        int fd = open(paths[i], O_RDONLY);",
-         "        if (fd >= 0) {",
-         '            printf("config: %s\\n", paths[i]);',
-         "            return fd;",
-         "        }",
-         "    }",
-         "    return -1;",
-         "}"]
-APP_B = ["static long count_slow(int fd) {",
-         "    long lines = 0;",
-         "    char c;",
-         "    while (read(fd, &c, 1) == 1)       // one syscall per byte",
-         "        if (c == '\\n')",
-         "            lines++;",
-         "    return lines;",
-         "}",
-         "static long count_fast(int fd) {",
-         '    FILE *f = fdopen(fd, "r");         // stdio reads 4096 bytes at a time',
-         "    long lines = 0;",
-         "    int c;",
-         "    while ((c = fgetc(f)) != EOF)",
-         "        if (c == '\\n')",
-         "            lines++;",
-         "    fclose(f);",
-         "    return lines;",
-         "}"]
+        self.L(0)
+        self.L(1, FadeIn(p))
+        self.L(2)
+        self.L(3, FadeIn(o))
+        self.L(4, [FadeIn(c), FadeIn(ct)])
+        self.L(5, FadeIn(k))
+        self.L(6, GrowArrow(a))
+        self.L(7, FadeIn(sc))
+        self.L(8, up(st))
+        self.L(9)
 
 
 class App(Sec):
     SID = "app"
 
     def body(self):
-        t = title("The program we trace", "demo/app.c")
-        a = c_(APP_A, 17, head="demo/app.c (excerpt)")
-        b = c_(APP_B, 17, head="demo/app.c (excerpt)")
-        g = VGroup(a, b).arrange(RIGHT, buff=0.35, aligned_edge=UP)
-        fit(g, top=2.3, bottom=-1.0)
-        cfg = chip("run.sh writes app.conf: 200 lines, 3200 bytes", BLUE, 20)
-        run = tm(block("./app slow"), 18)
-        low = VGroup(cfg, run).arrange(RIGHT, buff=0.4)
-        s = min(1.0, 13 / low.width, 1.3 / low.height)
-        low.scale(s).move_to([0, -2.45 + low.height / 2, 0])
-        self.add(t)
-        self.L(0, FadeIn(g, shift=UP * 0.2))
-        self.L(1, Create(x := hl(a.lines[0], YELLOW)))
-        self.L(2, Transform(x, hl(b.lines[3], RED)))
-        self.L(3, Transform(x, hl(VGroup(b.lines[9], b.lines[12]), GREEN)))
-        self.L(4, FadeOut(x), FadeIn(cfg, shift=UP * 0.2))
-        self.L(5, FadeIn(run, shift=UP * 0.2))
-
-
-# ---------------------------------------------------------------- strace -c
-class StraceC(Sec):
-    SID = "strace_c"
-
-    def body(self):
-        t = title("strace -c: count the system calls", "slow mode")
-        lines = block("strace -c ./app slow")
-        p = tm(lines[:8] + ["..."] + lines[-2:], 19, note="middle rows left out")
-        fit(p)
-        reveal(p, 1)
-        n = len(p.lines)
-        verdict = chip("3202 one-byte reads: the bug, found without the source", RED, 22)
-        self.add(t)
-        self.L(0, FadeIn(p), show(p, 1, n))
-        self.L(1, Create(b := hl(p.lines[5], RED)))
-        self.L(2, Indicate(p.lines[5], color=RED))
-        self.L(3, Transform(b, hl(p.lines[n - 1], YELLOW)))
-        verdict.move_to([0, -2.0, 0])
-        self.L(4, FadeOut(b), FadeIn(verdict, shift=UP * 0.2))
-
-
-class StraceLines(Sec):
-    SID = "strace_lines"
-
-    def body(self):
-        t = title("strace: every call, with arguments and result")
-        p = tm(tidy(block("strace -e trace=openat,read ./app slow 2>&1 | head -12"), 78), 18, note="long lines cut")
-        fit(p)
-        reveal(p, 1)
-        q = chip("which config file did it really read?  strace -e trace=openat", GREEN, 21).move_to([0, -2.05, 0])
+        t = title("The program we listen to")
+        p = term(block("./app slow"), 28, head=ENV)
+        k = row(box("slow version", 4.2, 1.1, RED, size=26), box("fast version", 4.2, 1.1, GREEN, size=26), buff=0.8)
+        n = T("same input, same output", 26, DIM)
+        fit(stack(p, k, n, buff=0.6))
+        hide(p)
         self.add(t)
         self.L(0, FadeIn(p))
-        self.L(1, Create(b := hl(p.lines[0], YELLOW)))
-        self.L(2, FadeOut(b), show(p, 1, 5), Create(b2 := hl(p.lines[4], RED)))
-        self.L(3, show(p, 5, 6), Transform(b2, hl(p.lines[5], GREEN)))
-        self.L(4, show(p, 6, 13), Transform(b2, hl(VGroup(*p.lines[6:9]), RED)))
-        self.L(5, FadeOut(b2), FadeOut(p), FadeIn(q, shift=UP * 0.2))
+        self.L(1, show(p, 0))
+        self.L(2, show(p, 1, 3))
+        self.L(3)
+        self.L(4, up(k[0]), up(k[1]))
+        self.L(5)
+        self.L(6, FadeIn(n))
+        self.L(7)
+        self.L(8, Indicate(k[0], color=RED))
 
 
-class StraceFast(Sec):
-    SID = "strace_fast"
-
-    def body(self):
-        t = title("The fix: let stdio buffer", "fast mode")
-        a = tm(block("strace -c -e trace=read ./app fast"), 18)
-        b = tm(tidy(block("strace -T -y -e trace=read ./app fast"), 86), 17, note="paths shortened, long lines cut")
-        fit(a)
-        fit(b)
-        why = chip("stdio asked for 4096 bytes; the 3201 fgetc calls stay in user space", BLUE, 20).move_to([0, -2.0, 0])
-        self.add(t)
-        self.L(0, FadeIn(a), Create(x := hl(a.lines[5], GREEN)))
-        self.L(1, Indicate(a.lines[5], color=GREEN))
-        self.L(2, FadeOut(x), FadeIn(why, shift=UP * 0.2))
-        self.L(3, [FadeOut(a), FadeOut(why)], FadeIn(b), Create(y := hl(b.lines[2], YELLOW)))
-        self.L(4, Transform(y, hl(VGroup(b.lines[2], b.lines[3]), GREEN)))
-
-
-class StraceTips(Sec):
-    SID = "strace_tips"
+class Lines(Sec):
+    SID = "lines"
 
     def body(self):
-        t = title("-Z, -k and -f")
-        z = tm(block("strace -Z ./app fast"), 18)
-        k = tm(tidy(block("strace -k -e trace=openat ./app fast 2>&1 | tail -9")), 17, note="paths shortened")
-        f = tm(tidy(block("strace -f -e trace=execve,openat -o tree.txt sh -c 'cat app.conf | wc -l'; grep -E 'execve|app.conf' tree.txt"), 92),
-               17, note="long lines cut")
-        for p in (z, k, f):
-            fit(p)
-        inl = chip("open_config was inlined into main at -O2", YELLOW, 20).move_to([0, -2.1, 0])
+        t = title("One line per question")
+        p = term(["$ " + READS] + LINES[4:9], 21, head=SHORT + ": the start-up lines left out")
+        fit(p)
+        hide(p)
         self.add(t)
-        self.L(0, FadeIn(z))
-        self.L(1, Create(b := hl(VGroup(z.lines[1], z.lines[2]), RED)))
-        self.L(2, FadeOut(b), FadeOut(z), FadeIn(k), Create(b2 := hl(VGroup(k.lines[1], k.lines[2], k.lines[3]), YELLOW)))
-        self.L(3, Transform(b2, hl(k.lines[3], YELLOW)), FadeIn(inl))
-        self.L(4, [FadeOut(b2), FadeOut(k), FadeOut(inl)], FadeIn(f))
-        self.L(5, Create(b3 := hl(VGroup(*f.lines[2:5]), BLUE)), 0.6, Transform(b3, hl(f.lines[5], GREEN)))
+        self.L(0, FadeIn(p), show(p, 0))
+        self.L(1)
+        self.L(2, show(p, 1))
+        self.L(3, Create(h := hl(p.lines[1], RED)))
+        self.L(4, show(p, 2), Transform(h, hl(p.lines[2], GREEN)))
+        self.L(5)
+        self.L(6)
+        self.L(7, FadeOut(h), show(p, 3, 6))
+        self.L(8)
+        self.L(9, Create(lines(p, 3, 6)))
 
 
-# ---------------------------------------------------------------- how strace works
-class HowStrace(Sec):
-    SID = "how_strace"
+class WhichFile(Sec):
+    SID = "which_file"
 
     def body(self):
-        t = title("How strace works: ptrace stops")
-        cols = VGroup(box("tracee (./app)", 3.0, 0.7, GREEN, size=20), box("kernel", 3.0, 0.7, PURPLE, size=20),
-                      box("strace", 3.0, 0.7, YELLOW, size=20)).arrange(RIGHT, buff=1.4)
-        cols.move_to([0, 2.0, 0])
-        lanes = VGroup(*[Line(c.get_bottom(), [c.get_x(), -1.6, 0], color=DIM, stroke_width=2) for c in cols])
-        x0, x1, x2 = [c.get_x() for c in cols]
-
-        def msg(xa, xb, y, text, color=FG):
-            ar = arrow_xy(xa, xb, y, color)
-            lab = T(text, 16, color).next_to(ar, UP, buff=0.04)
-            return VGroup(ar, lab)
-        steps = [msg(x0, x1, 1.1, "syscall: entry stop", GREEN),
-                 msg(x1, x2, 0.6, "wake strace", PURPLE),
-                 msg(x2, x1, 0.1, "read registers + memory", YELLOW),
-                 msg(x2, x1, -0.4, "continue", YELLOW),
-                 msg(x1, x2, -0.9, "exit stop: wake again", PURPLE)]
-        seize = chip("attach: PTRACE_SEIZE", YELLOW, 20).move_to([0, -2.05, 0])
-        cost = chip("every syscall: two extra trips through the scheduler", RED, 20).move_to([0, -2.05, 0])
-        filt = chip("-e trace=openat only hides lines: still a stop per call", RED, 20).move_to([0, -2.05, 0])
+        t = title("Which file does it really read?")
+        p = term(["$ strace -e trace=openat ./app slow"] + LINES[4:6], 22, head=SHORT + ": openat lines only")
+        k = row(chip("looked here: not found", RED, 24), chip("then here: found", GREEN, 24), buff=0.8)
+        q = T("I changed the settings, and nothing happened!", 28, YELLOW)
+        fit(stack(q, p, k, buff=0.75))
+        hide(p)
         self.add(t)
-        self.L(0, FadeIn(cols), Create(lanes))
-        self.L(1, FadeIn(seize, shift=UP * 0.2))
-        self.L(2, FadeIn(steps[0]))
-        self.L(3, LaggedStart(*[FadeIn(s) for s in steps[1:4]], lag_ratio=0.5, run_time=2.4))
-        self.L(4, FadeIn(steps[4]), [FadeOut(seize), FadeIn(cost)])
-        self.L(5, FadeOut(cost), FadeIn(filt))
+        self.L(0)
+        self.L(1, FadeIn(q))
+        self.L(2)
+        self.L(3)
+        self.L(4)
+        self.L(5, FadeIn(p), show(p, 0))
+        self.L(6, show(p, 1, 3))
+        self.L(7, up(k[0]), up(k[1]))
+        self.L(8)
+        self.L(9)
 
 
-def arrow_xy(xa, xb, y, color):
-    from manim import Arrow
-    return Arrow([xa, y, 0], [xb, y, 0], buff=0.08, color=color, stroke_width=4, max_tip_length_to_length_ratio=0.08)
+class OneByte(Sec):
+    SID = "one_byte"
+
+    def body(self):
+        t = title("One letter at a time")
+        p = term(LINES[6:9], 24, head="strace output  # shortened")
+        home, shop = box("home", 3.0, 1.2, GREEN, size=26), box("shop", 3.0, 1.2, PURPLE, size=26)
+        r = row(home, shop, buff=5.0)
+        n = chip("the walking takes all day", RED, 26)
+        fit(stack(p, r, n, buff=0.6))
+        a = arrow(home, shop, how="right").shift(UP * 0.25)
+        b = arrow(shop, home, how="right").shift(DOWN * 0.25)
+        e = T("one egg", 20, YELLOW).next_to(b, DOWN, buff=0.08)
+        hide(p)
+        self.add(t)
+        self.L(0, FadeIn(p))
+        self.L(1, show(p, 0))
+        self.L(2, show(p, 1), show(p, 2))
+        self.L(3)
+        self.L(4, [FadeIn(home), FadeIn(shop)])
+        self.L(5, GrowArrow(a))
+        self.L(6, GrowArrow(b), FadeIn(e))
+        self.L(7, Indicate(a, color=RED))
+        self.L(8)
+        self.L(9, up(n))
+        self.L(10)
 
 
-# ---------------------------------------------------------------- overhead
-def log_bars(rows, width=7.0):
-    """rows: [(label, ns, color)] -> horizontal bars, length on a log scale (100 ns .. 1 ms)."""
-    g = VGroup()
-    for lab, ns, col in rows:
-        L = max(0.15, width * (math.log10(ns) - 2) / 4)
-        r = Rectangle(width=L, height=0.42, stroke_width=0, fill_color=col, fill_opacity=0.85)
-        name = T(lab, 18, FG, mono=True)
-        val = T(f"{ns} ns", 20, col, mono=True)
-        g.add(VGroup(name, r, val))
-    names = VGroup(*[row[0] for row in g])
-    names.arrange(DOWN, buff=0.42, aligned_edge=RIGHT)
-    for row in g:
-        row[1].next_to(row[0], RIGHT, buff=0.3)
-        row[1].align_to(names.get_right() + RIGHT * 0.3, LEFT)
-        row[2].next_to(row[1], RIGHT, buff=0.2)
-    return g
+class Count(Sec):
+    SID = "count"
+
+    def body(self):
+        t = title("Just count them: strace -c")
+        b = block("strace -c ./app slow")
+        i = next(k for k, l in enumerate(b) if l.startswith("% time"))
+        p = term([b[0]] + b[i:i + 5] + ["..."] + b[-1:], 23, head=SHORT)
+        fit(p)
+        hide(p)
+        self.add(t)
+        self.L(0)
+        self.L(1, FadeIn(p))
+        self.L(2, show(p, 0), show(p, 1, 8))
+        self.L(3, Create(h := hl(p.lines[3], RED)))
+        self.L(4)
+        self.L(5)
+        self.L(6, Transform(h, hl(p.lines[7])))
+        self.L(7)
+        self.L(8, Transform(h, hl(p.lines[3], RED)))
+        self.L(9)
+
+
+class Fast(Sec):
+    SID = "fast"
+
+    def body(self):
+        t = title("Bring a basket")
+        c = code(["static long count_fast(int fd) {", '    FILE *f = fdopen(fd, "r");', "    ...",
+                  "    while ((c = fgetc(f)) != EOF)"], 22, head="demo/app.c  (shortened)", language="c")
+        b = block("strace -c -e trace=read ./app fast")
+        i = next(k for k, l in enumerate(b) if l.startswith("% time"))
+        p = term([b[0]] + b[i:i + 3], 22, head=SHORT)
+        n = row(chip("slow: 3202 reads", RED, 25), chip("fast: 3 reads", GREEN, 25), buff=0.8)
+        fit(stack(c, p, n, buff=0.4))
+        self.add(t)
+        self.L(0, FadeIn(c))
+        self.L(1, Create(h := hl(c.lines[1], GREEN)))
+        self.L(2)
+        self.L(3, Transform(h, hl(c.lines[3])))
+        self.L(4, FadeOut(h), FadeIn(p))
+        self.L(5, Create(h := hl(p.lines[3], GREEN)))
+        self.L(6)
+        self.L(7)
+        self.L(8, up(n))
+        self.L(9, FadeOut(h))
+        self.L(10)
+
+
+class Ltrace(Sec):
+    SID = "ltrace"
+
+    def body(self):
+        t = title("Inside the room: ltrace")
+        b = block("ltrace -c ./app fast")
+        i = next(k for k, l in enumerate(b) if l.startswith("% time"))
+        p = term([b[0]] + b[i:i + 4], 23, head=SHORT)
+        k = row(box("ltrace", 4.6, 1.1, GREEN, size=26, sub="calls to libraries", subsize=18),
+                box("strace", 4.6, 1.1, PURPLE, size=26, sub="calls to the kernel", subsize=18), buff=0.8)
+        fit(stack(k, p, buff=0.8))
+        self.add(t)
+        self.L(0)
+        self.L(1, FadeIn(k[1]))
+        self.L(2)
+        self.L(3)
+        self.L(4, FadeIn(k[0]))
+        self.L(5)
+        self.L(6, FadeIn(p), Create(hl(p.lines[3], GREEN)))
+        self.L(7)
+        self.L(8)
+        self.L(9)
+
+
+class How(Sec):
+    SID = "how"
+
+    def body(self):
+        t = title("Two stops for every question")
+        s = [box("question", 2.6, 1.0, GREEN, size=23), box("stop", 1.9, 1.0, RED, size=25),
+             box("the work", 2.6, 1.0, PURPLE, size=23), box("stop", 1.9, 1.0, RED, size=25),
+             box("answer", 2.6, 1.0, GREEN, size=23)]
+        r = row(*s, buff=0.45)
+        st = box("strace", 6.4, 1.0, YELLOW, size=26, sub="has a look, writes it down", subsize=17)
+        fit(stack(r, st, buff=1.4))
+        a = [arrow(s[i], s[i + 1], how="right") for i in range(4)]
+        d1 = arrow(s[1], st, RED, how="down")
+        d1.put_start_and_end_on(s[1].get_bottom() + DOWN * 0.1, [s[1].get_x(), st.get_top()[1] + 0.1, 0])
+        d2 = d1.copy().set_x(s[3].get_x())
+        self.add(t)
+        self.L(0)
+        self.L(1, FadeIn(st))
+        self.L(2, FadeIn(s[0]), [GrowArrow(a[0]), FadeIn(s[1])])
+        self.L(3, GrowArrow(d1))
+        self.L(4, Indicate(st, color=YELLOW))
+        self.L(5, [GrowArrow(a[1]), FadeIn(s[2])])
+        self.L(6, [GrowArrow(a[2]), FadeIn(s[3])], GrowArrow(d2))
+        self.L(7, [GrowArrow(a[3]), FadeIn(s[4])])
+        self.L(8)
+
+
+def ns_bars(rows, y0=1.9, gap=1.05):
+    """rows: (label, ns, color); returns [(label, bar, value)], length proportional to ns."""
+    res, top = [], max(r[1] for r in rows)
+    for i, (s, ns, c) in enumerate(rows):
+        r = Rectangle(width=max(0.06, 7.0 * ns / top), height=0.7, color=c, fill_color=c, fill_opacity=0.6, stroke_width=2)
+        r.move_to([-2.9 + r.width / 2, y0 - i * gap, 0])
+        res.append((T(s, 24, FG).next_to([-2.9, r.get_y(), 0], LEFT, buff=0.3), r,
+                    T(f"{ns:,} ns", 24, c, weight="BOLD").next_to(r, RIGHT, buff=0.2)))
+    return res
+
+
+NATIVE = ns_of("./app loop 200000")
+TRACED = ns_of("strace -o /dev/null -e trace=openat ./app loop 20000")
+FILTER = ns_of("strace -f -o /dev/null --seccomp-bpf -e trace=openat ./app loop 200000")
+BEST = "time per call, best of 3, measured on a small VPS"
 
 
 class Overhead(Sec):
     SID = "overhead"
 
     def body(self):
-        t = title("What a tracer costs", "./app loop: getppid per call, best of 3, measured on a small VPS")
-        rows = [("no tracer", ns_of("./app loop 200000"), GREEN),
-                ("strace -e trace=openat", ns_of("strace -o /dev/null -e trace=openat ./app loop 20000"), RED),
-                ("  + --seccomp-bpf (no -f)", ns_of("strace -o /dev/null --seccomp-bpf -e trace=openat ./app loop 20000"), RED),
-                ("  + -f --seccomp-bpf", ns_of("strace -f -o /dev/null --seccomp-bpf -e trace=openat ./app loop 200000"), GREEN)]
-        bars = log_bars(rows)
-        axis = T("bar length: log scale, 100 ns to 1 ms", 16, DIM)
-        warn = T(block("strace -o /dev/null --seccomp-bpf -e trace=openat ./app loop 20000")[1], 17, YELLOW, mono=True)
-        g = VGroup(bars, axis, warn).arrange(DOWN, buff=0.35)
-        fit(g)
-        warn.set_opacity(0)
-        vary = chip("varies run to run; the 100x gap does not", DIM, 20)
+        t = title("What does listening cost?")
+        b = ns_bars([("without strace", NATIVE, GREEN), ("with strace", TRACED, RED)])
+        cap = T(BEST, 18, DIM).move_to([0, -0.1, 0])
+        n = chip("100 times slower", RED, 28).move_to([0, -1.0, 0])
+        w = T("don't trust timings taken under strace", 25, YELLOW).move_to([0, -1.95, 0])
         self.add(t)
-        self.L(0, FadeIn(axis))
-        self.L(1, FadeIn(bars[0]))
-        self.L(2, FadeIn(bars[1]))
-        self.L(3, FadeIn(bars[2]), warn.animate.set_opacity(1))
-        self.L(4, FadeIn(bars[3]), Indicate(bars[3][2], color=GREEN))
-        vary.next_to(g, DOWN, buff=0.25)
-        if vary.get_bottom()[1] < -2.5:
-            vary.move_to([4.2, 2.1, 0])
-        self.L(5, FadeIn(vary))
+        self.L(0)
+        self.L(1, FadeIn(cap))
+        self.L(2, [FadeIn(x) for x in b[0]])
+        self.L(3, FadeIn(b[1][0]), [GrowFromEdge(b[1][1], LEFT), FadeIn(b[1][2])])
+        self.L(4, up(n))
+        self.L(5)
+        self.L(6)
+        self.L(7)
+        self.L(8, FadeIn(w))
+        self.L(9)
 
 
-class Seccomp(Sec):
-    SID = "seccomp"
+class Filter(Sec):
+    SID = "filter"
 
     def body(self):
-        t = title("--seccomp-bpf: the kernel filters the stops")
-        sc = box("every system call", 3.4, 0.75, GREEN, size=21)
-        fl = box("strace's seccomp filter", 3.6, 0.9, PURPLE, size=21, sub="classic BPF, runs in the kernel")
-        stop = box("openat: stop, tell strace", 3.8, 0.75, RED, size=20)
-        go = box("anything else: continue", 3.8, 0.75, GREEN, size=20)
-        outs = VGroup(stop, go).arrange(RIGHT, buff=0.8)
-        g = VGroup(sc, fl, outs).arrange(DOWN, buff=0.7)
-        idea = chip("first BPF sighting: a tiny checked program in the kernel decides", YELLOW, 21)
-        fit(VGroup(g, idea).arrange(DOWN, buff=0.45))
-        a1 = arrow(sc, fl, how="down")
-        a2 = arrow(fl, stop, how="down")
-        a3 = arrow(fl, go, how="down")
-        self.add(t)
-        self.L(0, FadeIn(sc))
-        self.L(1, GrowArrow(a1), FadeIn(fl))
-        self.L(2, GrowArrow(a2), FadeIn(stop), GrowArrow(a3), FadeIn(go))
-        self.L(3, Indicate(go, color=GREEN))
-        self.L(4, FadeIn(idea, shift=UP * 0.2))
+        t = title("A note for the clerk")
+        nt = chip("the note: only call me for open", YELLOW, 27).move_to([0, 2.0, 0])
+        b = ns_bars([("without strace", NATIVE, GREEN), ("with strace", TRACED, RED), ("with the note", FILTER, GREEN)], 1.05, 0.95)
+        cap = T(BEST, 18, DIM).move_to([0, -1.55, 0])
+        c = T("strace -f --seccomp-bpf -e trace=openat ./app loop", 22, FG, mono=True).move_to([0, -2.15, 0])
+        self.add(t, *[x for r in b[:2] for x in r], cap)
+        self.L(0)
+        self.L(1)
+        self.L(2, Indicate(b[1][1], color=YELLOW))
+        self.L(3)
+        self.L(4)
+        self.L(5, up(nt))
+        self.L(6)
+        self.L(7, FadeIn(c))
+        self.L(8, [FadeIn(x) for x in b[2]])
+        self.L(9)
 
 
-# ---------------------------------------------------------------- ltrace
-class Ltrace(Sec):
-    SID = "ltrace"
-
-    def body(self):
-        t = title("ltrace: library calls")
-        a = tm(block("ltrace -c ./app fast"), 18)
-        b = tm(block("ltrace -e fdopen+fgetc ./app fast 2>&1 | head -4"), 18)
-        fit(a)
-        fit(b)
-        sys = chip("ltrace -S: system calls in the same trace", BLUE, 21).move_to([0, -2.0, 0])
-        cheap = chip("3201 calls, but cheap ones: no trip into the kernel", GREEN, 21).move_to([0, -2.0, 0])
-        self.add(t)
-        self.L(0, FadeIn(a))
-        self.L(1, Create(x := hl(a.lines[5], YELLOW)))
-        self.L(2, Transform(x, hl(a.lines[6], BLUE)))
-        self.L(3, [FadeOut(a), FadeOut(x)], FadeIn(b), Create(y := hl(VGroup(*b.lines[2:5]), YELLOW)))
-        self.L(4, FadeIn(cheap, shift=UP * 0.2))
-        self.L(5, FadeOut(cheap), FadeIn(sys, shift=UP * 0.2))
-
-
-class HowLtrace(Sec):
-    SID = "how_ltrace"
-
-    def body(self):
-        t = title("How ltrace works: breakpoints")
-        app = box("main: call fgetc", 3.2, 0.75, GREEN, size=20)
-        plt = box("fgetc@plt", 2.8, 0.75, RED, size=20, sub="breakpoint (int3)")
-        lib = box("libc: fgetc", 2.8, 0.75, BLUE, size=20)
-        row = VGroup(app, plt, lib).arrange(RIGHT, buff=0.9)
-        lt = box("ltrace", 2.6, 0.7, YELLOW, size=20)
-        g = VGroup(row, lt).arrange(DOWN, buff=1.0)
-        ns = ns_of("ltrace -o /dev/null ./app loop 2000")
-        native = ns_of("./app loop 200000")
-        bars = log_bars([("no tracer", native, GREEN), ("ltrace", ns, RED)])
-        lab = T("getppid per call, best of 3, measured on a small VPS (log scale)", 16, DIM)
-        low = VGroup(bars, lab).arrange(DOWN, buff=0.2)
-        use = chip("use ltrace to understand behaviour, never to time it", YELLOW, 21)
-        fit(VGroup(g, low, use).arrange(DOWN, buff=0.4))
-        a1 = arrow(app, plt)
-        a2 = arrow(plt, lib)
-        a3 = arrow(plt, lt, how="down")
-        self.add(t)
-        self.L(0, FadeIn(app), FadeIn(lib))
-        self.L(1, FadeIn(plt), GrowArrow(a1), GrowArrow(a2))
-        self.L(2, FadeIn(lt), GrowArrow(a3), Indicate(plt, color=RED))
-        self.L(3, FadeIn(low))
-        self.L(4, FadeIn(use, shift=UP * 0.2))
-
-
-# ---------------------------------------------------------------- attach
-class Attach(Sec):
-    SID = "attach"
-
-    def body(self):
-        t = title("strace -p: attaching to a running process")
-        a = tm(block("./app wait & sleep 0.3; strace -p $!; wait") + block("cat /proc/sys/kernel/yama/ptrace_scope"), 18)
-        fit(a)
-        reveal(a, 1)
-        yama = chip("Yama ptrace_scope 1: ptrace only your own descendants", YELLOW, 21)
-        ways = chip("strace -p needs root, CAP_SYS_PTRACE or scope 0; strace ./prog always works", GREEN, 20)
-        low = VGroup(yama, ways).arrange(DOWN, buff=0.2).move_to([0, -1.7, 0])
-        self.add(t)
-        self.L(0, FadeIn(a))
-        self.L(1, Indicate(a.lines[0], color=YELLOW))
-        self.L(2, show(a, 1, 4), Create(b := hl(a.lines[1], RED)))
-        self.L(3, show(a, 4, 6), Transform(b, hl(a.lines[5], YELLOW)), FadeIn(yama, shift=UP * 0.2))
-        self.L(4, FadeIn(ways, shift=UP * 0.2))
-
-
-# ---------------------------------------------------------------- ftrace
-FT = ["cd /sys/kernel/tracing",
-      "cat available_tracers",
-      "echo function_graph > current_tracer",
-      "echo do_sys_openat2 > set_graph_function",
-      "echo 1 > tracing_on",
-      "cat trace_pipe",
-      "echo nop > current_tracer",
-      "echo 1 > events/syscalls/sys_enter_openat/enable"]
-
-
-class Ftrace(Sec):
-    SID = "ftrace"
-
-    def body(self):
-        t = title("ftrace: the kernel's built-in tracer")
-        a = tm(block("ls /sys/kernel/tracing"), 18)
-        b = sh_(FT, 19, head="as root (hand-written, not run here: no root on this VPS)")
-        g = VGroup(a, b).arrange(DOWN, buff=0.35)
-        fit(g)
-        self.add(t)
-        self.L(0, 0.4)
-        self.L(1, FadeIn(a), Create(x := hl(a.lines[1], RED)))
-        self.L(2, FadeOut(x), FadeIn(b), Create(y := hl(VGroup(b.lines[1], b.lines[2]), YELLOW)))
-        self.L(3, Indicate(b.lines[2], color=YELLOW))
-        self.L(4, Transform(y, hl(VGroup(b.lines[3], b.lines[5]), BLUE)))
-        self.L(5, Transform(y, hl(b.lines[7], GREEN)))
-
-
-class FtraceHow(Sec):
-    SID = "ftrace_how"
-
-    def body(self):
-        t = title("Why ftrace is cheap when it is off")
-        def fn(state, color):
-            return code(["some_kernel_function:", f"    {state}", "    push   %rbp", "    ..."], 19, language="text",
-                        head=None)
-        a = fn("call   <tracing hook>", YELLOW)
-        b = fn("nop                     # 5-byte no-op", GREEN)
-        c = fn("call   <tracer>         # patched back in", RED)
-        la = T("compiled", 20, YELLOW)
-        lb = T("at boot", 20, GREEN)
-        lc = T("tracing enabled", 20, RED)
-        cols = VGroup(*[VGroup(l, x).arrange(DOWN, buff=0.15) for l, x in ((la, a), (lb, b), (lc, c))]).arrange(RIGHT, buff=0.4)
-        src = T("per docs.kernel.org/trace/ftrace.html (dynamic ftrace); simplified", 16, DIM)
-        cmd = sh_(["trace-cmd record -p function_graph -g do_sys_openat2 ./app fast",
-                   "trace-cmd report | head"], 19, head="trace-cmd (hand-written, not run here)")
-        err = chip("trace-cmd here: Permission denied, reading /sys/kernel/tracing/available_events (test run)", RED, 18)
-        fit(VGroup(cols, src, cmd, err).arrange(DOWN, buff=0.3))
-        self.add(t)
-        self.L(0, 0.4)
-        self.L(1, FadeIn(VGroup(la, a)))
-        self.L(2, FadeIn(VGroup(lb, b)), FadeIn(src))
-        self.L(3, FadeIn(VGroup(lc, c)))
-        self.L(4, FadeIn(cmd, shift=UP * 0.2))
-        self.L(5, FadeIn(err, shift=UP * 0.2))
-
-
-# ---------------------------------------------------------------- eBPF
 class Ebpf(Sec):
     SID = "ebpf"
 
     def body(self):
-        t = title("eBPF: checked programs inside the kernel")
-        steps = VGroup(box("script", 2.0, 0.8, BLUE, size=20, sub="bpftrace, C"),
-                       box("BPF bytecode", 2.3, 0.8, BLUE, size=20),
-                       box("bpf() syscall", 2.3, 0.8, PURPLE, size=20),
-                       box("verifier", 2.0, 0.8, YELLOW, size=20, sub="safe, finishes"),
-                       box("JIT", 1.6, 0.8, GREEN, size=20, sub="native code")).arrange(RIGHT, buff=0.45)
-        hooks = VGroup(*[chip(s, PURPLE, 20) for s in ("tracepoints", "kprobes: kernel functions", "uprobes: user functions")]).arrange(RIGHT, buff=0.3)
-        maps = chip("maps: hash tables and arrays in the kernel, read by user space", GREEN, 20)
-        sysctl = tm(block("cat /proc/sys/kernel/unprivileged_bpf_disabled"), 18)
-        fit(VGroup(steps, hooks, maps, sysctl).arrange(DOWN, buff=0.4))
-        arrs = VGroup(*[arrow(steps[k], steps[k + 1]) for k in range(4)])
+        t = title("eBPF: small programs inside the kernel")
+        s = [box("tiny program", 3.2, 1.2, BLUE, size=24), box("the check", 3.2, 1.2, YELLOW, size=24, sub="safe? does it finish?", subsize=16),
+             box("inside the kernel", 3.6, 1.2, GREEN, size=24)]
+        r = row(*s, buff=1.1)
+        n = chip("eBPF", PURPLE, 34)
+        fit(stack(n, r, buff=0.9))
+        a = [arrow(s[0], s[1], how="right"), arrow(s[1], s[2], how="right")]
         self.add(t)
-        self.L(0, FadeIn(steps[0]))
-        self.L(1, LaggedStart(GrowArrow(arrs[0]), FadeIn(steps[1]), GrowArrow(arrs[1]), FadeIn(steps[2]), lag_ratio=0.4, run_time=2))
-        self.L(2, LaggedStart(GrowArrow(arrs[2]), FadeIn(steps[3]), GrowArrow(arrs[3]), FadeIn(steps[4]), lag_ratio=0.4, run_time=2))
-        self.L(3, LaggedStart(*[FadeIn(h, shift=UP * 0.2) for h in hooks], lag_ratio=0.3, run_time=1.5))
-        self.L(4, FadeIn(maps, shift=UP * 0.2))
-        self.L(5, FadeIn(sysctl, shift=UP * 0.2))
+        self.L(0)
+        self.L(1, FadeIn(s[0]))
+        self.L(2)
+        self.L(3, up(n))
+        self.L(4)
+        self.L(5)
+        self.L(6, GrowArrow(a[0]), FadeIn(s[1]))
+        self.L(7)
+        self.L(8, GrowArrow(a[1]), FadeIn(s[2]))
+        self.L(9)
 
 
 class Bpftrace(Sec):
     SID = "bpftrace"
 
     def body(self):
-        t = title("bpftrace: one line, every openat on the system")
-        one = code(["tracepoint:syscalls:sys_enter_openat",
-                    '    { printf("%s %s\\n", comm, str(args.filename)); }'], 21, language="text",
-                   head="from the bpftrace v0.20.2 one-liner tutorial (split over two lines)")
-        err = tm(tidy(block("bpftrace -e 'tracepoint:syscalls:sys_enter_openat { printf(\"%s %s\\n\", comm, str(args.filename)); }'")),
-                 17, note="long line cut")
-        cnt = code(["bpftrace -e 'tracepoint:raw_syscalls:sys_enter { @[comm] = count(); }'"], 19, language="text",
-                   head="also from the tutorial: count syscalls per process name (not run here)")
-        all_ = chip("every process on the machine, none of them stopped", GREEN, 20)
-        g = VGroup(one, all_, err, cnt).arrange(DOWN, buff=0.35)
-        fit(g)
+        t = title("Listen to the whole machine")
+        c = code(["tracepoint:syscalls:sys_enter_openat", '{ printf("%s %s\\n", comm, str(args.filename)); }'], 23,
+                 head="bpftrace -e '...'  (from its tutorial, split over two lines)", language="text")
+        k = row(chip("strace: one program", BLUE, 24), chip("bpftrace: everybody", GREEN, 24), buff=0.8)
+        p = term(["$ bpftrace -e '...'"] + [l for l in OUT if l.startswith("ERROR: bpftrace")], 21, head=SHORT)
+        fit(stack(c, k, p, buff=0.6))
         self.add(t)
-        self.L(0, 0.4)
-        self.L(1, FadeIn(one), Create(x := hl(one.lines[0], PURPLE)))
-        self.L(2, Transform(x, hl(one.lines[1], YELLOW)))
-        self.L(3, FadeOut(x), FadeIn(all_, shift=UP * 0.2))
-        self.L(4, FadeIn(err, shift=UP * 0.2), Create(y := hl(err.lines[1], RED)))
-        self.L(5, FadeOut(y), FadeIn(cnt, shift=UP * 0.2))
+        self.L(0)
+        self.L(1, FadeIn(c))
+        self.L(2, Create(h := hl(c.lines[0])), Transform(h, hl(c.lines[1])))
+        self.L(3, FadeOut(h))
+        self.L(4, up(k[0]), up(k[1]))
+        self.L(5)
+        self.L(6, FadeIn(p))
+        self.L(7, Create(hl(p.lines[1], RED)))
+        self.L(8)
+        self.L(9)
 
 
-# ---------------------------------------------------------------- choosing, recap
 class Choose(Sec):
     SID = "choose"
 
     def body(self):
-        t = title("Which tool, when?")
-        items = bullets(["odd behaviour, no source: strace -f -e trace=... -Z",
-                         "too slow, too many calls: strace -c, then ltrace -c",
-                         "must not slow down: strace -f --seccomp-bpf, or bpftrace (root)",
-                         "whole system or the kernel itself: ftrace or bpftrace (root)",
-                         "never trust timings taken under ptrace"], BLUE)
-        items[-1][0].set_stroke(RED)
-        fit(items)
+        t = title("Which one do you reach for?")
+        g = stack(*[box(s, 11.0, 0.8, c, size=24) for s, c in (
+            ("one program is odd: strace", BLUE), ("it's slow: strace -c", GREEN),
+            ("busy machine, or who is it?: bpftrace", PURPLE))], buff=0.22)
+        p = term([l for l in OUT if l.startswith("strace: attach")], 21, head="strace -p on a running program")
+        fit(stack(g, p, buff=0.45))
         self.add(t)
-        self.L(0, 0.4)
-        for k in range(5):
-            self.L(k + 1, FadeIn(items[k], shift=UP * 0.2))
+        self.L(0)
+        self.L(1, up(g[0]))
+        self.L(2)
+        self.L(3)
+        self.L(4, up(g[1]))
+        self.L(5, up(g[2]))
+        self.L(6)
+        self.L(7, FadeIn(p))
+        self.L(8, Create(h := hl(p.lines[0], RED)))
+        self.L(9, FadeOut(h))
 
 
 class Recap(Sec):
     SID = "recap"
 
     def body(self):
-        t = title("Recap")
-        items = bullets(["ltrace: library calls · strace: syscalls · ftrace, eBPF: the kernel",
-                         "strace -c: 3202 one-byte reads; stdio cut them to 3",
-                         "ptrace stops: ~100x here (strace), ~1000x (ltrace)",
-                         "-f --seccomp-bpf: stops only on traced calls, native speed",
-                         "ftrace patches nops; bpftrace compiles verified BPF; both need root"], BLUE)
-        nxt = chip("next: tools05, fuzzing with libFuzzer", GREEN, 22)
-        fit(VGroup(items, nxt).arrange(DOWN, buff=0.4))
-        self.add(t)
-        for k in range(5):
-            self.L(k, FadeIn(items[k], shift=UP * 0.2))
-        self.L(5, FadeIn(nxt, shift=UP * 0.2))
+        g, n = recap(self, (("a program has to ask the kernel", PURPLE), ("strace writes down every question", BLUE),
+                            ("strace -c counts them", GREEN), ("listening is slow: a quick look only", RED),
+                            ("the whole machine: eBPF and bpftrace", YELLOW)), "Next: tools 05, fuzzing")
+        self.L(0)
+        for i in range(5):
+            self.L(i + 1, up(g[i]))
+        self.L(6)
+        self.L(7)
+        self.L(8, up(n))

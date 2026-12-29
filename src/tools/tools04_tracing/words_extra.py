@@ -35,3 +35,6 @@ EXTRA = [
     (r"\bVPS\b", "V P S"),
     (r"\blibFuzzer\b", "lib fuzzer"),
 ]
+EXTRA += [(r"\bStrace\b", "S trace"), (r"\bdash c\b", "dash C"), (r"\bapp dot conf\b", "app dot conf"),
+          (r"\betc folder\b", "E T C folder"), (r"\bAn o\b", "An O"), (r"\breads a p\b", "reads a P"),
+          (r"\bthen a t\b", "then a T")]
