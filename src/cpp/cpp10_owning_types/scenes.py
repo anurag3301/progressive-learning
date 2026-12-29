@@ -1,759 +1,532 @@
-"""cpp10 scenes. Terminal text is copied from real runs of demo/run.sh on a
-small VPS (Ubuntu 24.04, g++ 13.3, libstdc++ 13, strace 6.8). Source excerpts
-are from demo/ and from the installed libstdc++ 13 headers and man pages.
-Shortened output says so in the panel head."""
+"""cpp10 scenes. Terminal panels are read from demo/out.txt (the real run of demo/run.sh on a small
+VPS: Ubuntu 24.04, g++ 13.3); code panels are excerpts read from the demo files."""
+from pathlib import Path
+
 from manim import (
-    DOWN, LEFT, RIGHT, UP, Create, FadeIn, FadeOut, GrowArrow, GrowFromEdge,
-    Indicate, LaggedStart, Line, Transform, VGroup, Write,
+    DOWN, LEFT, RIGHT, UP, Create, FadeIn, FadeOut, GrowArrow, GrowFromEdge, Indicate, LaggedStart,
+    Line, Rectangle, Transform, VGroup, Write,
 )
 
 from kit import (
-    BLUE, DIM, FG, GREEN, PURPLE, RED, YELLOW, Sec, T, arrow, box, cells, chip,
-    code, hl, term, title,
+    BLUE, DIM, FG, GREEN, PANEL, PURPLE, RED, YELLOW, Sec, T, arrow, box, chip, code, hl, term, title,
 )
 
-ENV = "bash  (small VPS: Ubuntu 24.04, g++ 13.3, libstdc++ 13)"
-BOTTOM = -2.5
+ENV = "bash  (small VPS: Ubuntu 24.04, g++ 13.3)"
+SHORT = ENV + "  # shortened"
+TOP, BOT = 2.55, -2.5
+OUT = Path("demo/out.txt").read_text(encoding="utf-8").splitlines()
 
 
-def fit(g, t=None, buff=0.3, w=13.2, bottom=BOTTOM):
-    """Scale g to fit between the title (or y=3.3) and y=bottom, then place it
-    under the title, centred."""
-    if g.width > w:
-        g.scale_to_fit_width(w)
-    top = (t.get_bottom()[1] - buff) if t is not None else 3.3
-    if g.height > top - bottom:
-        g.scale_to_fit_height(top - bottom)
-    g.move_to([0, top - g.height / 2, 0])
+def fit(g, top=TOP, bottom=BOT, w=13.0):
+    """Scale g to fit between the title and the subtitle zone, centred on x = 0."""
+    s = min(1.0, w / g.width, (top - bottom) / g.height)
+    if s < 1:
+        g.scale(s)
+    g.move_to([0, (top + bottom) / 2, 0])
     return g
 
 
-def reveal(tm, upto):
-    for ln in tm.lines[upto:]:
-        ln.set_opacity(0)
+def out(a, b=None, start=0):
+    """Real lines of demo/out.txt, from the one containing a to the next one containing b."""
+    i = next(k for k in range(start, len(OUT)) if a in OUT[k])
+    j = i if b is None else next(k for k in range(i, len(OUT)) if b in OUT[k])
+    return OUT[i:j + 1]
 
 
-def show(tm, a, b):
-    return VGroup(*tm.lines[a:b]).animate.set_opacity(1)
+def part(name, a, b=None, dedent=0):
+    """Lines of a demo file from the first one containing a to the next one containing b."""
+    ls = Path("demo/" + name).read_text(encoding="utf-8").splitlines()
+    i = next(k for k, l in enumerate(ls) if a in l)
+    j = i if b is None else next(k for k in range(i, len(ls)) if b in ls[k])
+    return [l[dedent:] for l in ls[i:j + 1]]
 
 
-def swap(b, new):
-    return Transform(b, new)
+def src(lines, name, size=22, note=" (excerpt)"):
+    return code(lines, size, head=f"demo/{name}{note}")
 
 
-def stack(*mobs, buff=0.25):
-    return VGroup(*mobs).arrange(DOWN, buff=buff, aligned_edge=LEFT)
+def tm(lines, size=22, head=ENV):
+    return term(lines, size, head=head)
 
 
-def rows(items, size=24, buff=0.28):
-    """Bullet rows: list of (marker colour, text)."""
+def up(m, **kw):
+    return FadeIn(m, shift=UP * 0.2, **kw)
+
+
+def stack(*ms, buff=0.3, **kw):
+    return VGroup(*ms).arrange(DOWN, buff=buff, **kw)
+
+
+def row(*ms, buff=0.5, **kw):
+    return VGroup(*ms).arrange(RIGHT, buff=buff, **kw)
+
+
+def hide(panel, start=1):
+    for l in panel.lines[start:]:
+        l.set_opacity(0)
+
+
+def show(panel, a, b=None):
+    return VGroup(*panel.lines[a:b or a + 1]).animate.set_opacity(1)
+
+
+def at(lines, s, start=0):
+    return next(i for i in range(start, len(lines)) if s in lines[i])
+
+
+def num(where, v, color=FG, size=44, dy=0.0):
+    """A big value drawn on top of a box."""
+    return T(str(v), size, color, weight="BOLD").move_to([where.get_x(), where.get_y() + dy, 0])
+
+
+def swap(a, b):
+    return [FadeOut(a), FadeIn(b)]
+
+
+def intro(n, name, size=52):
+    k = T(f"SYSTEMS PROGRAMMING  ·  C++  ·  {n}", 20, BLUE, weight="BOLD")
+    b = T(name, size, weight="BOLD")
+    return k, b, Line(LEFT * 3, RIGHT * 3, color=BLUE, stroke_width=6)
+
+
+def recap(sec, items, nxt, first=1):
+    """Recap boxes; items = [(text, colour)]. Returns (title, boxes, next line), already placed."""
+    t = title("What to remember")
+    g = stack(*[box(s, 11.0, 0.8, c, size=24) for s, c in items], buff=0.25)
+    n = T(nxt, 22, DIM)
+    fit(stack(g, n, buff=0.4))
+    sec.add(t)
+    return g, n
+
+
+def lockers(n=6, w=1.35, h=1.5):
+    """A row of numbered lockers (file descriptors)."""
     g = VGroup()
-    for c, s in items:
-        dot = T("■", size - 6, c)
-        g.add(VGroup(dot, T(s, size)).arrange(RIGHT, buff=0.25))
-    return g.arrange(DOWN, buff=buff, aligned_edge=LEFT)
+    for i in range(n):
+        r = Rectangle(width=w, height=h, color=DIM, fill_color=PANEL, fill_opacity=1, stroke_width=3)
+        g.add(VGroup(r, T(str(i), 22, DIM, mono=True).move_to(r.get_top() + DOWN * 0.28)))
+    return g.arrange(RIGHT, buff=0.12)
 
 
-# ---------------------------------------------------------------- intro
+def thing(locker, s, color, size=18):
+    return T(s, size, color, weight="BOLD").move_to([locker.get_x(), locker.get_y() - 0.2, 0])
+
+
 class Intro(Sec):
     SID = "intro"
 
     def body(self):
-        kick = T("SYSTEMS PROGRAMMING  ·  C++  ·  10", 20, BLUE, weight="BOLD")
-        big = T("Writing your own owning type", 54, weight="BOLD")
-        bar = Line(LEFT * 3, RIGHT * 3, color=BLUE, stroke_width=6)
-        prev = chip("cpp08 / cpp09: unique_ptr and shared_ptr, written by someone else", DIM, 20)
-        ours = chip("today: UniqueFd, a move-only owner of one file descriptor", GREEN, 22)
-        topics = VGroup(*[chip(s, YELLOW, 20) for s in ("copy = double close", "release / reset", "self-move")])
-        topics.arrange(RIGHT, buff=0.3)
-        strong = chip("exception guarantees: basic vs strong", BLUE, 20)
-        pipe = chip("pipe2 + fork + exec: the write end that blocks EOF", PURPLE, 20)
-        env = T("small VPS  ·  Ubuntu 24.04  ·  g++ 13.3  ·  strace 6.8  ·  all output is real", 20, GREEN)
-        allg = VGroup(kick, big, bar, prev, ours, topics, strong, pipe, env).arrange(DOWN, buff=0.26)
-        fit(allg)
-        self.L(0, [FadeIn(kick, shift=DOWN * 0.2), Write(big, run_time=1.5)], GrowFromEdge(bar, LEFT), FadeIn(prev))
-        self.L(1, FadeIn(ours, shift=UP * 0.2))
-        self.L(2, LaggedStart(*[FadeIn(c, shift=UP * 0.2) for c in topics], lag_ratio=0.3, run_time=1.4))
-        self.L(3, FadeIn(strong, shift=UP * 0.2))
-        self.L(4, FadeIn(pipe, shift=UP * 0.2))
-        self.L(5, FadeIn(env, shift=UP * 0.2))
+        k, big, bar = intro("10", "Writing your own owner")
+        u = box("unique_ptr", 3.4, 1.0, GREEN, size=24, sub="owns a pointer", subsize=16)
+        f = box("?", 3.4, 1.0, YELLOW, size=30, sub="owns an open file", subsize=16)
+        m = box("UniqueFd", 3.4, 1.0, YELLOW, size=24, sub="owns an open file", subsize=16)
+        r = row(u, f, buff=1.4)
+        fit(stack(k, big, bar, r, buff=0.55), top=3.0)
+        m.move_to(f)
+        self.L(0, [FadeIn(k), Write(big, run_time=1.2)])
+        self.L(1, FadeIn(u))
+        self.L(2)
+        self.L(3, FadeIn(f))
+        self.L(4, [FadeOut(f), FadeIn(m)], GrowFromEdge(bar, LEFT))
+        self.L(5)
+        self.L(6, m[0].animate.set_stroke(RED))
+        self.L(7, m[0].animate.set_stroke(GREEN))
 
 
-# ---------------------------------------------------------------- why not unique_ptr
-class Why(Sec):
-    SID = "why"
+class Locker(Sec):
+    SID = "locker"
 
     def body(self):
-        t = title("Why not unique_ptr with a deleter?")
+        t = title("An open file is a number")
+        ls = lockers().move_to([0, 0.7, 0])
+        std = VGroup(*[thing(ls[i], "in use", DIM, 16) for i in range(3)])
+        y = thing(ls[3], "yours", GREEN)
+        o = thing(ls[3], "theirs", RED)
+        key = chip("key 3", YELLOW, 22).next_to(ls[3], DOWN, buff=0.5)
+        n = chip("file descriptor (fd)", BLUE, 26).move_to([0, -2.0, 0])
         self.add(t)
-        up = code(["std::unique_ptr<FILE, decltype(&std::fclose)> f{std::fopen(\"a\", \"r\"), &std::fclose};"],
-                  20, head="cpp08: fine for FILE*, a real pointer")
-        labels = ["stdin", "stdout", "stderr", "a.txt"]
-        tbl = cells([0, 1, 2, 3], w=1.5, h=0.7, size=24)
-        names = VGroup(*[T(s, 18, DIM).next_to(c, DOWN, buff=0.1) for s, c in zip(labels, tbl)])
-        cap = T("an fd is an int: an index into the process's fd table", 22, FG)
-        table = VGroup(cap, VGroup(tbl, names)).arrange(DOWN, buff=0.25)
-        req = chip("unique_ptr<T, D>::pointer must be NullablePointer (== nullptr, empty by default)", BLUE, 20)
-        no = chip("a plain int is not: you would write a pointer-like wrapper anyway", RED, 20)
-        zero = chip("fd 0 is valid (stdin): the empty value is -1", YELLOW, 20)
-        own = chip("so: a small class of our own, about 40 lines", GREEN, 22)
-        allg = VGroup(up, table, req, no, zero, own).arrange(DOWN, buff=0.3)
-        fit(allg, t)
-        self.L(0, FadeIn(up, shift=UP * 0.2))
-        self.L(1, FadeIn(table, shift=UP * 0.2))
-        self.L(2, FadeIn(req, shift=UP * 0.2))
-        self.L(3, FadeIn(no, shift=UP * 0.2))
-        self.L(4, Indicate(tbl[0], color=YELLOW), FadeIn(zero, shift=UP * 0.2))
-        self.L(5, FadeIn(own, shift=UP * 0.2))
-
-
-# ---------------------------------------------------------------- naive wrapper
-BAD = ["struct NaiveFd {                 // destructor closes, copy is implicit",
-       "    int fd;",
-       "    ~NaiveFd() { printf(\"  ~NaiveFd closes fd %d\\n\", fd); ::close(fd); }",
-       "};",
-       "int main() {",
-       "    int log = -1;",
-       "    {",
-       "        NaiveFd a{::open(\"a.txt\", O_WRONLY | O_CREAT | O_TRUNC, 0644)};",
-       "        {",
-       "            NaiveFd b = a;       // compiles: copies the int",
-       "            printf(\"a.fd = %d, b.fd = %d\\n\", a.fd, b.fd);",
-       "        }                        // b closes fd 3",
-       "        log = ::open(\"log.txt\", O_WRONLY | O_CREAT | O_TRUNC, 0644);",
-       "        printf(\"log.txt opened as fd %d\\n\", log);",
-       "    }                            // a closes fd 3 too: that is log.txt now",
-       "    if (::write(log, \"hello\\n\", 6) < 0) printf(/* strerror(errno) */);",
-       "}"]
+        self.L(0)
+        self.L(1, LaggedStart(*[FadeIn(x) for x in ls], lag_ratio=0.15, run_time=1.6), FadeIn(std))
+        self.L(2, ls[3][0].animate.set_stroke(GREEN))
+        self.L(3, FadeIn(y), up(key))
+        self.L(4, [FadeOut(y), FadeOut(key)], ls[3][0].animate.set_stroke(DIM))
+        self.L(5, FadeIn(o))
+        self.L(6, Create(h := hl(ls[3])))
+        self.L(7)
+        self.L(8, FadeOut(h))
+        self.L(9, up(n))
 
 
 class Naive(Sec):
     SID = "naive"
 
     def body(self):
-        t = title("The wrapper everyone writes first")
-        c = code(BAD, 19, head="demo/bad_copy.cpp (std:: and the last printf shortened)")
-        fit(c, t)
+        t = title("The first try")
+        l = part("bad_copy.cpp", "struct NaiveFd", "};")
+        l[0] = "struct NaiveFd {"
+        l[2] = "    ~NaiveFd() { ::close(fd); }"
+        c = code(l, 25, head="demo/bad_copy.cpp (shortened)")
+        d = code(['NaiveFd a{::open("a.txt", ...)};', "NaiveFd b = a;"], 25)
+        ls = row(chip("a: 3", BLUE, 26), chip("b: 3", GREEN, 26), buff=1.0)
+        fit(stack(c, d, ls, buff=0.4))
         self.add(t)
-        b = hl(VGroup(*c.lines[0:4]), BLUE)
-        self.L(0, FadeIn(c, shift=UP * 0.2), Create(b))
-        self.L(1, swap(b, hl(c.lines[2], GREEN)))
-        self.L(2, swap(b, hl(c.lines[9], RED)))
-        self.L(3, swap(b, hl(VGroup(*c.lines[7:10]), YELLOW)))
-        self.L(4, swap(b, hl(c.lines[11], RED)))
-        self.L(5, swap(b, hl(VGroup(*c.lines[12:15]), PURPLE)))
+        self.L(0, FadeIn(c))
+        self.L(1, Create(h := hl(c.lines[2])))
+        self.L(2, FadeOut(h))
+        hide(d)
+        self.L(3, FadeIn(d), FadeIn(ls[0]))
+        self.L(4, show(d, 1))
+        self.L(5)
+        self.L(6, Create(h2 := hl(d.lines[1], RED)))
+        self.L(7, FadeIn(ls[1]))
+        self.L(8)
 
 
-# ---------------------------------------------------------------- naive run
-NAIVE_RUN = ["$ g++ -std=c++20 -O2 -Wall -Wextra bad_copy.cpp -o bad_copy && ./bad_copy",
-             "a.fd = 3, b.fd = 3",
-             "  ~NaiveFd closes fd 3",
-             "log.txt opened as fd 3",
-             "  ~NaiveFd closes fd 3",
-             "write(log) failed: Bad file descriptor"]
-
-
-class NaiveRun(Sec):
-    SID = "naive_run"
+class WrongFile(Sec):
+    SID = "wrong_file"
 
     def body(self):
-        t = title("Two owners, two closes")
-        r = term(NAIVE_RUN, 22, head=ENV)
-        tbl = cells([0, 1, 2, 3], w=1.6, h=0.7, size=24)
-        names = ["stdin", "stdout", "stderr"]
-        lab = VGroup(*[T(s, 18, DIM).next_to(c, DOWN, buff=0.12) for s, c in zip(names, tbl[:3])])
-
-        def slot(s, col):
-            return T(s, 18, col).next_to(tbl[3], DOWN, buff=0.12)
-
-        s3 = slot("a.txt (a, b)", BLUE)
-        cap = T("fd table, slot 3", 20, DIM)
-        diag = VGroup(cap, VGroup(tbl, lab, s3)).arrange(DOWN, buff=0.2)
-        dist = chip("a bug at a distance: a's destructor broke a file it never opened", RED, 20)
-        allg = VGroup(r, diag, dist).arrange(DOWN, buff=0.4)
-        fit(allg, t)
-        reveal(r, 2)
+        t = title("Closed twice")
+        l = ["$ ./bad_copy", *out("a.fd = 3, b.fd = 3", "write(log) failed")]
+        p = tm(l, 26)
+        ls = lockers(4, 1.6, 1.3)
+        fit(stack(p, ls, buff=0.6))
+        a = thing(ls[3], "a.txt", GREEN)
+        g = thing(ls[3], "log.txt", BLUE)
+        hide(p)
         self.add(t)
-        s3_free = slot("(free)", DIM)
-        s3_log = slot("log.txt", GREEN)
-        s3_dead = slot("closed by a!", RED)
-        b = hl(r.lines[1], YELLOW)
-        self.L(0, FadeIn(r, shift=UP * 0.2), FadeIn(diag), Create(b))
-        self.L(1, [show(r, 2, 3), swap(b, hl(r.lines[2], RED))], Transform(s3, s3_free))
-        self.L(2, [show(r, 3, 4), swap(b, hl(r.lines[3], GREEN))], Transform(s3, s3_log))
-        self.L(3, [show(r, 4, 5), swap(b, hl(r.lines[4], RED))], Transform(s3, s3_dead))
-        self.L(4, [show(r, 5, 6), swap(b, hl(r.lines[5], RED))])
-        self.L(5, FadeIn(dist, shift=UP * 0.2))
+        self.L(0, [FadeIn(p), FadeIn(ls)])
+        self.L(1, show(p, 1), FadeIn(a))
+        self.L(2)
+        self.L(3, show(p, 2), FadeOut(a))
+        self.L(4)
+        self.L(5, Indicate(ls[3], color=YELLOW))
+        self.L(6, show(p, 3), FadeIn(g))
+        self.L(7, show(p, 4))
+        self.L(8, FadeOut(g), Create(h := hl(VGroup(p.lines[3], p.lines[4]))))
+        self.L(9, show(p, 5), Transform(h, hl(p.lines[5], RED)))
 
 
-# ---------------------------------------------------------------- the contract
-class Contract(Sec):
-    SID = "contract"
+class Slowly(Sec):
+    SID = "slowly"
 
     def body(self):
-        t = title("The contract, before the code")
+        t = title("Two keys, one locker")
+        lk = Rectangle(width=2.6, height=2.6, color=YELLOW, fill_color=PANEL, fill_opacity=1, stroke_width=4).move_to([0, 0.6, 0])
+        n = T("3", 34, YELLOW, mono=True).move_to([0, 1.5, 0])
+        you, me = box("you", 2.0, 1.0, BLUE, size=26).move_to([-4.8, 0.6, 0]), box("me", 2.0, 1.0, GREEN, size=26).move_to([4.8, 0.6, 0])
+        k1, k2 = chip("key 3", YELLOW, 20).next_to(you, DOWN, buff=0.2), chip("key 3", YELLOW, 20).next_to(me, DOWN, buff=0.2)
+        ours = T("our things", 22, FG).move_to([0, 0.3, 0])
+        st = T("a stranger's\nthings", 22, PURPLE).move_to([0, 0.3, 0])
+        a1, a2 = arrow(you, lk, BLUE, how="right"), arrow(me, lk, RED, how="right")
+        w = chip("the code that breaks isn't the code that's wrong", RED, 24).move_to([0, -1.85, 0])
         self.add(t)
-        items = rows([
-            (BLUE, "exactly one UniqueFd owns a descriptor: copying is deleted"),
-            (GREEN, "ownership can move; the moved-from owner is empty (-1)"),
-            (YELLOW, "the destructor closes what it owns, and never throws"),
-            (PURPLE, "get(): borrow   ·   release(): give up   ·   reset(fd): close old, take new"),
-        ], 24, 0.4)
-        same = chip("same names and meanings as unique_ptr: readers already know them", DIM, 20)
-        allg = VGroup(items, same).arrange(DOWN, buff=0.6)
-        fit(allg, t, buff=0.6)
-        self.L(0, Indicate(t, color=BLUE))
-        for k in range(4):
-            self.L(k + 1, FadeIn(items[k], shift=RIGHT * 0.2))
-        self.L(5, FadeIn(same, shift=UP * 0.2))
+        self.L(0, [FadeIn(lk), FadeIn(n), FadeIn(ours)])
+        self.L(1, [FadeIn(you), FadeIn(k1)], [FadeIn(me), FadeIn(k2)])
+        self.L(2, GrowArrow(a1), [FadeOut(ours), FadeOut(k1)])
+        self.L(3, FadeOut(a1), FadeIn(st))
+        self.L(4, Indicate(k2, color=YELLOW))
+        self.L(5, GrowArrow(a2), FadeOut(st))
+        self.L(6)
+        self.L(7, Create(hl(lk, RED)))
+        self.L(8)
+        self.L(9, up(w))
+        self.L(10)
 
 
-# ---------------------------------------------------------------- class, part 1
-CLASS_A = ["class UniqueFd {",
-           "public:",
-           "    UniqueFd() noexcept = default;                       // empty: owns nothing",
-           "    explicit UniqueFd(int fd) noexcept : fd_(fd) {}      // adopt an fd we own",
-           " ",
-           "    UniqueFd(const UniqueFd&) = delete;                  // one owner only",
-           "    UniqueFd& operator=(const UniqueFd&) = delete;",
-           " ",
-           "    int get() const noexcept { return fd_; }",
-           "    explicit operator bool() const noexcept { return fd_ >= 0; }",
-           "    // ... move, release, reset, close (next scene)",
-           "private:",
-           "    int fd_ = -1;                                        // 0 is a valid fd!",
-           "};"]
-
-
-class CodeA(Sec):
-    SID = "code_a"
+class Rule(Sec):
+    SID = "rule"
 
     def body(self):
-        t = title("UniqueFd, part 1: who owns what")
-        c = code(CLASS_A, 20, head="demo/unique_fd.h (excerpt)")
-        fit(c, t)
+        t = title("Every number has exactly one owner")
+        p1, p2 = box("no copies", 4.4, 1.0, RED, size=28), box("but you can hand it over", 6.4, 1.0, GREEN, size=28)
+        r = row(p1, p2, buff=0.6)
+        a, b = box("old owner", 3.2, 1.6, BLUE, size=22), box("new owner", 3.2, 1.6, GREEN, size=22)
+        q = row(a, b, buff=2.6)
+        n = T("-1 means: I own nothing", 28, YELLOW)
+        fit(stack(r, q, n, buff=0.5))
+        for x in (a, b):
+            x[1].move_to([x.get_x(), x.get_top()[1] - 0.35, 0])
+        v1, v2 = num(a, 3, dy=-0.25), num(b, 3, dy=-0.25)
+        e, m = num(a, "?", DIM, dy=-0.25), num(a, -1, YELLOW, dy=-0.25)
         self.add(t)
-        self.L(0, FadeIn(c, shift=UP * 0.2))
-        b = hl(c.lines[12], YELLOW)
-        self.L(1, Create(b))
-        self.L(2, swap(b, hl(VGroup(*c.lines[2:4]), GREEN)))
-        self.L(3, swap(b, hl(c.lines[3], BLUE)))
-        self.L(4, swap(b, hl(VGroup(*c.lines[5:7]), RED)))
-        self.L(5, swap(b, hl(VGroup(*c.lines[8:10]), PURPLE)))
+        self.L(0)
+        self.L(1, [FadeIn(a), FadeIn(v1)])
+        self.L(2)
+        self.L(3, up(p1))
+        self.L(4, up(p2))
+        self.L(5, FadeIn(b), [v1.animate.move_to(v2), FadeIn(e)])
+        self.L(6, Indicate(e, color=YELLOW))
+        self.L(7)
+        self.L(8, swap(e, m), up(n))
 
 
-# ---------------------------------------------------------------- class, part 2
-CLASS_B = ["[[nodiscard]] int release() noexcept {        // give up ownership",
-           "    return std::exchange(fd_, -1);",
-           "}",
-           "void reset(int fd = -1) noexcept {            // close the old one",
-           "    int old = std::exchange(fd_, fd);",
-           "    if (old >= 0) ::close(old);                // errors ignored here",
-           "}",
-           "UniqueFd(UniqueFd&& o) noexcept : fd_(o.release()) {}",
-           "UniqueFd& operator=(UniqueFd&& o) noexcept {",
-           "    reset(o.release());                        // safe for self-move too",
-           "    return *this;",
-           "}",
-           "~UniqueFd() { reset(); }"]
-
-
-class CodeB(Sec):
-    SID = "code_b"
+class ClassScene(Sec):
+    SID = "class"
 
     def body(self):
-        t = title("UniqueFd, part 2: moving ownership")
-        c = code(CLASS_B, 21, head="demo/unique_fd.h (excerpt, members of UniqueFd)")
-        fit(c, t)
+        t = title("UniqueFd, the first half")
+        l = ["class UniqueFd {",
+             "    explicit UniqueFd(int fd) noexcept : fd_(fd) {}", "",
+             "    UniqueFd(const UniqueFd&) = delete;",
+             "    UniqueFd& operator=(const UniqueFd&) = delete;", "",
+             "    int fd_ = -1;        // 0 is a valid fd!", "};"]
+        c = code(l, 25, head="demo/unique_fd.h (shortened)")
+        fit(c)
         self.add(t)
-        self.L(0, FadeIn(c, shift=UP * 0.2))
-        b = hl(VGroup(*c.lines[0:3]), BLUE)
-        self.L(1, Create(b))
-        self.L(2, swap(b, hl(c.lines[0], YELLOW)))
-        self.L(3, swap(b, hl(VGroup(*c.lines[3:7]), PURPLE)))
-        self.L(4, swap(b, hl(c.lines[7], GREEN)))
-        self.L(5, swap(b, hl(VGroup(*c.lines[8:13]), GREEN)))
-        self.L(6, swap(b, hl(c, BLUE, buff=0.1)))
+        self.L(0, FadeIn(c))
+        self.L(1, Create(h := hl(c.lines[6])))
+        self.L(2, Transform(h, hl(c.lines[1], BLUE)))
+        self.L(3, Transform(h, hl(VGroup(*c.lines[3:5]), GREEN)))
+        self.L(4)
+        self.L(5)
+        self.L(6)
+        self.L(7)
+        self.L(8, Indicate(VGroup(*c.lines[3:5]), color=GREEN))
 
 
-# ---------------------------------------------------------------- self-move
-LIBSTD = ["__uniq_ptr_impl& operator=(__uniq_ptr_impl&& __u) noexcept",
-          "{",
-          "  reset(__u.release());",
-          "  _M_deleter() = std::forward<_Dp>(__u._M_deleter());",
-          "  return *this;",
-          "}",
-          "void reset(pointer __p) noexcept",
-          "{",
-          "  const pointer __old_p = _M_ptr();",
-          "  _M_ptr() = __p;",
-          "  if (__old_p)",
-          "    _M_deleter()(__old_p);",
-          "}"]
-
-
-class SelfMove(Sec):
-    SID = "self_move"
+class Compile(Sec):
+    SID = "compile"
 
     def body(self):
-        t = title("Self-move without a special case")
+        t = title("The bug that can't be built")
+        c = code(["UniqueFd a;", "UniqueFd b = a;"], 28, head="copy_err.cpp (made by demo/run.sh, excerpt)")
+        e = out("copy_err.cpp:2:38: error")[0].split(" error: ")
+        p = tm([e[0], "error: " + e[1]], 22, ENV + "  # line wrapped")
+        r = row(chip("hurts another file, some other day", RED, 23), chip("doesn't compile", GREEN, 23), buff=1.3)
+        fit(stack(c, p, r, buff=0.6))
+        a = arrow(r[0], r[1], how="right")
         self.add(t)
-        expr = chip("b = std::move(b);      // operator=:  reset(o.release())  with o == b", BLUE, 20)
-        s0 = box("b.fd_ = 3", 3.4, 1.1, BLUE, 24, sub="before")
-        s1 = box("b.fd_ = -1", 3.4, 1.1, YELLOW, 24, sub="release() returned 3")
-        s2 = box("b.fd_ = 3", 3.4, 1.1, GREEN, 24, sub="reset(3): old was -1, no close")
-        states = VGroup(s0, s1, s2).arrange(RIGHT, buff=0.9)
-        src = code(LIBSTD, 18, head="/usr/include/c++/13/bits/unique_ptr.h:189-194, 206-212")
-        allg = VGroup(expr, states, src).arrange(DOWN, buff=0.4)
-        fit(allg, t)
-        a1 = arrow(s0, s1, DIM, how="right")
-        a2 = arrow(s1, s2, DIM, how="right")
-        self.L(0, FadeIn(expr, shift=UP * 0.2))
-        self.L(1, FadeIn(s0, shift=UP * 0.2))
-        self.L(2, GrowArrow(a1), FadeIn(s1))
-        self.L(3, GrowArrow(a2), FadeIn(s2))
-        b = hl(src.lines[2], YELLOW)
-        self.L(4, FadeIn(src, shift=UP * 0.2), Create(b))
-        self.L(5, swap(b, hl(VGroup(*src.lines[8:12]), GREEN)))
+        self.L(0, FadeIn(c), Create(h := hl(c.lines[1])))
+        self.L(1, FadeIn(p))
+        self.L(2, Create(h2 := hl(p.lines[1], RED)))
+        self.L(3)
+        self.L(4, [FadeOut(h), FadeOut(h2)])
+        self.L(5, up(r[0]))
+        self.L(6, GrowArrow(a), up(r[1]))
+        self.L(7)
 
 
-# ---------------------------------------------------------------- basic run
-BASIC_RUN = ["$ g++ -std=c++20 -O2 -Wall -Wextra basic.cpp -o basic && ./basic   # shortened",
-             "basic.cpp:18:7: warning: moving ‘b’ of type ‘UniqueFd’ to itself [-Wself-move]",
-             "   18 |     b = std::move(b);                           // self-move: must not close",
-             "a=3",
-             "after move: a=-1 b=3",
-             "after self-move: b=3",
-             "after reset: b=4",
-             "after release: b=-1 raw=4",
-             "vector holds fds 3 4 5",
-             "sizeof(UniqueFd) = 4",
-             "end of main"]
-
-
-class BasicRun(Sec):
-    SID = "basic_run"
+class Move(Sec):
+    SID = "move"
 
     def body(self):
-        t = title("UniqueFd in action")
-        r = term(BASIC_RUN, 21, head=ENV + "  (g++ note lines dropped)")
-        fit(r, t)
-        reveal(r, 3)
+        t = title("Handing it over")
+        l = ["int release() noexcept {", "    return std::exchange(fd_, -1);", "}", "",
+             "UniqueFd(UniqueFd&& o) noexcept : fd_(o.release()) {}"]
+        c = code(l, 24, head="demo/unique_fd.h (shortened)")
+        a, b = box("old", 2.6, 1.4, BLUE, size=20), box("new", 2.6, 1.4, GREEN, size=20)
+        r = row(a, b, buff=2.6)
+        fit(stack(c, r, buff=0.6))
+        for x in (a, b):
+            x[1].move_to([x.get_x(), x.get_top()[1] - 0.3, 0])
+        v, w, m = num(a, 3, dy=-0.2), num(b, 3, dy=-0.2), num(a, -1, YELLOW, dy=-0.2)
+        hide(c, 0)
         self.add(t)
-        self.L(0, FadeIn(r, shift=UP * 0.2))
-        b = hl(VGroup(*r.lines[3:5]), GREEN)
-        self.L(1, show(r, 3, 5), Create(b))
-        self.L(2, [show(r, 5, 6), swap(b, hl(VGroup(r.lines[5], r.lines[1]), YELLOW))])
-        self.L(3, [show(r, 6, 7), swap(b, hl(r.lines[6], BLUE))])
-        self.L(4, [show(r, 7, 8), swap(b, hl(r.lines[7], PURPLE))])
-        self.L(5, [show(r, 8, 11), swap(b, hl(VGroup(*r.lines[8:10]), GREEN))])
+        self.L(0, [FadeIn(a), FadeIn(v)])
+        self.L(1, FadeIn(c), show(c, 0, 3))
+        self.L(2, Create(h := hl(c.lines[1])))
+        self.L(3)
+        self.L(4, FadeOut(h), show(c, 4))
+        self.L(5, FadeIn(b), [v.animate.move_to(w), FadeIn(m)])
+        self.L(6, Indicate(a, color=YELLOW))
+        self.L(7)
+        self.L(8, Indicate(m, color=YELLOW))
+        self.L(9)
 
 
-# ---------------------------------------------------------------- strace
-STRACE = ["$ strace -o basic.strace -e trace=openat,close ./basic > /dev/null",
-          "$ sed -n '/\"a.txt\"/,$p' basic.strace         # skips the loader's lines",
-          "openat(AT_FDCWD, \"a.txt\", O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC, 0644) = 3",
-          "openat(AT_FDCWD, \"b.txt\", O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC, 0644) = 4",
-          "close(3)                                = 0",
-          "close(4)                                = 0",
-          "openat(AT_FDCWD, \"a.txt\", O_RDONLY|O_CLOEXEC) = 3",
-          "openat(AT_FDCWD, \"a.txt\", O_RDONLY|O_CLOEXEC) = 4",
-          "openat(AT_FDCWD, \"a.txt\", O_RDONLY|O_CLOEXEC) = 5",
-          "close(3)                                = 0",
-          "close(4)                                = 0",
-          "close(5)                                = 0",
-          "+++ exited with 0 +++"]
-
-
-class Strace(Sec):
-    SID = "strace"
+class Reset(Sec):
+    SID = "reset"
 
     def body(self):
-        t = title("The system calls behind it")
-        r = term(STRACE, 20, head="strace 6.8  (small VPS)")
-        fit(r, t)
+        t = title("One place that cleans up")
+        l = ["void reset(int fd = -1) noexcept {", "    int old = std::exchange(fd_, fd);",
+             "    if (old >= 0) ::close(old);", "}", "", "~UniqueFd() { reset(); }", "",
+             "UniqueFd& operator=(UniqueFd&& o) noexcept {", "    reset(o.release());", "    return *this;", "}"]
+        c = code(l[:6], 24, head="demo/unique_fd.h (excerpt)")
+        d = code(l[7:], 24)
+        n = row(chip("get", BLUE, 23), chip("release", YELLOW, 23), chip("reset", GREEN, 23), T("same names as unique_ptr", 22, DIM), buff=0.5)
+        fit(stack(c, d, n, buff=0.25))
+        hide(c, 4)
         self.add(t)
-        self.L(0, FadeIn(r, shift=UP * 0.2))
-        b = hl(VGroup(*r.lines[3:5]), YELLOW)
-        self.L(1, Create(b))
-        self.L(2, swap(b, hl(r.lines[4], RED)))
-        self.L(3, swap(b, hl(r.lines[5], PURPLE)))
-        self.L(4, swap(b, hl(VGroup(*r.lines[6:9]), BLUE)))
-        self.L(5, swap(b, hl(VGroup(*r.lines[9:12]), GREEN)))
+        self.L(0, FadeIn(c))
+        self.L(1, Create(h := hl(VGroup(*c.lines[1:3]))))
+        self.L(2, Transform(h, hl(c.lines[2])))
+        self.L(3, FadeOut(h))
+        self.L(4, show(c, 5))
+        self.L(5, FadeIn(d), Create(h2 := hl(d.lines[1], BLUE)))
+        self.L(6, Transform(h2, hl(c.lines[2], GREEN)))
+        self.L(7, FadeOut(h2), up(n))
+        self.L(8)
 
 
-# ---------------------------------------------------------------- compile-time checks
-COPY_ERR = ["$ printf '#include \"unique_fd.h\"\\nint main(){ UniqueFd a; UniqueFd b = a; }\\n' > copy_err.cpp",
-            "$ g++ -std=c++20 -O2 -Wall -Wextra -c copy_err.cpp -o /dev/null      # shortened",
-            "copy_err.cpp:2:38: error: use of deleted function ‘UniqueFd::UniqueFd(const UniqueFd&)’"]
-ASSERTS = ["static_assert(!std::is_copy_constructible_v<UniqueFd>);",
-           "static_assert(std::is_nothrow_move_constructible_v<UniqueFd>);",
-           "static_assert(std::is_nothrow_move_assignable_v<UniqueFd>);",
-           "static_assert(sizeof(UniqueFd) == sizeof(int));"]
-
-
-class CompileChecks(Sec):
-    SID = "compile_checks"
+class Use(Sec):
+    SID = "use"
 
     def body(self):
-        t = title("Let the compiler enforce it")
-        r = term(COPY_ERR, 19, head=ENV)
-        now = chip("NaiveFd's bug cannot be written any more: it is a compile error", GREEN, 20)
-        a = code(ASSERTS, 22, head="demo/basic.cpp (top)")
-        allg = VGroup(r, now, a).arrange(DOWN, buff=0.4)
-        fit(allg, t)
-        reveal(r, 2)
+        t = title("Watch it work")
+        o = out("a=3", "sizeof(UniqueFd)")
+        o = [x for x in o if "self-move" not in x and "vector" not in x]
+        p = tm(["$ ./basic", *o], 25, SHORT)
+        a, b = box("a", 2.2, 1.5, BLUE, size=22), box("b", 2.2, 1.5, GREEN, size=22)
+        fit(row(p, stack(a, b, buff=0.5), buff=0.9))
+        for x in (a, b):
+            x[1].move_to([x.get_x(), x.get_top()[1] - 0.3, 0])
+        va, vm = num(a, 3, dy=-0.2), num(a, -1, YELLOW, dy=-0.2)
+        v3, v4, v0 = num(b, 3, dy=-0.2), num(b, 4, dy=-0.2), num(b, -1, YELLOW, dy=-0.2)
+        hide(p)
         self.add(t)
-        self.L(0, FadeIn(r, shift=UP * 0.2))
-        b = hl(r.lines[2], RED)
-        self.L(1, show(r, 2, 3), Create(b))
-        self.L(2, FadeIn(now, shift=UP * 0.2))
-        self.L(3, FadeIn(a, shift=UP * 0.2), swap(b, hl(a[1], BLUE)))
-        self.L(4, swap(b, hl(VGroup(*a.lines[0:4]), YELLOW)))
-        self.L(5, swap(b, hl(VGroup(*a.lines[1:3]), GREEN)))
-
-
-# ---------------------------------------------------------------- close errors
-MAN = ["A careful programmer will check the return value of close(), since it",
-       "is quite possible that errors on a previous write(2) operation are",
-       "reported only on the final close() that releases the open file description.",
-       "Retrying the close() after a failure return is the wrong thing to do,",
-       "since this may cause a reused file descriptor from another thread to be",
-       "closed. ... the Linux kernel always releases the file descriptor early ...",
-       "[EINTR, on Linux:] ... the file descriptor is guaranteed to be closed.",
-       "A careful programmer who wants to know about I/O errors may precede",
-       "close() with a call to fsync(2)."]
-CLOSE = ["~UniqueFd() { reset(); }        // result of ::close ignored",
-         "int close() noexcept {          // close and report",
-         "    int r = ::close(release());",
-         "    return r == 0 ? 0 : errno;",
-         "}"]
-
-
-class CloseErrors(Sec):
-    SID = "close_errors"
-
-    def body(self):
-        t = title("What about errors from close()?")
-        m = code(MAN, 19, head="man 2 close, \"Dealing with error returns from close()\" (excerpts)", language="text")
-        c = code(CLOSE, 20, head="demo/unique_fd.h (excerpt)")
-        allg = VGroup(m, c).arrange(DOWN, buff=0.35)
-        fit(allg, t)
-        self.add(t)
-        b = hl(c.lines[0], YELLOW)
-        self.L(0, FadeIn(c[0]), FadeIn(c[1]), Create(b))
-        self.L(1, FadeIn(m, shift=UP * 0.2), swap(b, hl(VGroup(*m.lines[0:3]), BLUE)))
-        self.L(2, swap(b, hl(VGroup(*m.lines[3:5]), RED)))
-        self.L(3, swap(b, hl(m.lines[5], RED)))
-        self.L(4, swap(b, hl(m.lines[6], PURPLE)))
-        self.L(5, swap(b, hl(VGroup(*c.lines[1:5]), GREEN)))
-        self.L(6, swap(b, hl(VGroup(*m.lines[7:9]), GREEN)))
-
-
-# ---------------------------------------------------------------- factories
-FACT = ["inline UniqueFd open_fd(const char* path, int flags, mode_t mode = 0644) {",
-        "    int fd = ::open(path, flags | O_CLOEXEC, mode);",
-        "    if (fd < 0) throw std::system_error(errno, std::generic_category(), path);",
-        "    return UniqueFd(fd);",
-        "}",
-        "struct Pipe { UniqueFd read, write; };",
-        "inline Pipe make_pipe() {",
-        "    int p[2];",
-        "    if (::pipe2(p, O_CLOEXEC) < 0)",
-        "        throw std::system_error(errno, std::generic_category(), \"pipe2\");",
-        "    return {UniqueFd(p[0]), UniqueFd(p[1])};",
-        "}"]
-
-
-class Factories(Sec):
-    SID = "factories"
-
-    def body(self):
-        t = title("Factories: the only raw syscalls")
-        c = code(FACT, 20, head="demo/unique_fd.h (excerpt)")
-        rule = chip("application code borrows with get(), and never holds a bare fd", GREEN, 20)
-        allg = VGroup(c, rule).arrange(DOWN, buff=0.4)
-        fit(allg, t)
-        self.add(t)
-        self.L(0, FadeIn(c, shift=UP * 0.2))
-        b = hl(VGroup(*c.lines[1:3]), BLUE)
-        self.L(1, Create(b))
-        self.L(2, swap(b, hl(c.lines[3], GREEN)))
-        self.L(3, swap(b, hl(VGroup(*c.lines[5:12]), PURPLE)))
-        self.L(4, swap(b, hl(VGroup(c.lines[5], c.lines[10]), YELLOW)))
-        self.L(5, FadeIn(rule, shift=UP * 0.2))
-
-
-# ---------------------------------------------------------------- leak code
-LEAK = ["static void parse(int fd) {                 // pretend the content is bad",
-        "    char c;",
-        "    if (::read(fd, &c, 1) >= 0) throw std::runtime_error(\"bad header\");",
-        "}",
-        "static void load_raw(const char* path) {",
-        "    int fd = ::open(path, O_RDONLY | O_CLOEXEC);",
-        "    if (fd < 0) throw std::system_error(errno, std::generic_category(), path);",
-        "    parse(fd);                              // throws: close() never runs",
-        "    ::close(fd);",
-        "}",
-        "static void load_owned(const char* path) {",
-        "    UniqueFd fd = open_fd(path, O_RDONLY);",
-        "    parse(fd.get());                        // throws: ~UniqueFd closes",
-        "}",
-        "static int open_fds() {                     // count valid fds, opening none",
-        "    int n = 0;",
-        "    for (int fd = 0; fd < 4096; ++fd) n += ::fcntl(fd, F_GETFD) != -1;",
-        "    return n;",
-        "}",
-        "// main: 1000 x { try { load_raw(\"a.txt\"); } catch (...) {} }, then load_owned"]
+        self.L(0, FadeIn(p))
+        self.L(1, show(p, 1), [FadeIn(a), FadeIn(va)])
+        self.L(2, FadeIn(b))
+        self.L(3, show(p, 2), [*swap(va, vm), FadeIn(v3)])
+        self.L(4, show(p, 3), swap(v3, v4))
+        self.L(5, show(p, 4))
+        self.L(6, swap(v4, v0))
+        self.L(7)
+        self.L(8, show(p, 5), Create(hl(p.lines[5], GREEN)))
+        self.L(9)
 
 
 class Leak(Sec):
     SID = "leak"
 
     def body(self):
-        t = title("An exception between open and close")
-        c = code(LEAK, 19, head="demo/leak.cpp (excerpt; main summarised in the last line)")
-        fit(c, t)
+        t = title("When something throws")
+        c = code(["static void load_raw(const char* path) {", "    int fd = ::open(path, O_RDONLY | O_CLOEXEC);",
+                  *part("leak.cpp", "parse(fd); ", "}")], 21, head="demo/leak.cpp (shortened: error check left out)")
+        d = src(part("leak.cpp", "static void load_owned", "}"), "leak.cpp", 21)
+        fit(stack(c, d, buff=0.35, aligned_edge=LEFT))
         self.add(t)
-        self.L(0, FadeIn(c, shift=UP * 0.2))
-        b = hl(VGroup(*c.lines[4:10]), BLUE)
-        self.L(1, Create(b))
-        self.L(2, swap(b, hl(VGroup(*c.lines[7:9]), RED)))
-        self.L(3, swap(b, hl(VGroup(*c.lines[10:14]), GREEN)))
-        self.L(4, swap(b, hl(VGroup(*c.lines[14:19]), YELLOW)))
-        self.L(5, swap(b, hl(c.lines[19], PURPLE)))
-
-
-# ---------------------------------------------------------------- leak run
-LEAK_RUN = ["$ g++ -std=c++20 -O2 -Wall -Wextra leak.cpp -o leak && ./leak",
-            "open fds at start: 3",
-            "after 1000 failed load_raw:   1003  (last error: bad header)",
-            "after 1000 failed load_owned: 1003",
-            "open_fd threw: missing.txt: No such file or directory (errno 2)",
-            "$ sh -c 'ulimit -n 64; ./leak'",
-            "open fds at start: 3",
-            "after 1000 failed load_raw:   64  (last error: a.txt: Too many open files)",
-            "after 1000 failed load_owned: 64",
-            "open_fd threw: missing.txt: Too many open files (errno 24)"]
+        self.L(0)
+        self.L(1)
+        self.L(2, FadeIn(c))
+        self.L(3, Create(h := hl(c.lines[2], RED)))
+        self.L(4)
+        self.L(5, Transform(h, hl(c.lines[3], RED)), c.lines[3].animate.set_opacity(0.3))
+        self.L(6, FadeOut(h), FadeIn(d))
+        self.L(7, Create(h2 := hl(d.lines[2], RED)))
+        self.L(8, Transform(h2, hl(d.lines[3], GREEN)))
+        self.L(9)
 
 
 class LeakRun(Sec):
     SID = "leak_run"
 
     def body(self):
-        t = title("One leaky function breaks everyone")
-        r = term(LEAK_RUN, 21, head=ENV)
-        fit(r, t)
-        reveal(r, 2)
+        t = title("A thousand bad days")
+        p = tm(["$ ./leak", *out("open fds at start", "after 1000 failed load_owned")], 23)
+        s = 9.0 / 1100
+        bars = VGroup()
+        for n, c, name in ((4, DIM, "at the start"), (1004, RED, "raw: +1000"), (1004, GREEN, "owned: +0")):
+            r = Rectangle(width=max(n * s, 0.06), height=0.5, color=c, fill_color=c, fill_opacity=0.5, stroke_width=0)
+            bars.add(VGroup(T(name, 20, c), r))
+        for k, g in enumerate(bars):
+            g[0].move_to([-5.0, -k * 0.75, 0])
+            g[1].move_to([-3.6 + g[1].width / 2, -k * 0.75, 0])
+        fit(stack(p, bars, buff=0.7))
+        hide(p)
         self.add(t)
-        b = hl(r.lines[1], BLUE)
-        self.L(0, FadeIn(r, shift=UP * 0.2), Create(b))
-        self.L(1, [show(r, 2, 3), swap(b, hl(r.lines[2], RED))])
-        self.L(2, [show(r, 3, 4), swap(b, hl(r.lines[3], GREEN))])
-        self.L(3, [show(r, 4, 5), swap(b, hl(r.lines[4], BLUE))])
-        self.L(4, [show(r, 5, 7), swap(b, hl(r.lines[5], YELLOW))])
-        self.L(5, [show(r, 7, 8), swap(b, hl(r.lines[7], RED))])
-        self.L(6, [show(r, 8, 10), swap(b, hl(VGroup(*r.lines[8:10]), RED))])
+        self.L(0, FadeIn(p))
+        self.L(1, show(p, 1), FadeIn(bars[0]))
+        self.L(2, show(p, 2), [FadeIn(bars[1][0]), GrowFromEdge(bars[1][1], LEFT)])
+        self.L(3)
+        self.L(4)
+        self.L(5)
+        self.L(6, show(p, 3), [FadeIn(bars[2][0]), GrowFromEdge(bars[2][1], LEFT)])
+        self.L(7)
+        self.L(8)
+        self.L(9)
 
 
-# ---------------------------------------------------------------- guarantees
-class Guarantees(Sec):
-    SID = "guarantees"
+class Half(Sec):
+    SID = "half"
 
     def body(self):
-        t = title("Exception guarantees", "cppreference, \"Exceptions\": four levels")
+        t = title("A job that's only half done")
+        lg = box("Log", 7.0, 1.4, BLUE, size=22)
+        c = code(["fd_.reset();", "path_ = p;", "fd_ = open_fd(p.c_str(), ...);   // may throw"], 25, head="demo/strong.cpp, reopen_basic (shortened)")
+        g = stack(lg, c, buff=0.6)
+        n = chip("the old one is closed, the new one never came", RED, 24)
+        fit(stack(g, n, buff=0.5))
+        lg[1].move_to([lg.get_left()[0] + 0.7, lg.get_y(), 0])
+        f, pa = chip("fd 3", GREEN, 23).move_to([-0.8, lg.get_y(), 0]), chip("app.log", GREEN, 23).move_to([1.8, lg.get_y(), 0])
+        f2, pb = chip("fd -1", RED, 23).move_to(f), chip("new path", RED, 23).move_to(pa)
         self.add(t)
-        spec = [("nothrow", GREEN, "never throws", "our destructor, moves, release, reset"),
-                ("strong", BLUE, "throws -> state rolled back to before the call", "vector::push_back"),
-                ("basic", YELLOW, "throws -> still valid: no leaks, invariants hold", "values may have changed"),
-                ("none", RED, "throws -> anything goes", "a bug in most code")]
-        rws = VGroup()
-        for name, col, what, ex in spec:
-            k = box(name, 2.4, 0.85, col, 26)
-            d = VGroup(T(what, 23), T(ex, 19, DIM)).arrange(DOWN, buff=0.08, aligned_edge=LEFT)
-            rws.add(VGroup(k, d).arrange(RIGHT, buff=0.4))
-        rws.arrange(DOWN, buff=0.3, aligned_edge=LEFT)
-        free = chip("UniqueFd gives the basic guarantee for free: every fd has exactly one owner", GREEN, 20)
-        allg = VGroup(rws, free).arrange(DOWN, buff=0.45)
-        fit(allg, t)
-        self.L(0, Indicate(t[0], color=BLUE))
-        for k in range(4):
-            self.L(k + 1, FadeIn(rws[k], shift=RIGHT * 0.2))
-        self.L(5, Indicate(rws[2][0], color=YELLOW), FadeIn(free, shift=UP * 0.2))
+        self.L(0)
+        self.L(1)
+        self.L(2, FadeIn(lg), [FadeIn(f), FadeIn(pa)])
+        self.L(3)
+        self.L(4, FadeIn(c), Create(h := hl(c.lines[0])), Transform(h, hl(c.lines[1])), Transform(h, hl(c.lines[2])))
+        self.L(5, Transform(h, hl(c.lines[2], RED)))
+        self.L(6, [*swap(f, f2), *swap(pa, pb)])
+        self.L(7, up(n))
+        self.L(8)
 
 
-# ---------------------------------------------------------------- strong code
-STRONG = ["class Log { UniqueFd fd_; std::string path_; /* ... */",
-          "void reopen_basic(const std::string& p) {    // basic guarantee only",
-          "    fd_.reset();                             // old file closed first",
-          "    path_ = p;",
-          "    fd_ = open_fd(p.c_str(), O_WRONLY | O_CREAT | O_APPEND);   // may throw",
-          "}",
-          "void reopen_strong(const std::string& p) {   // strong guarantee",
-          "    UniqueFd nf = open_fd(p.c_str(), O_WRONLY | O_CREAT | O_APPEND);  // may throw",
-          "    std::string np = p;                                               // may throw",
-          "    fd_ = std::move(nf);                     // commit: noexcept from here on",
-          "    path_ = std::move(np);",
-          "}"]
-
-
-class StrongCode(Sec):
-    SID = "strong_code"
+class Strong(Sec):
+    SID = "strong"
 
     def body(self):
-        t = title("Reopen a log file: basic vs strong")
-        c = code(STRONG, 20, head="demo/strong.cpp (excerpt, members of class Log)")
-        fit(c, t)
+        t = title("First collect, then change")
+        l = ["UniqueFd nf = open_fd(p.c_str(), ...);   // may throw", "std::string np = p;                      // may throw", "",
+             "fd_ = std::move(nf);                     // can't throw", "path_ = std::move(np);"]
+        c = code(l, 23, head="demo/strong.cpp, reopen_strong (shortened)")
+        r = row(chip("risky work, on the side", RED, 25), chip("then the changes", GREEN, 25), buff=1.4)
+        n = T("everything changes, or nothing does", 30, YELLOW)
+        fit(stack(c, r, n, buff=0.6))
+        a = arrow(r[0], r[1], how="right")
         self.add(t)
-        b = hl(c.lines[0], BLUE)
-        self.L(0, FadeIn(c, shift=UP * 0.2), Create(b))
-        self.L(1, swap(b, hl(VGroup(*c.lines[1:6]), YELLOW)))
-        self.L(2, swap(b, hl(VGroup(*c.lines[2:5]), RED)))
-        self.L(3, swap(b, hl(VGroup(*c.lines[6:12]), BLUE)))
-        self.L(4, swap(b, hl(VGroup(*c.lines[7:9]), YELLOW)))
-        self.L(5, swap(b, hl(VGroup(*c.lines[9:11]), GREEN)))
-        self.L(6, swap(b, hl(VGroup(*c.lines[7:9]), PURPLE)))
-
-
-# ---------------------------------------------------------------- strong run
-STRONG_RUN = ["$ g++ -std=c++20 -O2 -Wall -Wextra strong.cpp -o strong && ./strong",
-              "start:                 fd=3 path=app.log",
-              "  threw: /no/such/dir/app.log: No such file or directory",
-              "after reopen_basic:    fd=-1 path=/no/such/dir/app.log",
-              "start:                 fd=3 path=app.log",
-              "  threw: /no/such/dir/app.log: No such file or directory",
-              "after reopen_strong:   fd=3 path=app.log",
-              "reopen_strong ok:      fd=4 path=app2.log"]
+        self.L(0, FadeIn(c))
+        self.L(1, Create(h := hl(c.lines[0], RED)))
+        self.L(2, Transform(h, hl(VGroup(*c.lines[0:2]), RED)), up(r[0]))
+        self.L(3)
+        self.L(4, Transform(h, hl(VGroup(*c.lines[3:5]), GREEN)), [GrowArrow(a), up(r[1])])
+        self.L(5)
+        self.L(6, FadeOut(h), up(n))
+        self.L(7, Indicate(n, color=YELLOW))
+        self.L(8)
+        self.L(9)
 
 
 class StrongRun(Sec):
     SID = "strong_run"
 
     def body(self):
-        t = title("As if the call never happened")
-        r = term(STRONG_RUN, 22, head=ENV)
-        pat = chip("pattern: do the risky work on the side, then commit with noexcept moves or swap", GREEN, 20)
-        allg = VGroup(r, pat).arrange(DOWN, buff=0.45)
-        fit(allg, t)
-        reveal(r, 2)
+        t = title("A folder that doesn't exist")
+        a = out("start:  ", "after reopen_basic")
+        i = OUT.index(a[-1])
+        b = out("start:  ", "after reopen_strong", i)
+        p, q = tm(["$ ./strong", *a], 22, SHORT), tm(b, 22, "the same program, reopen_strong")
+        n = chip("risky part first, changes last", GREEN, 25)
+        fit(stack(p, q, n, buff=0.4, ))
+        q.align_to(p, LEFT)
+        hide(p)
+        hide(q, 0)
         self.add(t)
-        b = hl(r.lines[1], BLUE)
-        self.L(0, FadeIn(r, shift=UP * 0.2), Create(b))
-        self.L(1, [show(r, 2, 3), swap(b, hl(r.lines[2], YELLOW))])
-        self.L(2, [show(r, 3, 4), swap(b, hl(r.lines[3], RED))])
-        self.L(3, [show(r, 4, 6), swap(b, hl(r.lines[5], YELLOW))])
-        self.L(4, [show(r, 6, 7), swap(b, hl(r.lines[6], GREEN))])
-        self.L(5, [show(r, 7, 8), swap(b, hl(r.lines[7], GREEN))])
-        self.L(6, FadeIn(pat, shift=UP * 0.2))
+        self.L(0, FadeIn(p), show(p, 1))
+        self.L(1)
+        self.L(2, show(p, 2), show(p, 3))
+        self.L(3, Create(h := hl(p.lines[3], RED)))
+        self.L(4, FadeIn(q), show(q, 0, 2))
+        self.L(5, show(q, 2), Create(hl(q.lines[2], GREEN)))
+        self.L(6)
+        self.L(7, up(n))
+        self.L(8)
 
 
-# ---------------------------------------------------------------- pipe code
-PIPE = ["Pipe p = make_pipe();                       // both ends O_CLOEXEC",
-        "pid_t pid = ::fork();",
-        "if (pid == 0) {                             // child",
-        "    ::dup2(p.write.get(), 1);               // stdout -> pipe",
-        "    ::execlp(\"ls\", \"ls\", \"/proc/self/fd\", (char*)nullptr);",
-        "    ::_exit(127);",
-        "}",
-        "if (!keep) p.write.reset();                 // parent: drop our write end",
-        "// read until EOF (poll gives up after 1 s), then waitpid(pid)"]
-
-
-class PipeCode(Sec):
-    SID = "pipe_code"
-
-    def body(self):
-        t = title("Owners across fork and exec")
-        c = code(PIPE, 21, head="demo/pipe.cpp (excerpt)")
-        var = VGroup(chip("./pipe nocloexec : the pipe comes from plain pipe()", YELLOW, 20),
-                     chip("./pipe keep : the parent skips p.write.reset()", RED, 20)).arrange(DOWN, buff=0.2)
-        allg = VGroup(c, var).arrange(DOWN, buff=0.45)
-        fit(allg, t)
-        self.add(t)
-        self.L(0, FadeIn(c, shift=UP * 0.2))
-        b = hl(c.lines[0], BLUE)
-        self.L(1, Create(b))
-        self.L(2, swap(b, hl(VGroup(*c.lines[2:6]), YELLOW)))
-        self.L(3, swap(b, hl(c.lines[3], GREEN)))
-        self.L(4, swap(b, hl(VGroup(*c.lines[7:9]), PURPLE)))
-        self.L(5, FadeIn(var, shift=UP * 0.2))
-
-
-# ---------------------------------------------------------------- pipe run
-PIPE_RUN = ["$ ./pipe",
-            "pipe: read=3 write=4",
-            "ls /proc/self/fd in the child: 0 1 2 3",
-            "EOF",
-            "child exited 0",
-            "$ ./pipe nocloexec",
-            "pipe: read=3 write=4",
-            "ls /proc/self/fd in the child: 0 1 2 3 4 5",
-            "EOF",
-            "child exited 0",
-            "$ ./pipe keep",
-            "pipe: read=3 write=4",
-            "ls /proc/self/fd in the child: 0 1 2 3",
-            "no EOF after 1 s: a write end is still open",
-            "child exited 0"]
-
-
-class PipeRun(Sec):
-    SID = "pipe_run"
-
-    def body(self):
-        t = title("close-on-exec, and the missing EOF")
-        r = term(PIPE_RUN, 20, head=ENV)
-        fix = chip("the fix is one line: p.write.reset() in the parent", GREEN, 20)
-        allg = VGroup(r, fix).arrange(DOWN, buff=0.35)
-        fit(allg, t)
-        reveal(r, 5)
-        self.add(t)
-        b = hl(r.lines[2], GREEN)
-        self.L(0, FadeIn(r, shift=UP * 0.2), Create(b))
-        self.L(1, swap(b, hl(r.lines[3], GREEN)))
-        self.L(2, [show(r, 5, 10), swap(b, hl(r.lines[7], YELLOW))])
-        self.L(3, swap(b, hl(r.lines[7], RED)))
-        self.L(4, [show(r, 10, 15), swap(b, hl(r.lines[10], BLUE))])
-        self.L(5, swap(b, hl(r.lines[13], RED)))
-        self.L(6, FadeIn(fix, shift=UP * 0.2))
-
-
-# ---------------------------------------------------------------- mistakes
-class Mistakes(Sec):
-    SID = "mistakes"
-
-    def body(self):
-        t = title("Common mistakes")
-        self.add(t)
-        items = rows([
-            (RED, "0 as the empty value: fd 0 is stdin"),
-            (RED, "no O_CLOEXEC: every child that execs inherits your fds"),
-            (RED, "ignoring release()'s result: a leak ([[nodiscard]] warns)"),
-            (RED, "::close(x.get()): the owner closes the number again later"),
-            (RED, "an implicit int constructor: passing an int silently hands over ownership"),
-        ], 24, 0.4)
-        fit(items, t, buff=0.6)
-        self.L(0, Indicate(t, color=RED))
-        for k in range(5):
-            self.L(k + 1, FadeIn(items[k], shift=RIGHT * 0.2))
-
-
-# ---------------------------------------------------------------- recap
 class Recap(Sec):
     SID = "recap"
 
     def body(self):
-        t = title("Recap")
-        items = rows([
-            (BLUE, "one owner per resource: delete copy, and double close is a compile error"),
-            (GREEN, "release() gives up, reset() closes and replaces; move= is reset(o.release())"),
-            (YELLOW, "destructor: noexcept and silent; an explicit close() reports errors"),
-            (PURPLE, "strong guarantee: throwing work on the side, then noexcept commit"),
-        ], 23, 0.4)
-        nxt = chip("next: object layout (sizeof, alignof, padding, member order)", DIM, 22)
-        allg = VGroup(items, nxt).arrange(DOWN, buff=0.6)
-        fit(allg, t, buff=0.6)
-        self.L(0, FadeIn(t, run_time=0.5))
-        for k in range(4):
-            self.L(k + 1, FadeIn(items[k], shift=RIGHT * 0.2))
-        self.L(5, FadeIn(nxt, shift=UP * 0.2))
+        g, n = recap(self, [
+            ("one thing, one owner: delete the copy", BLUE),
+            ("moving leaves the old owner empty", YELLOW),
+            ("the destructor cleans up, even after a throw", GREEN),
+            ("risky work first, changes last", PURPLE)], "Next: cpp 11, how objects lie in memory")
+        self.L(0)
+        for i in range(4):
+            self.L(i + 1, up(g[i]))
+        self.L(5)
+        self.L(6, up(n))
+        self.L(7)
