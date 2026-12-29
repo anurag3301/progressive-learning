@@ -39,3 +39,4 @@ EXTRA = [
     (r"\bb for break, c for continue, n, s, p\b", "B for break, C for continue, N, S, P"),
     (r"\bperf\b", "perf"),
 ]
+EXTRA += [(r"\bNote_length\b", "Note length"), (r"\bn\b", "N"), (r"\bdash O zero\b", "dash O zero")]
