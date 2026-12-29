@@ -42,3 +42,4 @@ EXTRA = [
     (r"\bDSA\b", "D S A"),
     (r"\bGCC\b", "G C C"),
 ]
+EXTRA += [(r"\blibc\b", "lib C"), (r"\bValgrind\b", "Val grind"), (r"\bGregg\b", "Greg")]
