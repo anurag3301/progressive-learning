@@ -209,11 +209,11 @@ data structures & algorithms 10, tools 10, networking 10.
 
 **Wed**
 - [x] `rust10_async_basics`: **async Rust basics.** Futures, `poll`, wakers, executors; why async is not threads. Demo: a tiny hand-written executor running two futures.
-- [ ] `crypto10_secure_boot`: **Secure boot chains.** Signed bootloader, kernel and rootfs; the chain of trust from boot ROM to userspace (i.MX HAB, U-Boot verified boot). Demo: sign and verify a FIT image.
+- [x] `crypto10_secure_boot`: **Secure boot chains.** Signed bootloader, kernel and rootfs; the chain of trust from boot ROM to userspace (i.MX HAB, U-Boot verified boot). Demo: sign and verify a FIT image.
 
 **Thu**
-- [ ] `linux10_inotify_locking`: **inotify and file locking.** Watching files for changes; `flock` vs `fcntl` locks and their surprises. Demo: two processes contending for one lock.
-- [ ] `arch10_cache_coherence`: **Cache coherence (MESI).** How cores agree on memory, and cache-line ping-pong. Demo: false sharing measured and explained with MESI states.
+- [x] `linux10_inotify_locking`: **inotify and file locking.** Watching files for changes; `flock` vs `fcntl` locks and their surprises. Demo: two processes contending for one lock.
+- [x] `arch10_cache_coherence`: **Cache coherence (MESI).** How cores agree on memory, and cache-line ping-pong. Demo: false sharing measured and explained with MESI states.
 
 ## After week 8
 Continue with [PLAN-02](PLAN-02-every-track-to-20.md): every track to 20 videos, with the
