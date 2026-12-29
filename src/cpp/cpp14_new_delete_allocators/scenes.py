@@ -1,698 +1,466 @@
-"""cpp14 scenes. Terminal text is copied from real runs of demo/run.sh (small VPS,
-Ubuntu 24.04, g++ 13.3, libstdc++ 13, x86-64). Shortened or re-wrapped output
-says so in the panel head. libstdc++ code is from GCC 13.3 libsupc++/new_op.cc."""
+"""cpp14 scenes. Terminal text is read from demo/out.txt (the real run of demo/run.sh on a small VPS:
+Ubuntu 24.04, g++ 13.3, libstdc++ 13, x86-64). Code panels are excerpts; shortened ones say so."""
+from pathlib import Path
+
 from manim import (
-    DOWN, LEFT, RIGHT, UP, Create, FadeIn, FadeOut, GrowArrow, GrowFromEdge,
-    Indicate, LaggedStart, Line, Rectangle, Transform, VGroup, Write,
+    DOWN, LEFT, RIGHT, UP, Create, FadeIn, FadeOut, GrowArrow, GrowFromEdge, Indicate, Line, Polygon,
+    Rectangle, RoundedRectangle, Transform, TransformFromCopy, VGroup, Write,
 )
 
 from kit import (
-    BLUE, DIM, FG, GREEN, PURPLE, RED, YELLOW, Sec, T, arrow, box, chip, code,
-    hl, term, title,
+    BLUE, DIM, FG, GREEN, PANEL, PURPLE, RED, YELLOW, Sec, T, arrow, box, chip, code, hl, term, title,
 )
 
-ENV = "bash  (small VPS: Ubuntu 24.04, g++ 13.3, libstdc++ 13)"
+ENV = "bash  (small VPS: Ubuntu 24.04, g++ 13.3)"
+SHORT = ENV + "  # shortened"
 TOP, BOT = 2.55, -2.5
 
 
-def fit(g, top=TOP, bottom=BOT, w=13.2):
+def fit(g, top=TOP, bottom=BOT, w=13.0):
     """Scale g to fit between the title and the subtitle zone, centred on x = 0."""
     s = min(1.0, w / g.width, (top - bottom) / g.height)
     if s < 1:
         g.scale(s)
-    g.move_to([0, top - g.height / 2, 0])
+    g.move_to([0, (top + bottom) / 2, 0])
     return g
 
 
-def reveal(tm, upto=0):
-    for ln in tm.lines[upto:]:
-        ln.set_opacity(0)
+def up(m, **kw):
+    return FadeIn(m, shift=UP * 0.2, **kw)
 
 
-def show(tm, a, b):
-    return VGroup(*tm.lines[a:b]).animate.set_opacity(1)
+def stack(*ms, buff=0.4, **kw):
+    return VGroup(*ms).arrange(DOWN, buff=buff, **kw)
 
 
-# ---------------------------------------------------------------- intro
+def row(*ms, buff=0.5, **kw):
+    return VGroup(*ms).arrange(RIGHT, buff=buff, **kw)
+
+
+def hide(panel, start=1):
+    for l in panel.lines[start:]:
+        l.set_opacity(0)
+
+
+def show(panel, a, b=None):
+    return VGroup(*panel.lines[a:b or a + 1]).animate.set_opacity(1)
+
+
+def cross(m, color=RED):
+    return Line(m.get_corner(UP + LEFT), m.get_corner(DOWN + RIGHT), color=color, stroke_width=6)
+
+
+def intro_card(n, big, size=56):
+    kick = T(f"SYSTEMS PROGRAMMING  ·  C++  ·  {n}", 20, BLUE, weight="BOLD")
+    name = T(big, size, weight="BOLD")
+    bar = Line(LEFT * 3, RIGHT * 3, color=BLUE, stroke_width=6)
+    return kick, name, bar
+
+
+def recap(sec, lines, nxt):
+    """One line per sentence from sentence 1 on; the last sentence shows the next video."""
+    cols = [BLUE, YELLOW, RED, GREEN, PURPLE]
+    rows = stack(*[T(s, 28, c) for s, c in zip(lines, cols)], buff=0.42, aligned_edge=LEFT)
+    n = chip(nxt, BLUE, 24)
+    fit(stack(rows, n, buff=0.6))
+    return rows, n
+
+
+OUT = Path("demo/out.txt").read_text(encoding="utf-8").splitlines()
+
+
+def out(prefix, n=1):
+    """n lines of demo/out.txt from the first one that starts with prefix."""
+    i = next(k for k, l in enumerate(OUT) if l.startswith(prefix))
+    return OUT[i:i + n]
+
+
+def land(w=2.6, h=0.28, c=GREEN):
+    return Rectangle(width=w, height=h, color=c, fill_color=c, fill_opacity=0.35, stroke_width=2)
+
+
+def house(on, s=1.0, c=YELLOW):
+    """A small house standing on a piece of land."""
+    b = Rectangle(width=1.3 * s, height=0.85 * s, color=c, fill_color=PANEL, fill_opacity=1, stroke_width=3)
+    r = Polygon([-0.85 * s, 0, 0], [0.85 * s, 0, 0], [0, 0.6 * s, 0], color=c, fill_color=PANEL, fill_opacity=1,
+                stroke_width=3).next_to(b, UP, buff=0)
+    return VGroup(b, r).next_to(on, UP, buff=0.02)
+
+
 class Intro(Sec):
     SID = "intro"
 
     def body(self):
-        kick = T("SYSTEMS PROGRAMMING  ·  C++  ·  14", 20, BLUE, weight="BOLD")
-        big = T("new, delete and allocators", 56, weight="BOLD")
-        card = VGroup(kick, big).arrange(DOWN, buff=0.3)
-        bar = Line(LEFT * 3, RIGHT * 3, color=BLUE, stroke_width=6).next_to(card, DOWN, buff=0.3)
-        prev = VGroup(chip("cpp13: undefined behaviour", DIM, 20), chip("+ where heap objects come from", GREEN, 20))
-        prev.arrange(RIGHT, buff=0.3).next_to(bar, DOWN, buff=0.4)
-        two = VGroup(chip("1. raw bytes", YELLOW, 22), chip("2. constructor", YELLOW, 22)).arrange(RIGHT, buff=0.4)
-        two.next_to(prev, DOWN, buff=0.35)
-        t1 = VGroup(*[chip(s, PURPLE, 20) for s in ("operator new in libstdc++", "count every allocation")])
-        t1.arrange(RIGHT, buff=0.25).next_to(two, DOWN, buff=0.3)
-        t2 = VGroup(*[chip(s, PURPLE, 20) for s in ("placement new", "alignas(64)", "allocators", "pmr")])
-        t2.arrange(RIGHT, buff=0.25).next_to(t1, DOWN, buff=0.2)
-        env = T("small VPS  ·  Ubuntu 24.04  ·  g++ 13.3  ·  libstdc++ 13  ·  all output is real", 20, GREEN)
-        env.next_to(t2, DOWN, buff=0.3)
-        fit(VGroup(card, bar, prev, two, t1, t2, env), top=3.4)
-        self.L(0, [FadeIn(kick, shift=DOWN * 0.2), Write(big, run_time=1.5)], [GrowFromEdge(bar, LEFT), FadeIn(prev)])
-        self.L(1, LaggedStart(*[FadeIn(c, shift=UP * 0.2) for c in two], lag_ratio=0.4, run_time=1.2))
-        self.L(2, LaggedStart(*[FadeIn(c, shift=UP * 0.2) for c in t1], lag_ratio=0.4, run_time=1.2))
-        self.L(3, LaggedStart(*[FadeIn(c, shift=UP * 0.2) for c in t2], lag_ratio=0.3, run_time=1.5))
-        self.L(4, FadeIn(env, shift=UP * 0.2))
+        kick, big, bar = intro_card(14, "What does new really do?", 52)
+        c = code(["std::list<int> l;", "for (int i = 0; i < 1000; ++i) l.push_back(i);"], 23, head="demo/count.cpp (excerpt)")
+        q = T("how many allocations?", 30, YELLOW)
+        two = row(chip("1  get memory", GREEN, 25), chip("2  build the object", YELLOW, 25), buff=0.6)
+        fit(stack(kick, big, bar, c, q, two, buff=0.4), top=3.4)
+        self.L(0, FadeIn(c))
+        self.L(1, up(q))
+        self.L(2)
+        self.L(3)
+        self.L(4)
+        self.L(5, [FadeIn(kick), Write(big, run_time=1.4)], GrowFromEdge(bar, LEFT))
+        self.L(6, FadeIn(two[0]), FadeIn(two[1]))
+        self.L(7)
 
 
-# ---------------------------------------------------------------- two layers
-class TwoLayers(Sec):
-    SID = "two_layers"
+class Land(Sec):
+    SID = "land"
 
     def body(self):
-        t = title("A new expression does two jobs")
+        t = title("First the land, then the house")
+        g = land(5.0, 0.4).move_to([0, -0.7, 0])
+        h = house(g, 1.7)
+        a, b = T("memory", 27, GREEN).next_to(g, DOWN, buff=0.2), T("object", 27, YELLOW).next_to(h, RIGHT, buff=0.4)
+        n = T("new: land, house      delete: house, land", 27, FG).move_to([0, -2.1, 0])
         self.add(t)
-        expr = T("Widget* w = new Widget(1);", 30, FG, mono=True)
-        s1 = box("operator new(sizeof(Widget))", 5.6, 0.9, YELLOW, size=22, sub="raw bytes, like malloc")
-        s2 = box("Widget::Widget(1) in those bytes", 5.6, 0.9, GREEN, size=22, sub="now there is an object")
-        newcol = VGroup(s1, s2).arrange(DOWN, buff=0.6)
-        dexpr = T("delete w;", 30, FG, mono=True)
-        d1 = box("w->~Widget()", 5.0, 0.9, GREEN, size=22, sub="destructor first")
-        d2 = box("operator delete(w)", 5.0, 0.9, YELLOW, size=22, sub="then the bytes go back")
-        delcol = VGroup(d1, d2).arrange(DOWN, buff=0.6)
-        left = VGroup(expr, newcol).arrange(DOWN, buff=0.4)
-        right = VGroup(dexpr, delcol).arrange(DOWN, buff=0.4)
-        g = VGroup(left, right).arrange(RIGHT, buff=0.8, aligned_edge=UP)
-        note = chip("you can replace operator new, not the new expression", BLUE, 20)
-        fit(VGroup(g, note).arrange(DOWN, buff=0.4))
-        a1, a2 = arrow(s1, s2, how="down"), arrow(d1, d2, how="down")
-        self.L(0, FadeIn(expr, shift=UP * 0.2))
-        self.L(1, FadeIn(s1, shift=UP * 0.2))
-        self.L(2, GrowArrow(a1), FadeIn(s2, shift=UP * 0.2))
-        self.L(3, FadeIn(dexpr), FadeIn(d1), [GrowArrow(a2), FadeIn(d2)])
-        self.L(4, Indicate(s1, color=YELLOW), Indicate(d2, color=YELLOW))
-        self.L(5, FadeIn(note, shift=UP * 0.2))
+        self.L(0)
+        self.L(1, FadeIn(g))
+        self.L(2)
+        self.L(3, FadeIn(h, shift=DOWN * 0.3))
+        self.L(4, FadeIn(a), FadeIn(b))
+        self.L(5)
+        self.L(6, [FadeOut(h), FadeOut(b)])
+        self.L(7, [FadeOut(g), FadeOut(a)])
+        self.L(8, up(n), [FadeIn(g), FadeIn(h)])
 
 
-# ---------------------------------------------------------------- Widget code
-W_SRC = ["struct Widget {",
-         "    int id;",
-         "    explicit Widget(int i) : id(i) {",
-         "        std::printf(\"  Widget(%d) at %p\\n\", i, static_cast<void*>(this));",
-         "        if (i < 0) throw std::invalid_argument(\"negative id\");",
-         "    }",
-         "    ~Widget() { std::printf(\"  ~Widget(%d)\\n\", id); }",
-         "    static void* operator new(std::size_t n) {",
-         "        void* p = std::malloc(n);",
-         "        std::printf(\"  Widget::operator new(%zu) -> %p\\n\", n, p);",
-         "        if (!p) throw std::bad_alloc{};",
-         "        return p;",
-         "    }",
-         "    static void operator delete(void* p) noexcept {",
-         "        std::printf(\"  Widget::operator delete(%p)\\n\", p);",
-         "        std::free(p);",
-         "    }",
-         "};",
-         "int main() {",
-         "    Widget* w = new Widget(1);   delete w;",
-         "    try { Widget* bad = new Widget(-1); delete bad; } catch (...) {}",
-         "}"]
-
-
-class NewExprCode(Sec):
-    SID = "new_expr_code"
+class Watch(Sec):
+    SID = "watch"
 
     def body(self):
-        t = title("Watching both steps")
+        t = title("A class that shows both steps")
+        c = code(["explicit Widget(int i) : id(i) {", "    std::printf(\"  Widget(%d) at %p\\n\", i, ...);", "}", " ",
+                  "static void* operator new(std::size_t n) {", "    void* p = std::malloc(n);",
+                  "    std::printf(\"  Widget::operator new(%zu) -> %p\\n\", n, p);", "    return p;", "}"],
+                 22, head="demo/new_expr.cpp  # shortened")
+        g = row(chip("constructor: the builder", YELLOW, 23), chip("operator new: the land", GREEN, 23), buff=0.6)
+        fit(stack(c, g, buff=0.45))
         self.add(t)
-        c = code(W_SRC, 17, head="demo/new_expr.cpp (shortened)")
-        fit(c)
-        b = hl(VGroup(*c.lines[7:17]))
-        self.L(0, FadeIn(c, shift=UP * 0.2), Create(b))
-        self.L(1, Transform(b, hl(VGroup(c.lines[8], c.lines[15]))))
-        self.L(2, Transform(b, hl(VGroup(*c.lines[2:6]), GREEN)))
-        self.L(3, Transform(b, hl(VGroup(*c.lines[19:21]), PURPLE)))
-        self.L(4, Transform(b, hl(VGroup(c.lines[7], c.lines[13]), YELLOW)))
+        self.L(0)
+        self.L(1, FadeIn(c))
+        self.L(2, Create(h := hl(VGroup(*c.lines[0:3]))), up(g[0]))
+        self.L(3, Transform(h, hl(VGroup(*c.lines[4:9]), GREEN)), up(g[1]))
+        self.L(4)
+        self.L(5, Transform(h, hl(c.lines[6], GREEN)))
+        self.L(6, Transform(h, hl(c.lines[5], GREEN)))
+        self.L(7)
 
 
-# ---------------------------------------------------------------- Widget run
-W_OUT = ["$ g++ -std=c++20 -O2 -Wall new_expr.cpp -o new_expr && ./new_expr",
-         "new Widget(1):",
-         "  Widget::operator new(4) -> 0x60fd084fc2c0",
-         "  Widget(1) at 0x60fd084fc2c0",
-         "delete w:",
-         "  ~Widget(1)",
-         "  Widget::operator delete(0x60fd084fc2c0)",
-         "new Widget(-1):",
-         "  Widget::operator new(4) -> 0x60fd084fc2c0",
-         "  Widget(-1) at 0x60fd084fc2c0",
-         "  Widget::operator delete(0x60fd084fc2c0)",
-         "  caught: negative id"]
-
-
-class NewExprRun(Sec):
-    SID = "new_expr_run"
+class Run(Sec):
+    SID = "run"
 
     def body(self):
-        t = title("new and delete, step by step")
-        self.add(t)
-        tm = term(W_OUT, 21, head=ENV)
-        n = chip("operator delete called by the compiler: no leak", GREEN, 20)
-        g = VGroup(tm, n).arrange(DOWN, buff=0.3)
-        fit(g)
-        reveal(tm, 1)
-        b = hl(tm.lines[2], YELLOW)
-        self.L(0, FadeIn(tm), show(tm, 1, 3), Create(b))
-        self.L(1, show(tm, 3, 4), Transform(b, hl(tm.lines[3], GREEN)))
-        self.L(2, show(tm, 4, 7), Transform(b, hl(VGroup(*tm.lines[5:7]), BLUE)))
-        self.L(3, show(tm, 7, 10), Transform(b, hl(VGroup(*tm.lines[8:10]), YELLOW)))
-        self.L(4, show(tm, 10, 12), Transform(b, hl(tm.lines[10], RED)))
-        self.L(5, FadeIn(n, shift=UP * 0.2))
+        t = title("One new, two steps")
+        p = term(["$ ./new_expr"] + out("new Widget(1)", 6), 24, head=SHORT)
+        fit(p)
+        hide(p)
+        self.add(t, p)
+        self.L(0, show(p, 1, 4))
+        self.L(1)
+        self.L(2, Create(h := hl(p.lines[2], GREEN)))
+        self.L(3)
+        self.L(4, Transform(h, hl(p.lines[3], YELLOW)))
+        self.L(5)
+        self.L(6, [FadeOut(h), show(p, 4)])
+        self.L(7, show(p, 5, 7))
+        self.L(8, Create(hl(VGroup(*p.lines[5:7]), BLUE)))
 
 
-# ---------------------------------------------------------------- libstdc++
-NEWOP_SRC = ["_GLIBCXX_WEAK_DEFINITION void *",
-             "operator new (std::size_t sz) _GLIBCXX_THROW (std::bad_alloc)",
-             "{",
-             "  void *p;",
-             " ",
-             "  /* malloc (0) is unpredictable; avoid it.  */",
-             "  if (__builtin_expect (sz == 0, false))",
-             "    sz = 1;",
-             " ",
-             "  while ((p = malloc (sz)) == 0)",
-             "    {",
-             "      new_handler handler = std::get_new_handler ();",
-             "      if (! handler)",
-             "        _GLIBCXX_THROW_OR_ABORT(bad_alloc());",
-             "      handler ();",
-             "    }",
-             " ",
-             "  return p;",
-             "}"]
-
-
-class Libstdcxx(Sec):
-    SID = "libstdcxx"
+class Fails(Sec):
+    SID = "fails"
 
     def body(self):
-        t = title("The global operator new in libstdc++")
+        t = title("When the builder gives up")
+        c = code(["if (i < 0) throw std::invalid_argument(\"negative id\");"], 22, head="demo/new_expr.cpp: inside the constructor")
+        q = T("who gives the memory back?", 27, YELLOW)
+        p = term(["$ ./new_expr"] + out("new Widget(-1)", 5), 22, head=SHORT)
+        fit(stack(c, q, p, buff=0.45))
+        hide(p)
         self.add(t)
-        c = code(NEWOP_SRC, 19, head="libstdc++-v3/libsupc++/new_op.cc  (GCC 13.3)")
-        fit(c)
-        self.L(0, FadeIn(c, shift=UP * 0.2))
-        b = hl(VGroup(*c.lines[5:8]))
-        self.L(1, Create(b))
-        self.L(2, Transform(b, hl(c.lines[9], GREEN)))
-        self.L(3, Transform(b, hl(VGroup(*c.lines[11:14]), RED)))
-        self.L(4, Transform(b, hl(c.lines[14], YELLOW)))
-        self.L(5, Transform(b, hl(c.lines[0], PURPLE)))
+        self.L(0)
+        self.L(1, FadeIn(c))
+        self.L(2)
+        self.L(3, up(q))
+        self.L(4, FadeIn(p))
+        self.L(5, show(p, 1, 4))
+        self.L(6, show(p, 4, 6), Create(hl(p.lines[4], GREEN)))
+        self.L(7)
+        self.L(8)
 
 
-# ---------------------------------------------------------------- replace
-CNT_SRC = ["static std::size_t g_allocs = 0, g_bytes = 0;",
-           " ",
-           "void* operator new(std::size_t n) {",
-           "    ++g_allocs;",
-           "    g_bytes += n;",
-           "    if (void* p = std::malloc(n ? n : 1))",
-           "        return p;",
-           "    throw std::bad_alloc{};",
-           "}",
-           "void operator delete(void* p) noexcept { std::free(p); }",
-           "void operator delete(void* p, std::size_t) noexcept { std::free(p); }",
-           " ",
-           "struct Counter {   // prints the allocations made inside one scope",
-           "    const char* what;",
-           "    std::size_t a0 = g_allocs, b0 = g_bytes;",
-           "    ~Counter() { std::printf(\"%-34s %4zu allocs %7zu bytes\\n\",",
-           "                             what, g_allocs - a0, g_bytes - b0); }",
-           "};"]
+class Inside(Sec):
+    SID = "inside"
+
+    def body(self):
+        t = title("Inside the standard operator new")
+        c = code(["while ((p = malloc (sz)) == 0)", "  {", "    new_handler handler = std::get_new_handler ();", "    if (! handler)",
+                  "      _GLIBCXX_THROW_OR_ABORT(bad_alloc());", "    handler ();", "  }", "return p;"], 23,
+                 head="libsupc++/new_op.cc  (GCC 13.3, excerpt)")
+        n = chip("mostly malloc, with better manners", GREEN, 26)
+        fit(stack(c, n, buff=0.6))
+        self.add(t)
+        self.L(0)
+        self.L(1)
+        self.L(2, FadeIn(c))
+        self.L(3, Create(h := hl(c.lines[0], GREEN)))
+        self.L(4, Transform(h, hl(c.lines[7], GREEN)))
+        self.L(5)
+        self.L(6, Transform(h, hl(VGroup(*c.lines[3:5]), RED)))
+        self.L(7)
+        self.L(8, FadeOut(h), up(n))
 
 
 class Replace(Sec):
     SID = "replace"
 
     def body(self):
-        t = title("Replacing the global operator new")
+        t = title("Our own operator new, with a counter")
+        c = code(["void* operator new(std::size_t n) {", "    ++g_allocs;", "    g_bytes += n;", "    if (void* p = std::malloc(n ? n : 1))",
+                  "        return p;", "    throw std::bad_alloc{};", "}",
+                  "void operator delete(void* p) noexcept { std::free(p); }"], 23, head="demo/count.cpp (excerpt)")
+        fit(c)
         self.add(t)
-        c = code(CNT_SRC, 18, head="demo/count.cpp (excerpt, re-wrapped)")
-        n = chip("run.sh: -Wno-mismatched-new-delete (G++ 13 false alarm here)", DIM, 18)
-        g = VGroup(c, n).arrange(DOWN, buff=0.25)
-        fit(g)
-        b = hl(c.lines[2])
-        self.L(0, FadeIn(c, shift=UP * 0.2), Create(b))
-        self.L(1, Transform(b, hl(VGroup(*c.lines[3:7]))))
-        self.L(2, Transform(b, hl(VGroup(*c.lines[9:11]), GREEN)))
-        self.L(3, Transform(b, hl(VGroup(*c.lines[12:18]), PURPLE)))
-        self.L(4, Indicate(c.lines[2], color=YELLOW))
-        self.L(5, FadeIn(n, shift=UP * 0.2))
+        self.L(0)
+        self.L(1, FadeIn(c))
+        self.L(2, Create(h := hl(c.lines[0])))
+        self.L(3)
+        self.L(4, Transform(h, hl(VGroup(*c.lines[1:3]))))
+        self.L(5, Transform(h, hl(VGroup(*c.lines[3:5]), GREEN)))
+        self.L(6, Transform(h, hl(c.lines[7], BLUE)))
+        self.L(7, FadeOut(h))
+        self.L(8)
+        self.L(9)
 
 
-# ---------------------------------------------------------------- count results
-CNT_OUT = ["$ ./count",
-           "string, 15 chars                      0 allocs       0 bytes",
-           "string, 16 chars                      1 allocs      17 bytes",
-           "vector<int>: 1000 push_back          11 allocs    8188 bytes",
-           "vector<int>: reserve + 1000 push      1 allocs    4000 bytes",
-           "list<int>: 1000 push_back          1000 allocs   24000 bytes",
-           "map<int,int>: 1000 inserts         1000 allocs   40000 bytes",
-           "shared_ptr<int>(new int)              2 allocs      28 bytes",
-           "make_shared<int>                      1 allocs      24 bytes",
-           "function, captures 8 bytes            0 allocs       0 bytes",
-           "function, captures 32 bytes           1 allocs      32 bytes",
-           "pmr::vector<int>, 16 KiB on stack     0 allocs       0 bytes"]
-
-
-class CountRun1(Sec):
-    SID = "count_run1"
+class Strings(Sec):
+    SID = "strings"
 
     def body(self):
-        t = title("What the standard library allocates")
+        t = title("Fifteen characters, or sixteen?")
+        p = term(["$ ./count"] + out("string, 15", 2), 23, head=SHORT)
+        s = box("string object", 4.6, 1.5, BLUE, size=22, sub=" ", subsize=26)
+        s[1][0].move_to([s.get_x(), s.get_top()[1] - 0.35, 0])
+        heap = box("heap", 3.4, 1.0, GREEN, size=22, sub="16 characters + the end", subsize=16)
+        pic = row(s, heap, buff=1.6)
+        fit(stack(p, pic, buff=0.8))
+        pocket = chip("pocket: up to 15", YELLOW, 20).move_to([s.get_x(), s.get_bottom()[1] + 0.45, 0])
+        a = arrow(s, heap, GREEN, how="right")
+        hide(p)
         self.add(t)
-        tm = term(CNT_OUT, 20, head=ENV + "  (g++ -O2)")
-        sso = VGroup(box("15 chars inside the object", 4.6, 0.7, GREEN, size=20),
-                     box("16+ chars: heap buffer", 4.6, 0.7, YELLOW, size=20)).arrange(DOWN, buff=0.15)
-        caps = VGroup(*[box(str(x), 0.75, 0.5, BLUE, size=16) for x in (1, 2, 4, 8, 16, "...", 1024)])
-        caps.arrange(RIGHT, buff=0.08)
-        g = VGroup(tm, VGroup(sso, caps).arrange(RIGHT, buff=0.6)).arrange(DOWN, buff=0.35)
-        fit(g)
-        reveal(tm, 1)
-        b = hl(tm.lines[1], GREEN)
-        self.L(0, FadeIn(tm), show(tm, 1, 2), Create(b))
-        self.L(1, show(tm, 2, 3), Transform(b, hl(tm.lines[2], YELLOW)))
-        self.L(2, FadeIn(sso, shift=UP * 0.2))
-        self.L(3, show(tm, 3, 4), Transform(b, hl(tm.lines[3], BLUE)))
-        self.L(4, LaggedStart(*[FadeIn(x, shift=UP * 0.1) for x in caps], lag_ratio=0.2, run_time=1.5))
-        self.L(5, show(tm, 4, 5), Transform(b, hl(tm.lines[4], GREEN)))
+        self.L(0, FadeIn(p))
+        self.L(1, show(p, 1))
+        self.L(2)
+        self.L(3, show(p, 2), Create(h := hl(p.lines[2])))
+        self.L(4)
+        self.L(5, FadeIn(s), FadeIn(pocket))
+        self.L(6)
+        self.L(7, FadeOut(h), [GrowArrow(a), FadeIn(heap)])
+        self.L(8)
 
 
-class CountRun2(Sec):
-    SID = "count_run2"
+class Vector(Sec):
+    SID = "vector"
 
     def body(self):
-        t = title("Nodes, control blocks, small buffers")
+        t = title("A vector and a thousand numbers")
+        p = term(["$ ./count"] + out("vector<int>: 1000", 1), 23, head=SHORT)
+        b = [Rectangle(width=0.55 * 2 ** i, height=0.42, color=BLUE, fill_color=BLUE, fill_opacity=0.3, stroke_width=2) for i in range(4)]
+        g = stack(*b, buff=0.2, aligned_edge=LEFT)
+        lab = T("1, 2, 4, 8 ... up to 1024", 26, BLUE)
+        fit(stack(p, row(g, lab, buff=1.2), buff=0.8))
+        hide(p)
         self.add(t)
-        tm = term(CNT_OUT, 20, head=ENV + "  (g++ -O2)")
-        fit(tm)
-        reveal(tm, 5)
-        self.add(tm)
-        self.L(0, Indicate(VGroup(*tm.lines[1:5]), color=DIM, scale_factor=1.0))
-        b = hl(tm.lines[5], YELLOW)
-        self.L(1, show(tm, 5, 6), Create(b))
-        self.L(2, show(tm, 6, 7), Transform(b, hl(tm.lines[6], YELLOW)))
-        self.L(3, show(tm, 7, 8), Transform(b, hl(tm.lines[7], RED)))
-        self.L(4, show(tm, 8, 9), Transform(b, hl(tm.lines[8], GREEN)))
-        self.L(5, show(tm, 9, 11), Transform(b, hl(VGroup(*tm.lines[9:11]), PURPLE)))
-        self.L(6, show(tm, 11, 12), Transform(b, hl(tm.lines[11], GREEN)))
+        self.L(0, FadeIn(p))
+        self.L(1)
+        self.L(2, [show(p, 1), Create(hl(p.lines[1]))])
+        self.L(3)
+        self.L(4, FadeIn(b[0]))
+        self.L(5, TransformFromCopy(b[0], b[1]))
+        self.L(6, TransformFromCopy(b[1], b[2]), TransformFromCopy(b[2], b[3]), up(lab))
+        self.L(7)
+        self.L(8)
 
 
-# ---------------------------------------------------------------- why count
-class CountWhy(Sec):
-    SID = "count_why"
+class Reserve(Sec):
+    SID = "reserve"
 
     def body(self):
-        t = title("Why allocations matter")
+        t = title("Tell it before you start")
+        c = code(["std::vector<int> v;", "v.reserve(1000);", "for (int i = 0; i < 1000; ++i) v.push_back(i);"], 24, head="demo/count.cpp (excerpt)")
+        p = term(["$ ./count"] + out("vector<int>: 1000", 2), 23, head=SHORT)
+        fit(stack(c, p, buff=0.7))
+        hide(p, 2)
         self.add(t)
-        self.L(0, 0.3)
-        items = VGroup(
-            box("a call into malloc", 8.5, 0.85, YELLOW, size=24, sub="locks, free lists, sometimes the kernel"),
-            box("scattered nodes", 8.5, 0.85, RED, size=24, sub="1000 list nodes, up to 1000 cache lines"),
-            box("fragmentation", 8.5, 0.85, PURPLE, size=24, sub="many small blocks, scattered over the heap"),
-            box("test: zero allocations on the hot path", 8.5, 0.85, GREEN, size=24, sub="with a counting operator new"),
-        ).arrange(DOWN, buff=0.25)
-        fit(items)
-        for i in range(4):
-            self.L(i + 1, FadeIn(items[i], shift=UP * 0.2))
+        self.L(0)
+        self.L(1)
+        self.L(2, FadeIn(c))
+        self.L(3, Create(hl(c.lines[1])))
+        self.L(4, FadeIn(p), show(p, 2), Create(hl(p.lines[2], GREEN)))
+        self.L(5)
+        self.L(6)
+        self.L(7)
+        self.L(8)
 
 
-# ---------------------------------------------------------------- placement new
-PL_SRC = ["alignas(Point) std::byte buf[sizeof(Point)];   // raw storage, no object yet",
-          " ",
-          "Point* p = new (buf) Point(1.5, 2.5);          // construct in place",
-          "std::printf(\"buf=%p p=%p same=%d\\n\", ...);",
-          "p->~Point();                                   // destroy by hand, never delete",
-          " ",
-          "Point* q = std::construct_at(reinterpret_cast<Point*>(buf), 3.0, 4.0);",
-          "std::destroy_at(q);"]
-PL_OUT = ["$ g++ -std=c++20 -O2 -Wall placement.cpp -o placement && ./placement",
-          "  Point(1.5, 2.5)",
-          "buf=0x7ffed4aa6f30 p=0x7ffed4aa6f30 same=1",
-          "  ~Point()",
-          "  Point(3, 4)",
-          "  ~Point()",
-          "size=0 capacity=4"]
+class ListScene(Sec):
+    SID = "list"
+
+    def body(self):
+        t = title("A list and a thousand numbers")
+        p = term(["$ ./count"] + out("list<int>", 2), 23, head=SHORT)
+        n = [box(str(v), 1.7, 0.9, GREEN, size=24, sub="+ pointers", subsize=14) for v in (0, 1, 2, 3)]
+        g = row(*n, buff=1.0)
+        fit(stack(p, g, buff=1.1))
+        for m, dy in zip(n, (0.25, -0.3, 0.3, -0.2)):
+            m.shift(UP * dy)
+        a = [Line(n[i].get_right(), n[i + 1].get_left(), color=DIM, stroke_width=4) for i in range(3)]
+        hide(p)
+        self.add(t)
+        self.L(0)
+        self.L(1, FadeIn(p))
+        self.L(2, show(p, 1), Create(h := hl(p.lines[1], RED)))
+        self.L(3, FadeIn(n[0]))
+        self.L(4, FadeIn(VGroup(*n[1:])))
+        self.L(5, FadeOut(h))
+        self.L(6)
+        self.L(7, Create(VGroup(*a)))
+        self.L(8, show(p, 2))
+
+
+class Why(Sec):
+    SID = "why"
+
+    def body(self):
+        t = title("Every allocation is an errand")
+        li = T("list", 26, GREEN)
+        ns = VGroup(*[box(str(i), 0.7, 0.6, GREEN, size=20).move_to([x, y, 0]) for i, (x, y) in
+                      enumerate(((-3.6, 0.5), (0.2, -0.4), (-1.6, 0.6), (3.0, 0.3), (1.4, 0.7), (4.4, -0.5)))])
+        ve = T("vector", 26, BLUE)
+        vs = row(*[box(str(i), 0.7, 0.6, BLUE, size=20) for i in range(6)], buff=0)
+        n = chip("must be fast? count the allocations", YELLOW, 25)
+        ns.move_to([0.6, 1.3, 0])
+        vs.move_to([0.6, -0.7, 0])
+        li.move_to([-5.2, 1.3, 0])
+        ve.move_to([-5.2, -0.7, 0])
+        n.move_to([0, -2.0, 0])
+        path = VGroup(*[Line(ns[i].get_center(), ns[i + 1].get_center(), color=DIM, stroke_width=3) for i in range(5)])
+        self.add(t)
+        self.L(0)
+        self.L(1)
+        self.L(2)
+        self.L(3)
+        self.L(4, FadeIn(li), FadeIn(ns))
+        path.set_z_index(-1)
+        self.L(5, Create(path, run_time=2.0))
+        self.L(6, FadeIn(ve), FadeIn(vs))
+        self.L(7)
+        self.L(8, up(n))
 
 
 class Placement(Sec):
     SID = "placement"
 
     def body(self):
-        t = title("Placement new: construction without allocation")
+        t = title("Building on land you already have")
+        c = code(["alignas(Point) std::byte buf[sizeof(Point)];", "Point* p = new (buf) Point(1.5, 2.5);", "p->~Point();"], 24,
+                 head="demo/placement.cpp (excerpt)")
+        g = land(4.0, 0.35)
+        g.move_to([0, -1.9, 0])
+        h = house(g, 1.2)
+        c.move_to([0, 1.3, 0])
+        lb = T("buf", 24, GREEN, mono=True).next_to(g, RIGHT, buff=0.3)
+        lp = T("Point", 24, YELLOW, mono=True).next_to(h, RIGHT, buff=0.4)
         self.add(t)
-        c = code(PL_SRC, 19, head="demo/placement.cpp (excerpt)")
-        tm = term(PL_OUT, 19, head=ENV)
-        g = VGroup(c, tm).arrange(DOWN, buff=0.3, aligned_edge=LEFT)
-        fit(g)
-        reveal(tm, 1)
-        self.L(0, FadeIn(c, shift=UP * 0.2))
-        b = hl(c.lines[0])
-        self.L(1, Create(b))
-        self.L(2, Transform(b, hl(c.lines[2], GREEN)))
-        self.L(3, FadeIn(tm), show(tm, 1, 3), Transform(b, hl(tm.lines[2], GREEN)))
-        self.L(4, show(tm, 3, 4), Transform(b, hl(c.lines[4], RED)))
-        self.L(5, show(tm, 4, 6), Transform(b, hl(VGroup(*c.lines[6:8]), PURPLE)))
-        self.tm = tm
+        self.L(0)
+        self.L(1, FadeIn(g))
+        self.L(2)
+        self.L(3, FadeIn(c), Create(b := hl(c.lines[0], GREEN)), FadeIn(lb))
+        self.L(4, Transform(b, hl(c.lines[1])))
+        self.L(5, FadeIn(h, shift=DOWN * 0.3), FadeIn(lp))
+        self.L(6, Transform(b, hl(c.lines[2], BLUE)), [FadeOut(h), FadeOut(lp)])
+        self.L(7)
 
 
-class PlacementWhy(Sec):
-    SID = "placement_why"
+class Spare(Sec):
+    SID = "spare"
 
     def body(self):
-        t = title("Where placement new lives")
+        t = title("A vector does exactly this")
+        c = code(["std::vector<std::string> v;", "v.reserve(4);"], 23, head="demo/placement.cpp (excerpt)")
+        p = term(["$ ./placement"] + out("size=0", 1), 23, head=SHORT)
+        r = row(c, p, buff=0.7)
+        fit(r).move_to([0, 1.5, 0])
+        ls = row(*[land(2.2, 0.35) for _ in range(4)], buff=0.25).move_to([0, -1.8, 0])
+        h = house(ls[0], 1.1)
+        hide(p)
         self.add(t)
-        self.L(0, 0.3)
-        cap = VGroup(*[box(s, 1.3, 0.7, c, size=18) for s, c in
-                       (("built", GREEN), ("built", GREEN), ("raw", DIM), ("raw", DIM))]).arrange(RIGHT, buff=0)
-        lab = T("std::vector: size 2, capacity 4", 20, BLUE).next_to(cap, UP, buff=0.15)
-        out = T("size=0 capacity=4   (after reserve(4), from placement.cpp)", 18, DIM, mono=True)
-        nxt = T("push_back: construct in the next raw slot", 20, YELLOW)
-        others = VGroup(chip("std::optional", PURPLE, 20), chip("std::variant", PURPLE, 20),
-                        chip("small buffers", PURPLE, 20)).arrange(RIGHT, buff=0.3)
-        rules = VGroup(chip("big enough", RED, 20), chip("aligned", RED, 20),
-                       chip("destroy before reuse or free", RED, 20)).arrange(RIGHT, buff=0.3)
-        g = VGroup(VGroup(lab, cap), out, nxt, others, rules).arrange(DOWN, buff=0.4)
-        fit(g)
-        self.L(1, FadeIn(VGroup(lab, cap[0], cap[1], cap[2], cap[3])), FadeIn(out))
-        self.L(2, FadeIn(nxt), Indicate(cap[2], color=YELLOW))
-        self.L(3, LaggedStart(*[FadeIn(x, shift=UP * 0.2) for x in others], lag_ratio=0.3, run_time=1.2))
-        self.L(4, LaggedStart(*[FadeIn(x, shift=UP * 0.2) for x in rules], lag_ratio=0.3, run_time=1.2))
-
-
-# ---------------------------------------------------------------- arrays
-MM_SRC = ["int* a = new int[10];",
-          "delete a;                 // wrong: should be delete[] a"]
-MM_OUT = ["$ g++ -std=c++20 -O2 -Wall mismatch.cpp -o mismatch",
-          "mismatch.cpp:8:12: warning: 'void operator delete(void*, std::size_t)'",
-          "  called on pointer returned from a mismatched allocation function",
-          "  [-Wmismatched-new-delete]",
-          "$ g++ -std=c++20 -O1 -g -fsanitize=address mismatch.cpp -o mismatch && ./mismatch",
-          "==216723==ERROR: AddressSanitizer: alloc-dealloc-mismatch",
-          "  (operator new [] vs operator delete) on 0x504000000010",
-          "    #1 0x5cce58521304 in main .../demo/mismatch.cpp:8"]
-
-
-class Arrays(Sec):
-    SID = "arrays"
-
-    def body(self):
-        t = title("new[] pairs with delete[]")
-        self.add(t)
-        pairs = VGroup(chip("new  ->  delete", GREEN, 22), chip("new[]  ->  delete[]", GREEN, 22),
-                       chip("malloc  ->  free", GREEN, 22)).arrange(RIGHT, buff=0.4)
-        c = code(MM_SRC, 20, head="demo/mismatch.cpp (excerpt)")
-        cookie = VGroup(box("count", 1.4, 0.6, YELLOW, size=18), *[box(f"T[{i}]", 1.0, 0.6, BLUE, size=18) for i in range(3)])
-        cookie.arrange(RIGHT, buff=0)
-        clab = T("Itanium ABI, types with destructors", 16, DIM).next_to(cookie, UP, buff=0.1)
-        row = VGroup(c, VGroup(clab, cookie)).arrange(RIGHT, buff=0.6)
-        tm = term(MM_OUT, 18, head=ENV + "  (re-wrapped, shortened)")
-        g = VGroup(pairs, row, tm).arrange(DOWN, buff=0.3)
-        fit(g)
-        reveal(tm, 0)
-        self.L(0, FadeIn(pairs[0]), FadeIn(pairs[1]))
-        self.L(1, FadeIn(c, shift=UP * 0.2), FadeIn(pairs[2]))
-        self.L(2, Indicate(c.lines[1], color=RED))
-        self.L(3, FadeIn(VGroup(clab, cookie), shift=UP * 0.2), Indicate(cookie[0], color=YELLOW))
-        self.L(4, FadeIn(tm), show(tm, 0, 4))
-        self.L(5, show(tm, 4, 8), Create(hl(VGroup(*tm.lines[5:7]), RED)))
-
-
-# ---------------------------------------------------------------- failure
-FAIL_SRC = ["const std::size_t n = 1ULL << 44;   // 2^44 ints = 64 TiB",
-            "int* huge = new (std::nothrow) int[n];",
-            "std::printf(\"nothrow new returned %p\\n\", static_cast<void*>(huge));",
-            "try {",
-            "    int* h2 = new int[n];",
-            "    std::printf(\"got %p\\n\", static_cast<void*>(h2));",
-            "    delete[] h2;",
-            "} catch (const std::bad_alloc& e) {",
-            "    std::printf(\"caught %s\\n\", e.what());",
-            "}"]
-FAIL_OUT = ["$ ./mismatch          # built with g++ -O2, no sanitizer",
-            "nothrow new returned (nil)",
-            "caught std::bad_alloc"]
-
-
-class Failure(Sec):
-    SID = "failure"
-
-    def body(self):
-        t = title("When allocation fails")
-        self.add(t)
-        c = code(FAIL_SRC, 19, head="demo/mismatch.cpp (excerpt)")
-        tm = term(FAIL_OUT, 20, head=ENV)
-        oc = chip("Linux overcommit: small requests rarely fail; the OOM killer acts instead", YELLOW, 18)
-        g = VGroup(c, tm, oc).arrange(DOWN, buff=0.3)
-        fit(g)
-        reveal(tm, 1)
-        self.L(0, FadeIn(c, shift=UP * 0.2))
-        b = hl(VGroup(*c.lines[4:7]))
-        self.L(1, Create(b))
-        self.L(2, Transform(b, hl(c.lines[1], YELLOW)))
-        self.L(3, FadeIn(tm), show(tm, 1, 3), Transform(b, hl(c.lines[0], PURPLE)))
-        self.L(4, FadeIn(oc, shift=UP * 0.2))
-        lim = chip("bad_alloc: absurd sizes, or ulimit -v", RED, 20).next_to(tm, RIGHT, buff=0.4)
-        if lim.get_right()[0] > 6.9:
-            lim.shift(LEFT * (lim.get_right()[0] - 6.9))
-        self.L(5, FadeIn(lim, shift=LEFT * 0.2))
-
-
-# ---------------------------------------------------------------- alignment
-AL_SRC = ["void* operator new(std::size_t n, std::align_val_t al) {",
-          "    std::printf(\"  operator new(%zu, align_val_t{%zu})\\n\", n,",
-          "                static_cast<std::size_t>(al));",
-          "    if (void* p = std::aligned_alloc(static_cast<std::size_t>(al), n))",
-          "        return p;",
-          "    throw std::bad_alloc{};",
-          "}",
-          "struct Plain { double d[8]; };",
-          "struct alignas(64) CacheLine { double d[8]; };"]
-AL_OUT = ["$ g++ -std=c++20 -O2 -Wall -Wno-mismatched-new-delete align.cpp -o align && ./align",
-          "__STDCPP_DEFAULT_NEW_ALIGNMENT__ = 16",
-          "alignof(Plain) = 8, alignof(CacheLine) = 64",
-          "new Plain:",
-          "new CacheLine:",
-          "  operator new(64, align_val_t{64})",
-          "CacheLine address % 64 = 0"]
-
-
-class Alignment(Sec):
-    SID = "alignment"
-
-    def body(self):
-        t = title("Over-aligned types (C++17)")
-        self.add(t)
-        c = code(AL_SRC, 19, head="demo/align.cpp (excerpt, re-wrapped)")
-        tm = term(AL_OUT, 19, head=ENV)
-        g = VGroup(c, tm).arrange(DOWN, buff=0.3, aligned_edge=LEFT)
-        fit(g)
-        reveal(tm, 1)
-        self.L(0, FadeIn(c, shift=UP * 0.2), FadeIn(tm))
-        b = hl(tm.lines[1], YELLOW)
-        self.L(1, show(tm, 1, 2), Create(b))
-        self.L(2, show(tm, 2, 3), Transform(b, hl(c.lines[8], YELLOW)))
-        self.L(3, Transform(b, hl(c.lines[0], GREEN)))
-        self.L(4, show(tm, 3, 7), Transform(b, hl(VGroup(*tm.lines[5:7]), GREEN)))
-        self.L(5, Transform(b, hl(c.lines[3], PURPLE)))
-
-
-# ---------------------------------------------------------------- elision
-EL_O2 = ["$ g++ -std=c++20 -O2 ... align.cpp -o align && ./align   # shortened",
-         "new Plain:",
-         "new CacheLine:",
-         "  operator new(64, align_val_t{64})"]
-EL_O0 = ["$ g++ -std=c++20 -O0 align.cpp -o align && ./align   # shortened",
-         "new Plain:",
-         "  operator new(64)",
-         "new CacheLine:",
-         "  operator new(64, align_val_t{64})"]
-EL_SRC = ["Plain* a = new Plain;          // never used",
-          "CacheLine* b = new CacheLine;",
-          "std::printf(\"CacheLine address %% 64 = %zu\\n\",",
-          "            reinterpret_cast<std::uintptr_t>(b) % 64);",
-          "delete a;",
-          "delete b;"]
-
-
-class Elision(Sec):
-    SID = "elision"
-
-    def body(self):
-        t = title("The allocation that disappeared")
-        self.add(t)
-        a = term(EL_O2, 19, head="-O2")
-        b0 = term(EL_O0, 19, head="-O0")
-        row = VGroup(a, b0).arrange(RIGHT, buff=0.4, aligned_edge=UP)
-        c = code(EL_SRC, 19, head="demo/align.cpp main() (excerpt)")
-        q = chip("[expr.new], since C++14: calls to replaceable allocation functions may be omitted", BLUE, 17)
-        g = VGroup(row, c, q).arrange(DOWN, buff=0.3)
-        fit(g)
-        h = hl(VGroup(a.lines[1], a.lines[2]), RED)
-        self.L(0, FadeIn(a, shift=UP * 0.2), Create(h))
-        self.L(1, FadeIn(b0, shift=UP * 0.2), Create(hl(b0.lines[2], GREEN)))
-        self.L(2, FadeIn(c, shift=UP * 0.2), FadeIn(q))
-        hc = hl(VGroup(c.lines[0], c.lines[4]), RED)
-        self.L(3, Create(hc))
-        self.L(4, Transform(hc, hl(VGroup(*c.lines[1:4]), GREEN)))
-        n = chip("benchmarks: use the result", YELLOW, 20).move_to(q)
-        self.L(5, [FadeOut(q), FadeIn(n)])
-
-
-# ---------------------------------------------------------------- allocator
-LA_SRC = ["template <class T>",
-          "struct LogAlloc {",
-          "    using value_type = T;",
-          " ",
-          "    LogAlloc() = default;",
-          "    template <class U> LogAlloc(const LogAlloc<U>&) noexcept {}",
-          " ",
-          "    T* allocate(std::size_t n) {",
-          "        std::printf(\"  allocate   %3zu x %2zu bytes\\n\", n, sizeof(T));",
-          "        return static_cast<T*>(::operator new(n * sizeof(T)));",
-          "    }",
-          "    void deallocate(T* p, std::size_t n) noexcept {",
-          "        std::printf(\"  deallocate %3zu x %2zu bytes\\n\", n, sizeof(T));",
-          "        ::operator delete(p, n * sizeof(T));",
-          "    }",
-          "};",
-          "template <class T, class U>",
-          "bool operator==(const LogAlloc<T>&, const LogAlloc<U>&) { return true; }"]
-
-
-class Allocator(Sec):
-    SID = "allocator"
-
-    def body(self):
-        t = title("The allocator interface")
-        self.add(t)
-        c = code(LA_SRC, 18, head="demo/alloc.cpp (excerpt)")
-        n = chip("std::allocator_traits: construct, destroy, ... defaults", BLUE, 18)
-        g = VGroup(c, n).arrange(DOWN, buff=0.25)
-        fit(g)
-        self.L(0, FadeIn(c, shift=UP * 0.2))
-        b = hl(c.lines[2])
-        self.L(1, Create(b))
-        self.L(2, Transform(b, hl(VGroup(*c.lines[7:11]), GREEN)))
-        self.L(3, Transform(b, hl(VGroup(*c.lines[11:15]), YELLOW)))
-        self.L(4, Transform(b, hl(VGroup(c.lines[5], c.lines[17]), PURPLE)))
-        self.L(5, FadeOut(b), FadeIn(n, shift=UP * 0.2))
-
-
-AL_RUN = ["$ g++ -std=c++20 -O2 -Wall alloc.cpp -o alloc && ./alloc",
-          "vector<int, LogAlloc<int>>, 9 push_back:",
-          "  allocate     1 x  4 bytes",
-          "  allocate     2 x  4 bytes",
-          "  deallocate   1 x  4 bytes",
-          "  allocate     4 x  4 bytes",
-          "  deallocate   2 x  4 bytes",
-          "  allocate     8 x  4 bytes",
-          "  deallocate   4 x  4 bytes",
-          "  allocate    16 x  4 bytes",
-          "  deallocate   8 x  4 bytes",
-          "  deallocate  16 x  4 bytes",
-          "list<int, LogAlloc<int>>, 2 push_back:",
-          "  allocate     1 x 24 bytes",
-          "  allocate     1 x 24 bytes",
-          "  deallocate   1 x 24 bytes",
-          "  deallocate   1 x 24 bytes"]
-
-
-class AllocatorRun(Sec):
-    SID = "allocator_run"
-
-    def body(self):
-        t = title("Containers asking for memory")
-        self.add(t)
-        tm = term(AL_RUN, 18, head=ENV)
-        node = VGroup(box("next", 1.3, 0.6, BLUE, size=18), box("prev", 1.3, 0.6, BLUE, size=18),
-                      box("int", 0.9, 0.6, GREEN, size=18), box("pad", 0.7, 0.6, DIM, size=16)).arrange(RIGHT, buff=0)
-        nlab = T("list node: 24 bytes", 18, YELLOW).next_to(node, UP, buff=0.1)
-        rb = T("rebind: LogAlloc<int> -> LogAlloc<node>", 18, PURPLE)
-        side = VGroup(VGroup(nlab, node), rb).arrange(DOWN, buff=0.4)
-        g = VGroup(tm, side).arrange(RIGHT, buff=0.5)
-        fit(g)
-        reveal(tm, 1)
-        self.L(0, FadeIn(tm), show(tm, 1, 2))
-        self.L(1, show(tm, 2, 12))
-        b = hl(VGroup(*tm.lines[3:5]), YELLOW)
-        self.L(2, Create(b))
-        self.L(3, show(tm, 12, 17), Transform(b, hl(VGroup(*tm.lines[13:15]), RED)), FadeIn(VGroup(nlab, node)))
-        self.L(4, FadeIn(rb, shift=UP * 0.2))
-        self.L(5, Indicate(rb, color=PURPLE))
-
-
-# ---------------------------------------------------------------- pmr
-PMR_SRC = ["std::byte buf[16384];",
-           "std::pmr::monotonic_buffer_resource pool(buf, sizeof buf);",
-           "std::pmr::vector<int> v(&pool);",
-           "for (int i = 0; i < 1000; ++i) v.push_back(i);"]
-PMR_OUT = ["pmr::vector<int>, 16 KiB on stack     0 allocs       0 bytes"]
+        self.L(0)
+        self.L(1)
+        self.L(2, FadeIn(c))
+        self.L(3, FadeIn(p), show(p, 1))
+        self.L(4, FadeIn(ls))
+        self.L(5, FadeIn(h, shift=DOWN * 0.3))
+        self.L(6)
+        self.L(7)
 
 
 class Pmr(Sec):
     SID = "pmr"
 
     def body(self):
-        t = title("std::pmr: choose the memory at run time")
+        t = title("Bring your own land")
+        c = code(["std::byte buf[16384];", "std::pmr::monotonic_buffer_resource pool(buf, sizeof buf);", "std::pmr::vector<int> v(&pool);",
+                  "for (int i = 0; i < 1000; ++i) v.push_back(i);"], 22, head="demo/count.cpp (excerpt)")
+        p = term(["$ ./count"] + out("pmr::vector", 1), 22, head=SHORT)
+        fit(stack(c, p, buff=0.7))
+        hide(p)
         self.add(t)
-        c = code(PMR_SRC, 22, head="demo/count.cpp (excerpt)")
-        tm = term(PMR_OUT, 20, head="./count  (last line)")
-        stack = box("16 KiB buffer on the stack", 8.0, 0.8, GREEN, size=22)
-        used = VGroup(*[Rectangle(width=w, height=0.5, color=YELLOW, fill_color=YELLOW, fill_opacity=0.3)
-                        for w in (0.2, 0.4, 0.8, 1.6, 3.2)]).arrange(RIGHT, buff=0.05)
-        lab = T("each growth takes the next chunk; nothing freed until the pool dies", 18, DIM)
-        g = VGroup(c, tm, stack, used, lab).arrange(DOWN, buff=0.25)
-        fit(g)
-        used.align_to(stack, LEFT).shift(RIGHT * 0.1)
-        self.L(0, FadeIn(c, shift=UP * 0.2))
-        self.L(1, Create(hl(c.lines[2])))
-        self.L(2, FadeIn(stack), LaggedStart(*[FadeIn(x) for x in used], lag_ratio=0.3, run_time=1.5))
-        self.L(3, FadeIn(tm), Create(hl(tm.lines[0], GREEN)))
-        self.L(4, FadeIn(lab, shift=UP * 0.2))
+        self.L(0)
+        self.L(1)
+        self.L(2, FadeIn(c), Create(h := hl(c.lines[0], GREEN)))
+        self.L(3, Transform(h, hl(VGroup(*c.lines[1:3]))))
+        self.L(4, Transform(h, hl(c.lines[3], BLUE)), [FadeIn(p), show(p, 1)])
+        self.L(5, Create(hl(p.lines[1], GREEN)))
+        self.L(6)
+        self.L(7)
+        self.L(8)
 
 
-# ---------------------------------------------------------------- mistakes
-class Mistakes(Sec):
-    SID = "mistakes"
+class Advice(Sec):
+    SID = "advice"
 
     def body(self):
-        t = title("Common mistakes")
+        t = title("Should you write new yourself?")
+        c = code(["int* a = new int[10];", "delete a;                         // wrong: should be delete[] a"], 22, head="demo/mismatch.cpp (excerpt)")
+        p = term(["warning: 'void operator delete(void*, std::size_t)' called on", "  pointer returned from a mismatched allocation function"], 21,
+                 head="g++ -Wall mismatch.cpp  # shortened, re-wrapped")
+        n = row(*[chip(s, GREEN, 24) for s in ("vector", "string", "make_unique", "make_shared")], buff=0.4)
+        fit(stack(c, p, n, buff=0.6))
         self.add(t)
-        items = VGroup(
-            box("mixing families", 8.8, 0.75, RED, size=22, sub="new/free, malloc/delete, new[]/delete"),
-            box("delete after placement new", 8.8, 0.75, RED, size=22, sub="call the destructor; free storage its own way"),
-            box("replacing new but not delete", 8.8, 0.75, YELLOW, size=22, sub="your memory reaches the default free"),
-            box("benchmarking an elided allocation", 8.8, 0.75, YELLOW, size=22, sub="use the result"),
-            box("raw new and delete at all", 8.8, 0.75, BLUE, size=22, sub="make_unique, make_shared, containers"),
-        ).arrange(DOWN, buff=0.2)
-        fit(items)
-        self.L(0, 0.3)
-        for i in range(5):
-            self.L(i + 1, FadeIn(items[i], shift=UP * 0.2))
+        self.L(0)
+        self.L(1)
+        self.L(2)
+        self.L(3, FadeIn(c), Create(hl(c.lines[1], RED)))
+        self.L(4, FadeIn(p))
+        self.L(5, up(n))
+        self.L(6)
+        self.L(7)
+        self.L(8)
 
 
-# ---------------------------------------------------------------- recap
 class Recap(Sec):
     SID = "recap"
 
     def body(self):
-        t = title("Recap")
+        t = title("What to remember")
+        r, n = recap(self, ["new: get memory, then build", "delete: the same, backwards", "operator new can be replaced and counted",
+                            "list: one allocation per element", "know the size? reserve it"], "next: inside std::vector")
         self.add(t)
-        pts = ["new = operator new (bytes) + constructor; delete = destructor + operator delete",
-               "libstdc++: malloc in a loop, new_handler, bad_alloc; replaceable",
-               "nodes allocate per element; vectors double; reserve, make_shared help",
-               "placement new: construct in your storage; alignas types: align_val_t",
-               "allocators: allocate/deallocate, rebind to nodes; pmr picks memory at run time"]
-        cols = [BLUE, YELLOW, GREEN, PURPLE, RED]
-        rows = VGroup(*[T("·  " + s, 22, c) for s, c in zip(pts, cols)]).arrange(DOWN, buff=0.3, aligned_edge=LEFT)
-        nxt = chip("next: cpp15  std::vector internals", BLUE, 22)
-        g = VGroup(rows, nxt).arrange(DOWN, buff=0.5)
-        fit(g)
+        self.L(0)
         for i in range(5):
-            self.L(i, FadeIn(rows[i], shift=RIGHT * 0.2))
-        self.L(5, FadeIn(nxt, shift=UP * 0.2))
+            self.L(i + 1, FadeIn(r[i], shift=RIGHT * 0.2))
+        self.L(6)
+        self.L(7, up(n))
