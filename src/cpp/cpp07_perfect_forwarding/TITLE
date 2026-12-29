@@ -1,1 +1,1 @@
-C++ 07: Perfect forwarding (forwarding references, reference collapsing, std::forward, emplace_back)
+C++ 07: Perfect forwarding (forwarding references, std::forward, a small factory, emplace_back)
