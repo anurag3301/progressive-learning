@@ -1,1 +1,1 @@
-Linux 05: Pipes, FIFOs and IPC (pipe and its two fds, EOF and the forgotten close, ls | wc built by hand, capacity in pages, PIPE_BUF atomicity, SIGPIPE, stdio buffering, named pipes, a tour of IPC)
+Linux 05: Pipes (what the vertical bar really does, ls | wc built by hand with fork, dup2 and exec, end of file and the forgotten close, full pipes, SIGPIPE, named pipes)
