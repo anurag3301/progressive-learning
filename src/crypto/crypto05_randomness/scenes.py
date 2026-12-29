@@ -1,631 +1,500 @@
-"""crypto05 scenes. Terminal text is copied from demo/out.txt (demo/run.sh on a small VPS:
-Ubuntu 24.04, kernel 6.8, gcc/g++ 13.3, glibc 2.39, Python 3.12). Panels showing part of
-the output say so. Code excerpts are from the demo files (condensed where marked)."""
+"""crypto05 scenes. Terminal text is copied from demo/out.txt (demo/run.sh on a small VPS: Ubuntu 24.04,
+kernel 6.8, gcc 13.3, glibc 2.39, Python 3.12); long lines are cut with '...' and marked shortened.
+Code panels are excerpts of the demo files. Cookbook, cards and pool are illustrations."""
 from manim import (
-    DOWN, LEFT, RIGHT, UP, Create, FadeIn, FadeOut, GrowArrow, GrowFromEdge, Indicate,
-    LaggedStart, Line, Rectangle, Transform, VGroup, Write,
+    DOWN, LEFT, RIGHT, UP, Create, FadeIn, FadeOut, GrowArrow, GrowFromEdge, Indicate, LaggedStart,
+    Line, Transform, VGroup, Write,
 )
 
 from kit import (
-    BLUE, DIM, FG, GREEN, PURPLE, RED, YELLOW, Sec, T, arrow, box, cells, chip, code, hl,
-    term, title,
+    BLUE, DIM, FG, GREEN, PURPLE, RED, YELLOW, Sec, T, arrow, box, cells, chip, code, hl, term, title,
 )
 
-ENV = "bash  (small VPS: Ubuntu 24.04, kernel 6.8, glibc 2.39)"
+ENV = "bash  (small VPS: Ubuntu 24.04, kernel 6.8)"
+SHORT = ENV + "  # shortened"
 TOP, BOT = 2.55, -2.5
 
 
-def fit(g, top=TOP, bottom=BOT, w=13.2):
+def fit(g, top=TOP, bottom=BOT, w=13.0):
     """Scale g to fit between the title and the subtitle zone, centred on x = 0."""
     s = min(1.0, w / g.width, (top - bottom) / g.height)
     if s < 1:
         g.scale(s)
-    g.move_to([0, top - g.height / 2, 0])
+    g.move_to([0, (top + bottom) / 2, 0])
     return g
 
 
-def c_(lines, size=19, head="example (hand-written)", lang="c"):
-    return code(lines, size, head=head, language=lang)
+def up(m, **kw):
+    return FadeIn(m, shift=UP * 0.2, **kw)
 
 
-def reveal(tm, upto=0):
-    for ln in tm.lines[upto:]:
-        ln.set_opacity(0)
+def stack(*ms, buff=0.3, **kw):
+    return VGroup(*ms).arrange(DOWN, buff=buff, **kw)
 
 
-def show(tm, a, b):
-    return VGroup(*tm.lines[a:b]).animate.set_opacity(1)
+def row(*ms, buff=0.5, **kw):
+    return VGroup(*ms).arrange(RIGHT, buff=buff, **kw)
 
 
-def swap(b, new):
-    return Transform(b, new)
+def hide(panel, start=1):
+    for l in panel.lines[start:]:
+        l.set_opacity(0)
 
 
-# ---------------------------------------------------------------- intro
+def show(panel, a, b=None):
+    return VGroup(*panel.lines[a:b or a + 1]).animate.set_opacity(1)
+
+
 class Intro(Sec):
     SID = "intro"
 
     def body(self):
         kick = T("SYSTEMS PROGRAMMING  ·  CRYPTO  ·  05", 20, BLUE, weight="BOLD")
-        big = T("Randomness", 64, weight="BOLD")
-        card = VGroup(kick, big).arrange(DOWN, buff=0.3)
-        bar = Line(LEFT * 3, RIGHT * 3, color=BLUE, stroke_width=6).next_to(card, DOWN, buff=0.3)
-        uses = VGroup(*[chip(s, DIM, 20) for s in ("keys", "nonces", "session tokens", "reset links")]).arrange(RIGHT, buff=0.25)
-        uses.next_to(bar, DOWN, buff=0.4)
-        warn = T("predictable randomness = no security", 28, RED).next_to(uses, DOWN, buff=0.35)
-        t1 = VGroup(*[chip(s, PURPLE, 20) for s in ("crack a time seed", "predict rand()", "clone mt19937")]).arrange(RIGHT, buff=0.25)
-        t1.next_to(warn, DOWN, buff=0.35)
-        t2 = VGroup(*[chip(s, GREEN, 20) for s in ("getrandom()", "/dev/urandom", "libraries", "2 classic mistakes")]).arrange(RIGHT, buff=0.25)
-        t2.next_to(t1, DOWN, buff=0.2)
-        env = T("small VPS  ·  kernel 6.8  ·  glibc 2.39  ·  Python 3.12  ·  all output is real", 20, GREEN)
-        env.next_to(t2, DOWN, buff=0.35)
-        fit(VGroup(card, bar, uses, warn, t1, t2, env), top=3.4)
-        self.L(0, [FadeIn(kick, shift=DOWN * 0.2), Write(big, run_time=1.2)], GrowFromEdge(bar, LEFT),
-               LaggedStart(*[FadeIn(c, shift=UP * 0.2) for c in uses], lag_ratio=0.3, run_time=1.4))
-        self.L(1, FadeIn(warn, shift=UP * 0.2))
-        self.L(2, Indicate(big, color=BLUE, run_time=1.2))
-        self.L(3, LaggedStart(*[FadeIn(c, shift=UP * 0.2) for c in t1], lag_ratio=0.3, run_time=1.5))
-        self.L(4, LaggedStart(*[FadeIn(c, shift=UP * 0.2) for c in t2], lag_ratio=0.3, run_time=1.5))
-        self.L(5, FadeIn(env, shift=UP * 0.2))
+        big = T("Can a computer keep a surprise?", 52, weight="BOLD")
+        bar = Line(LEFT * 3, RIGHT * 3, color=BLUE, stroke_width=6)
+        m = box("reset your password", 8.6, 1.4, YELLOW, size=26, sub="https://example.com/reset/7abf8fc5...   (example)", subsize=19)
+        c = box("a computer", 3.6, 0.95, BLUE, size=25)
+        s = T("follows instructions", 24, DIM)
+        r = row(c, s, buff=0.4)
+        g = row(chip("guess it", RED, 25), chip("do it properly", GREEN, 25), buff=0.7)
+        fit(stack(kick, big, bar, m, r, g, buff=0.4), top=3.3)
+        self.L(0, [FadeIn(kick), Write(big, run_time=1.2)])
+        self.L(1, GrowFromEdge(bar, LEFT))
+        self.L(2, FadeIn(m))
+        self.L(3)
+        self.L(4, Indicate(m[1][1], color=YELLOW))
+        self.L(5)
+        self.L(6, FadeIn(c))
+        self.L(7, FadeIn(s))
+        self.L(8)
+        self.L(9, up(g[0]))
+        self.L(10, up(g[1]))
 
 
-# ---------------------------------------------------------------- two kinds
+class Recipe(Sec):
+    SID = "recipe"
+
+    def body(self):
+        t = title("A cookbook for random numbers")
+        you, fr = box("you", 2.4, 0.95, BLUE, size=25), box("your friend", 2.4, 0.95, GREEN, size=23)
+        p1, p2 = chip("page 42", YELLOW, 24), chip("page 42", YELLOW, 24)
+        n = ["7", "2", "9", "4", "1"]
+        c1, c2 = cells(n, w=0.95, h=0.85, size=30), cells(n, w=0.95, h=0.85, color=GREEN, size=30)
+        r1, r2 = row(you, p1, c1, buff=0.8), row(fr, p2, c2, buff=0.8)
+        s = T("page = seed", 32, YELLOW, weight="BOLD")
+        g = row(chip("game: lovely", GREEN, 25), chip("secret: disaster", RED, 25), buff=0.8)
+        note = T("(made-up numbers, just for the picture)", 17, DIM)
+        fit(stack(r1, r2, note, s, g, buff=0.4))
+        self.add(t)
+        self.L(0)
+        self.L(1, FadeIn(you), FadeIn(p1))
+        self.L(2, LaggedStart(*[FadeIn(x) for x in c1], lag_ratio=0.4, run_time=2.0), FadeIn(note))
+        self.L(3)
+        self.L(4, FadeIn(fr), FadeIn(p2))
+        self.L(5, LaggedStart(*[FadeIn(x) for x in c2], lag_ratio=0.3, run_time=1.6))
+        self.L(6)
+        self.L(7, up(s))
+        self.L(8, Indicate(VGroup(p1, p2), color=YELLOW))
+        self.L(9)
+        self.L(10, up(g[0]))
+        self.L(11)
+        self.L(12, up(g[1]))
+
+
+TOK = ["static void token(char *out) {",
+       "    sprintf(out, \"%08x%08x%08x%08x\", rand(), rand(), rand(), rand());",
+       "}",
+       "srand((unsigned)time(NULL));   // the seed is the current second"]
+
+
+class Token(Sec):
+    SID = "token"
+
+    def body(self):
+        t = title("A reset token, the old way")
+        c = code(TOK, 22, head="demo/token.c (shortened)", language="c")
+        q = T("Is the time a secret?", 34, YELLOW)
+        n = chip("there's a clock on every wall", RED, 26)
+        fit(stack(c, q, n, buff=0.65))
+        self.add(t)
+        self.L(0, FadeIn(c))
+        self.L(1, Create(b := hl(c.lines[1], BLUE)))
+        self.L(2, Transform(b, hl(c.lines[3], YELLOW)))
+        self.L(3)
+        self.L(4)
+        self.L(5)
+        self.L(6)
+        self.L(7, up(q))
+        self.L(8)
+        self.L(9, up(n))
+
+
+TK_OUT = ["$ ./token | tee tokens.txt",
+          "reset token for alice: 7abf8fc509f8b5552ce1163b2f91a4f1",
+          "reset token for admin: 74353a0d17cf0dc077562b106dcbae60"]
+
+
+class Strong(Sec):
+    SID = "strong"
+
+    def body(self):
+        t = title("It looks strong")
+        p = term(TK_OUT, 24, ENV)
+        a = chip("guess the digits: hopeless", GREEN, 26)
+        b = chip("guess the second: not so many", RED, 26)
+        fit(stack(p, a, b, buff=0.6))
+        hide(p)
+        self.add(t)
+        self.L(0, FadeIn(p))
+        self.L(1, show(p, 1))
+        self.L(2, show(p, 2))
+        self.L(3)
+        self.L(4, up(a))
+        self.L(5)
+        self.L(6)
+        self.L(7, a.animate.set_opacity(0.3))
+        self.L(8, up(b))
+        self.L(9)
+        self.L(10)
+
+
+CR_OUT = ["$ ./crack $(sed -n 's/.*alice: //p' tokens.txt)",
+          "seed found: 1797289039 (0 seconds ago, 1 tries)",
+          "predicted admin token:  74353a0d17cf0dc077562b106dcbae60"]
+
+
+class Crack(Sec):
+    SID = "crack"
+
+    def body(self):
+        t = title("Now we're the attacker")
+        tk = term(TK_OUT, 21, ENV)
+        steps = row(chip("take a second", BLUE, 23), chip("make a token", YELLOW, 23), chip("compare", GREEN, 23), buff=1.0)
+        p = term(CR_OUT, 21, ENV)
+        fit(stack(tk, steps, p, buff=0.4))
+        a = [arrow(steps[0], steps[1], how="right"), arrow(steps[1], steps[2], how="right")]
+        hide(p)
+        hide(tk, 2)
+        self.add(t)
+        self.L(0)
+        self.L(1, FadeIn(tk), Create(b := hl(tk.lines[1], BLUE)))
+        self.L(2)
+        self.L(3, up(steps[0]))
+        self.L(4)
+        self.L(5, [GrowArrow(a[0]), up(steps[1])], [GrowArrow(a[1]), up(steps[2])])
+        self.L(6, Indicate(steps[0], color=BLUE))
+        self.L(7)
+        self.L(8, FadeIn(p), show(p, 1))
+        self.L(9)
+        self.L(10, show(p, 2))
+        self.L(11, show(tk, 2))
+        self.L(12, Transform(b, hl(tk.lines[2], RED)), Create(hl(p.lines[2], RED)))
+        self.L(13)
+
+
+DAY = ["$ ./crack 00000000000000000000000000000000",
+       "not found: tried all 86400 seeds of the last 24 hours in 161 ms"]
+
+
+class Day(Sec):
+    SID = "day"
+
+    def body(self):
+        t = title("A whole day of seconds")
+        p = term(DAY, 23, ENV)
+        a = chip("86,400 seconds in 0.16 seconds", RED, 27)
+        d = box("Debian, 2008", 8.4, 1.2, YELLOW, size=27, sub="only about 32,000 possible starting points", subsize=20)
+        fit(stack(p, a, d, buff=0.65))
+        hide(p)
+        self.add(t)
+        self.L(0)
+        self.L(1, FadeIn(p))
+        self.L(2)
+        self.L(3, show(p, 1), Create(hl(p.lines[1], RED)))
+        self.L(4, up(a))
+        self.L(5)
+        self.L(6)
+        self.L(7, up(d[0]), FadeIn(d[1][0]))
+        self.L(8, FadeIn(d[1][1]))
+
+
+class BetterSeed(Sec):
+    SID = "better_seed"
+
+    def body(self):
+        t = title("What if the seed is good?")
+        s = box("seed", 2.8, 1.1, GREEN, size=27, sub="nobody knows it", subsize=17)
+        r = box("the recipe", 3.2, 1.1, BLUE, size=27)
+        o = box("numbers", 2.8, 1.1, YELLOW, size=27, sub="everybody sees them", subsize=16)
+        g = row(s, r, o, buff=1.4)
+        q = T("Is it safe now?", 32, FG)
+        q2 = chip("how many numbers give it away?", RED, 27)
+        fit(stack(g, q, q2, buff=0.8))
+        a, b = arrow(s, r, how="right"), arrow(r, o, how="right")
+        self.add(t)
+        self.L(0)
+        self.L(1, FadeIn(s))
+        self.L(2)
+        self.L(3, FadeIn(q))
+        self.L(4)
+        self.L(5, [GrowArrow(a), FadeIn(r)], [GrowArrow(b), FadeIn(o)])
+        self.L(6, Indicate(o, color=YELLOW))
+        self.L(7, up(q2))
+        self.L(8)
+
+
+def deck(k=0, vals=()):
+    """A row of ten face-down cards standing for the 624 inner numbers; the first k are open."""
+    v = [vals[i] if i < k else "?" for i in range(9)] + ["..."]
+    return cells(v, w=1.0, h=1.05, color=PURPLE, size=26)
+
+
+class Twister(Sec):
+    SID = "twister"
+
+    def body(self):
+        t = title("Inside the Mersenne Twister")
+        d = deck()
+        l = T("624 numbers inside (a picture, not real values)", 20, DIM)
+        sh = box("shake the bits", 4.0, 0.9, BLUE, size=25)
+        o = chip("the number you see", YELLOW, 25)
+        n = T("the shaking can be undone", 28, RED)
+        fit(stack(VGroup(d, l).arrange(DOWN, buff=0.2), sh, o, n, buff=0.5))
+        sh.set_x(d[0].get_x() + 1.4)
+        o.set_x(sh.get_x())
+        n.next_to(sh, RIGHT, buff=0.9)
+        a = Line([d[0].get_x(), d[0].get_bottom()[1], 0], [d[0].get_x(), sh.get_top()[1], 0], color=DIM, stroke_width=4).add_tip(tip_length=0.18, tip_width=0.18)
+        b = arrow(sh, o, how="down")
+        l.align_to(d, RIGHT)
+        self.add(t)
+        self.L(0)
+        self.L(1)
+        self.L(2, FadeIn(d), FadeIn(l))
+        self.L(3)
+        self.L(4, Create(h := hl(d[0], YELLOW)))
+        self.L(5, [Create(a), FadeIn(sh)], [GrowArrow(b), FadeIn(o)])
+        self.L(6)
+        self.L(7, FadeIn(n))
+        self.L(8, Transform(h, hl(d[0], RED)))
+        self.L(9)
+
+
+class Clone(Sec):
+    SID = "clone"
+
+    def body(self):
+        t = title("Building a copy")
+        w = T("(a picture, not real values)", 17, DIM)
+        vals = list("5838174026")
+        orig, mine = deck(), deck()
+        lo, lm = T("the original", 23, PURPLE), T("our copy", 23, GREEN)
+        g = stack(lo, orig, lm, mine, w, buff=0.25)
+        n = chip("after 624 numbers: a perfect copy", GREEN, 27)
+        fit(stack(g, n, buff=0.5))
+        full = deck(9, vals)
+        full.scale(mine.width / full.width).move_to(mine)
+        for c in full:
+            c[0].set_stroke(GREEN)
+        self.add(t)
+        self.L(0, FadeIn(VGroup(lo, orig)))
+        self.L(1, FadeIn(VGroup(lm, mine)), FadeIn(w))
+        self.L(2, [FadeOut(mine[0]), FadeIn(full[0])])
+        self.L(3, LaggedStart(*[FadeIn(c) for c in full[1:]], lag_ratio=0.3, run_time=1.8), FadeOut(mine[1:], run_time=0.2))
+        self.L(4, Create(b := hl(full, GREEN)))
+        self.L(5, up(n))
+        self.L(6)
+        self.L(7, FadeOut(b))
+        self.L(8, Indicate(full, color=GREEN, scale_factor=1.04))
+
+
+D_OUT = ["$ python3 mt_predict.py",
+         "predicted: ['e3898168', 'febdf02d', 'fcf6159b', '276c496c', 'b565db45']",
+         "actual:    ['e3898168', 'febdf02d', 'fcf6159b', '276c496c', 'b565db45']",
+         "next randint(1, 6) rolls, predicted: [4, 4, 2, 6, 3, 6, 1, 6, 3, 3]",
+         "next randint(1, 6) rolls, actual:    [4, 4, 2, 6, 3, 6, 1, 6, 3, 3]"]
+
+
+class Dice(Sec):
+    SID = "dice"
+
+    def body(self):
+        t = title("Predicting the dice")
+        p = term(D_OUT, 22, ENV)
+        n = T("Python docs: \"should not be used for security purposes\"", 24, YELLOW)
+        fit(stack(p, n, buff=0.9))
+        hide(p)
+        self.add(t)
+        self.L(0, FadeIn(p))
+        self.L(1, show(p, 1))
+        self.L(2, show(p, 2))
+        self.L(3, Create(b := hl(VGroup(*p.lines[1:3]), GREEN)))
+        self.L(4, FadeOut(b))
+        self.L(5, show(p, 3))
+        self.L(6)
+        self.L(7, show(p, 4))
+        self.L(8, Create(hl(VGroup(*p.lines[3:5]), GREEN)))
+        self.L(9)
+        self.L(10, up(n))
+        self.L(11)
+
+
 class TwoKinds(Sec):
     SID = "two_kinds"
 
     def body(self):
-        t = title("Two kinds of random number generator")
-        st = box("state", 1.8, 1.0, BLUE, size=24)
-        f = box("step()", 1.8, 1.0, PURPLE, size=24)
-        o = box("output", 1.8, 1.0, GREEN, size=24)
-        flow = VGroup(st, f, o).arrange(RIGHT, buff=1.0)
-        seed = T("same seed -> same sequence (replayable)", 22, YELLOW)
-        stat = box("statistical PRNG", 5.6, 1.5, YELLOW, size=24, sub="rand(), mt19937, Python random\npasses statistical tests", subsize=17)
-        cs = box("CSPRNG", 5.6, 1.5, GREEN, size=24, sub="output gives no clue about the next bit\n(+ a leaked state hides earlier output)", subsize=17)
-        row = VGroup(stat, cs).arrange(RIGHT, buff=0.5)
-        fit(VGroup(flow, seed, row).arrange(DOWN, buff=0.45))
-        a1, a2 = arrow(st, f), arrow(f, o)
-
+        t = title("Two kinds of random")
+        a = box("looks random", 5.4, 1.4, BLUE, size=29, sub="games, tests, simulations", subsize=19)
+        b = box("stays a surprise", 5.4, 1.4, GREEN, size=29, sub="keys, tokens, passwords", subsize=19)
+        x = T("rand, Mersenne Twister", 22, DIM)
+        y = T("cryptographically secure", 22, DIM)
+        g = row(stack(a, x, buff=0.3), stack(b, y, buff=0.3), buff=1.0)
+        n = chip("you already have one", YELLOW, 27)
+        fit(stack(g, n, buff=0.9))
         self.add(t)
-        self.L(0, FadeIn(st), GrowArrow(a1), FadeIn(f), GrowArrow(a2), FadeIn(o))
-        self.L(1, FadeIn(seed, shift=UP * 0.2))
-        self.L(2, FadeIn(stat, shift=UP * 0.2))
-        self.L(3, FadeIn(cs, shift=UP * 0.2))
-        self.L(4, Indicate(cs[1][1], color=GREEN))
-        cross = Line(stat.get_corner(UP + LEFT), stat.get_corner(DOWN + RIGHT), color=RED, stroke_width=5)
-        self.L(5, Create(cross))
+        self.L(0)
+        self.L(1, FadeIn(a), FadeIn(x))
+        self.L(2)
+        self.L(3)
+        self.L(4, FadeIn(b))
+        self.L(5)
+        self.L(6)
+        self.L(7, FadeIn(y))
+        self.L(8, up(n))
 
 
-
-# ---------------------------------------------------------------- token bug
-TOKEN_SRC = ["static void token(char *out) {",
-             "    sprintf(out, \"%08x%08x%08x%08x\", rand(), rand(), rand(), rand());",
-             "}",
-             "int main(void) {",
-             "    srand((unsigned)time(NULL));   // the seed is the current second",
-             "    char t[40];",
-             "    token(t);",
-             "    printf(\"reset token for alice: %s\\n\", t);   // alice sees her own token",
-             "    token(t);",
-             "    printf(\"reset token for admin: %s\\n\", t);   // the admin's token stays secret",
-             "    ..."]
-
-
-class TokenBug(Sec):
-    SID = "token_bug"
+class Kernel(Sec):
+    SID = "kernel"
 
     def body(self):
-        t = title("A token from rand(), seeded with the time")
-        c = c_(TOKEN_SRC, 18, head="demo/token.c (excerpt)")
-        n1 = chip("looks like 128 bits ...", YELLOW, 20)
-        n2 = chip("... but only as many tokens as seeds", RED, 20)
-        n3 = chip("seed = time(NULL): known to a few seconds", RED, 20)
-        notes = VGroup(n1, n2, n3).arrange(RIGHT, buff=0.25)
-        fit(VGroup(c, notes).arrange(DOWN, buff=0.35))
+        t = title("The kernel collects surprises")
+        src = stack(chip("a key is pressed", BLUE, 23), chip("a disk answers", BLUE, 23), chip("other small events", BLUE, 23), buff=0.35)
+        pool = box("stirred together", 3.0, 2.0, PURPLE, size=23)
+        ci = box("a cipher", 2.4, 1.2, YELLOW, size=25)
+        o = chip("random bytes", GREEN, 24)
+        r = row(src, pool, ci, o, buff=0.95)
+        s = T("the seed: no clock this time", 25, PURPLE)
+        fit(stack(r, s, buff=0.8))
+        a = [arrow(x, pool, how="right") for x in src]
+        b, c = arrow(pool, ci, how="right"), arrow(ci, o, how="right")
         self.add(t)
-        self.L(0, FadeIn(c, shift=UP * 0.2))
-        b = hl(c.lines[4], RED)
-        self.L(1, Create(b), Indicate(c.lines[1], color=YELLOW))
-        self.L(2, swap(b, hl(VGroup(*c.lines[6:10]), YELLOW)))
-        self.L(3, FadeIn(n1), FadeIn(n2))
-        self.L(4, swap(b, hl(c.lines[4], RED)), FadeIn(n3))
+        self.L(0)
+        self.L(1)
+        self.L(2, up(src[0]), up(src[1]))
+        self.L(3, up(src[2]), [FadeIn(pool)] + [GrowArrow(x) for x in a])
+        self.L(4)
+        self.L(5, up(s))
+        self.L(6)
+        self.L(7, [GrowArrow(b), FadeIn(ci)], [GrowArrow(c), FadeIn(o)])
+        self.L(8, Indicate(ci, color=YELLOW))
+        self.L(9)
 
 
-# ---------------------------------------------------------------- crack
-CRACK_SRC = ["// try every second of the last 24 hours as the seed",
-             "for (unsigned s = now; s > now - 86400; --s) {",
-             "    tries++;",
-             "    srand(s);",
-             "    token(t);",
-             "    if (strcmp(t, argv[1]) == 0) {",
-             "        token(t);   // the next token from the same generator",
-             "        ..."]
-CRACK_OUT = ["$ ./token | tee tokens.txt",
-             "reset token for alice: 7abf8fc509f8b5552ce1163b2f91a4f1",
-             "reset token for admin: 74353a0d17cf0dc077562b106dcbae60",
-             "$ ./crack $(sed -n 's/.*alice: //p' tokens.txt)",
-             "seed found: 1797289039 (0 seconds ago, 1 tries)",
-             "predicted admin token:  74353a0d17cf0dc077562b106dcbae60",
-             "$ ./crack 00000000000000000000000000000000",
-             "not found: tried all 86400 seeds of the last 24 hours in 161 ms"]
-
-
-class TokenCrack(Sec):
-    SID = "token_crack"
-
-    def body(self):
-        t = title("Cracking it: try every second")
-        c = c_(CRACK_SRC, 18, head="demo/crack.c (excerpt)")
-        tm = term(CRACK_OUT, 18, head=ENV)
-        deb = chip("2008, Debian OpenSSL: the PID was practically the only seed -> ~32k keys per type", YELLOW, 18)
-        fit(VGroup(c, tm, deb).arrange(DOWN, buff=0.25))
-        reveal(tm, 0)
-        self.add(t)
-        b = hl(c.lines[1])
-        self.L(0, FadeIn(c, shift=UP * 0.2), Create(b))
-        self.L(1, swap(b, hl(VGroup(*c.lines[3:6]))))
-        self.L(2, FadeOut(b), FadeIn(tm), show(tm, 0, 5))
-        b2 = VGroup(hl(tm.lines[2], GREEN), hl(tm.lines[5], GREEN))
-        self.L(3, show(tm, 5, 6), Create(b2))
-        self.L(4, FadeOut(b2), show(tm, 6, 8), Create(b2 := hl(tm.lines[7], RED)))
-        self.L(5, FadeIn(deb, shift=UP * 0.2))
-
-
-# ---------------------------------------------------------------- glibc rand
-GL_SRC = ["srand((unsigned)time(NULL) ^ 0x5eed);   // the attacker never learns this",
-          "for (int i = 0; i < N; i++)",
-          "    o[i] = rand();",
-          "for (int i = 31; i < N; i++) {",
-          "    int guess = (o[i - 31] + o[i - 3]) & 0x7fffffff;",
-          "    if (guess == o[i]) exact++;",
-          "    else if (((guess + 1) & 0x7fffffff) == o[i]) off_by_one++;",
-          "    else wrong++;",
-          "}"]
-GL_OUT = ["$ ./glibc_next",
-          "predicted 969 outputs: 713 exact, 256 off by one, 0 wrong",
-          "o[40] = 507173021, guess = 507173021"]
-
-
-class GlibcRand(Sec):
-    SID = "glibc_rand"
-
-    def body(self):
-        t = title("glibc rand() leaks its own state")
-        seq = cells(["...", "o[i-31]", "...", "o[i-3]", "o[i-2]", "o[i-1]", "o[i]"], w=1.35, h=0.65, size=18)
-        for k in (1, 3):
-            seq[k][0].set_stroke(YELLOW)
-        seq[6][0].set_stroke(GREEN)
-        form = T("o[i] = o[i-31] + o[i-3]   (mod 2^31, maybe +1)", 24, GREEN, mono=True)
-        c = c_(GL_SRC, 18, head="demo/glibc_next.c (excerpt)")
-        tm = term(GL_OUT, 19, head=ENV)
-        fit(VGroup(VGroup(seq, form).arrange(DOWN, buff=0.25), c, tm).arrange(DOWN, buff=0.3))
-        reveal(tm, 0)
-        self.add(t)
-        self.L(0, FadeIn(seq))
-        self.L(1, Indicate(seq[1], color=YELLOW), Indicate(seq[3], color=YELLOW), FadeIn(form))
-        self.L(2, Indicate(form, color=YELLOW))
-        b = hl(VGroup(*c.lines[0:3]))
-        self.L(3, FadeIn(c, shift=UP * 0.2), Create(b))
-        self.L(4, swap(b, hl(c.lines[4], GREEN)))
-        self.L(5, FadeOut(b), FadeIn(tm), show(tm, 0, 3))
-        two = chip("after 31 outputs: every next value is one of 2 candidates", RED, 19)
-        two.move_to(c)
-        self.L(6, FadeOut(c), FadeIn(two))
-
-
-# ---------------------------------------------------------------- mt intro
-class MtIntro(Sec):
-    SID = "mt_intro"
-
-    def body(self):
-        t = title("std::mt19937, the Mersenne Twister")
-        per = T("period 2^19937 - 1", 26, GREEN)
-        words = cells(["x0", "x1", "x2", "x3", "...", "x622", "x623"], w=1.2, h=0.65, size=18)
-        wl = T("state: 624 words x 32 bits", 20, DIM).next_to(words, UP, buff=0.12)
-        temper = box("temper(x)", 3.2, 0.9, PURPLE, size=22, sub="shifts, masks, XORs")
-        out = box("output", 2.0, 0.9, GREEN, size=22)
-        tw = chip("all 624 used -> twist: 624 new words", YELLOW, 20)
-        pipe = VGroup(temper, out).arrange(RIGHT, buff=0.9)
-        inv = chip("every tempering step is invertible", RED, 22)
-        leak = chip("each output = one full state word", RED, 22)
-        fit(VGroup(per, VGroup(wl, words), pipe, tw, VGroup(inv, leak).arrange(RIGHT, buff=0.3)).arrange(DOWN, buff=0.35))
-        a1 = arrow(words[0], temper, how="down")
-        a2 = arrow(temper, out)
-        self.add(t)
-        self.L(0, FadeIn(per, shift=UP * 0.2))
-        self.L(1, Indicate(per, color=GREEN))
-        self.L(2, FadeIn(wl), FadeIn(words), GrowArrow(a1), FadeIn(temper), GrowArrow(a2), FadeIn(out))
-        self.L(3, FadeIn(tw, shift=UP * 0.2))
-        self.L(4, FadeIn(inv, shift=UP * 0.2))
-        self.L(5, FadeIn(leak, shift=UP * 0.2))
-
-
-# ---------------------------------------------------------------- untemper
-UT_SRC = ["// mt19937 tempers each state word before returning it:",
-          "//   y ^= y >> 11;  y ^= (y << 7) & 0x9d2c5680;",
-          "//   y ^= (y << 15) & 0xefc60000;  y ^= y >> 18;",
-          "static uint32_t untemper(uint32_t y) {",
-          "    y ^= y >> 18;",
-          "    y ^= (y << 15) & 0xefc60000u;",
-          "    uint32_t x = y;",
-          "    for (int i = 0; i < 4; ++i)          // 7 more correct bits per round",
-          "        x = y ^ ((x << 7) & 0x9d2c5680u);",
-          "    x ^= x >> 11;",
-          "    x ^= x >> 22;",
-          "    return x;",
-          "}"]
-
-
-class Untemper(Sec):
-    SID = "untemper"
-
-    def body(self):
-        t = title("Undoing the tempering")
-        c = c_(UT_SRC, 20, head="demo/mt_predict.cpp (excerpt, comment condensed)", lang="cpp")
-        alg = chip("no key, no brute force: just algebra", GREEN, 22)
-        fit(VGroup(c, alg).arrange(DOWN, buff=0.3))
-        self.add(t)
-        b = hl(VGroup(*c.lines[3:13]))
-        self.L(0, FadeIn(c, shift=UP * 0.2), Create(b))
-        self.L(1, swap(b, hl(c.lines[4], GREEN)))
-        self.L(2, swap(b, hl(c.lines[5], GREEN)))
-        self.L(3, swap(b, hl(VGroup(*c.lines[6:9]), PURPLE)))
-        self.L(4, swap(b, hl(VGroup(*c.lines[9:11]), BLUE)))
-        self.L(5, FadeOut(b), FadeIn(alg, shift=UP * 0.2))
-
-
-# ---------------------------------------------------------------- clone
-CL_SRC = ["std::random_device rd;",
-          "std::mt19937 victim(rd());          // seed unknown",
-          "uint32_t seen[624];                 // what the attacker sees",
-          "for (auto& v : seen) v = victim();",
-          "std::stringstream state;",
-          "for (uint32_t v : seen) state << untemper(v) << ' ';",
-          "state << 624;                       // libstdc++: position",
-          "std::mt19937 clone;",
-          "state >> clone;"]
-CL_OUT = ["$ ./mt_predict",
-          "observed: d206d811 7870bbf6 35bfa20b ... (624 outputs)",
-          "state loaded: yes",
-          "predicted b98182be   actual b98182be   match",
-          "predicted 92490dc8   actual 92490dc8   match",
-          "predicted f81b6e15   actual f81b6e15   match",
-          "predicted f7b0cf07   actual f7b0cf07   match",
-          "predicted 7fbc64db   actual 7fbc64db   match"]
-
-
-class MtClone(Sec):
-    SID = "mt_clone"
-
-    def body(self):
-        t = title("Cloning a std::mt19937 from 624 outputs")
-        c = c_(CL_SRC, 19, head="demo/mt_predict.cpp (excerpt, condensed)", lang="cpp")
-        tm = term(CL_OUT, 19, head="bash  (small VPS: Ubuntu 24.04, g++ 13.3, libstdc++ 13)")
-        fit(VGroup(c, tm).arrange(DOWN, buff=0.3))
-        reveal(tm, 0)
-        self.add(t)
-        b = hl(VGroup(*c.lines[0:2]))
-        self.L(0, FadeIn(c, shift=UP * 0.2), Create(b))
-        self.L(1, swap(b, hl(VGroup(*c.lines[2:4]))))
-        self.L(2, swap(b, hl(c.lines[5], PURPLE)))
-        self.L(3, swap(b, hl(VGroup(*c.lines[6:9]), YELLOW)))
-        self.L(4, FadeOut(b), FadeIn(tm), show(tm, 0, 8))
-        self.L(5, Create(hl(VGroup(*tm.lines[3:8]), GREEN)))
-
-
-# ---------------------------------------------------------------- python
-PY_SRC = ["victim = random.Random(secrets.randbits(64))          # unknown seed",
-          "seen = [victim.getrandbits(32) for _ in range(624)]   # observed",
-          "clone = random.Random()",
-          "clone.setstate((3, tuple(untemper(v) for v in seen) + (624,), None))"]
-PY_OUT = ["$ python3 mt_predict.py",
-          "predicted: ['e3898168', 'febdf02d', 'fcf6159b', '276c496c', 'b565db45']",
-          "actual:    ['e3898168', 'febdf02d', 'fcf6159b', '276c496c', 'b565db45']",
-          "next randint(1, 6) rolls, predicted: [4, 4, 2, 6, 3, 6, 1, 6, 3, 3]",
-          "next randint(1, 6) rolls, actual:    [4, 4, 2, 6, 3, 6, 1, 6, 3, 3]"]
-
-
-class MtPython(Sec):
-    SID = "mt_python"
-
-    def body(self):
-        t = title("Python's random is a Mersenne Twister too")
-        c = code(PY_SRC, 19, head="demo/mt_predict.py (excerpt)", language="python")
-        tm = term(PY_OUT, 19, head="bash  (small VPS: Python 3.12)")
-        doc = chip("Python docs: random \"should not be used for security purposes\" -> use secrets", YELLOW, 19)
-        fit(VGroup(c, tm, doc).arrange(DOWN, buff=0.3))
-        reveal(tm, 0)
-        self.add(t)
-        self.L(0, FadeIn(c, shift=UP * 0.2))
-        b = hl(VGroup(*c.lines[1:4]))
-        self.L(1, Create(b))
-        self.L(2, [FadeOut(b), FadeIn(tm), show(tm, 0, 3)])
-        self.L(3, show(tm, 3, 5), Create(hl(VGroup(*tm.lines[3:5]), GREEN)))
-        self.L(4, FadeIn(doc, shift=UP * 0.2))
-
-
-# ---------------------------------------------------------------- csprng
-class Csprng(Sec):
-    SID = "csprng"
-
-    def body(self):
-        t = title("The kernel's CSPRNG (simplified)")
-        src = VGroup(*[chip(s, DIM, 19) for s in ("interrupt timing", "disk / input events", "RDRAND / RDSEED")]).arrange(DOWN, buff=0.2)
-        pool = box("entropy pool", 3.0, 1.2, BLUE, size=22, sub="mixed with a hash")
-        crng = box("ChaCha20-based CRNG", 3.6, 1.2, GREEN, size=22, sub="since kernel 4.8")
-        outs = VGroup(*[chip(s, YELLOW, 19) for s in ("getrandom()", "/dev/urandom", "/dev/random")]).arrange(DOWN, buff=0.2)
-        row = VGroup(src, pool, crng, outs).arrange(RIGHT, buff=0.7)
-        n1 = chip("output does not reveal the key: that would break the cipher", PURPLE, 19)
-        n2 = chip("reseeded over time; old keys erased", PURPLE, 19)
-        fit(VGroup(row, n1, n2).arrange(DOWN, buff=0.4))
-        a1 = VGroup(*[arrow(s, pool) for s in src])
-        a2 = arrow(pool, crng, color=GREEN)
-        a3 = VGroup(*[arrow(crng, o, color=YELLOW) for o in outs])
-        self.add(t)
-        self.L(0, FadeIn(crng))
-        self.L(1, LaggedStart(*[FadeIn(s) for s in src], lag_ratio=0.3, run_time=1.2), [GrowArrow(a) for a in a1])
-        self.L(2, FadeIn(pool), GrowArrow(a2), Indicate(crng, color=GREEN))
-        self.L(3, FadeIn(n1, shift=UP * 0.2))
-        self.L(4, FadeIn(n2, shift=UP * 0.2))
-        self.L(5, [GrowArrow(a) for a in a3], FadeIn(outs))
-
-
-# ---------------------------------------------------------------- interfaces
-class Interfaces(Sec):
-    SID = "interfaces"
-
-    def body(self):
-        t = title("Three ways to ask the kernel")
-        g = box("getrandom(buf, n, 0)", 4.0, 1.5, GREEN, size=22, sub="Linux 3.17+; urandom source;\nblocks only until seeded at boot", subsize=16)
-        u = box("/dev/urandom", 4.0, 1.5, BLUE, size=22, sub="everywhere;\nnever blocks", subsize=16)
-        r = box("/dev/random", 4.0, 1.5, DIM, size=22, sub="old advice: \"blocks when\nentropy is low, more secure\"", subsize=16)
-        row = VGroup(g, u, r).arrange(RIGHT, buff=0.3)
-        man = code(["Since Linux 5.6, the O_NONBLOCK flag is ignored as /dev/random",
-                    "will no longer block except during early boot ..."], 19,
-                   head="man 4 random (Linux man-pages 6.7), quoted", language="text")
-        pref = chip("prefer getrandom(): no fd, never returns unseeded output", GREEN, 20)
-        fit(VGroup(row, man, pref).arrange(DOWN, buff=0.4))
-        self.add(t)
-        self.L(0, 0.3)
-        self.L(1, FadeIn(g, shift=UP * 0.2))
-        self.L(2, FadeIn(u, shift=UP * 0.2))
-        self.L(3, FadeIn(r, shift=UP * 0.2))
-        self.L(4, FadeIn(man, shift=UP * 0.2))
-        self.L(5, FadeIn(pref, shift=UP * 0.2), Indicate(g, color=GREEN))
-
-
-# ---------------------------------------------------------------- getrandom
-GR_SRC = ["unsigned char key[32];",
-          "// flags 0: the urandom source; blocks only until the pool is initialized at boot.",
-          "// Requests of up to 256 bytes are never partial once it is.",
-          "ssize_t n = getrandom(key, sizeof key, 0);",
-          "if (n != (ssize_t)sizeof key) {",
-          "    perror(\"getrandom\");",
-          "    return 1;",
-          "}"]
+GR = ["unsigned char key[32];",
+      "ssize_t n = getrandom(key, sizeof key, 0);",
+      "if (n != (ssize_t)sizeof key) {",
+      "    perror(\"getrandom\");",
+      "    return 1;",
+      "}"]
 GR_OUT = ["$ ./getrandom",
-          "got 32 bytes: aab2a7703817ab62105f610994a6f1ccde98693f7db1c615967a99ca90455cb9",
+          "got 32 bytes: 4bceac555aeb6e88fba2ac284b70d061...",
           "$ strace -e trace=getrandom ./getrandom",
-          "getrandom(\"\\xf1\\xcd\\x11\\xda\\x97 ... \\x0e\\xa0\", 32, 0) = 32",
-          "getrandom(\"\\x5c\\x12\\xbb\\xff\\x47\\x5c\\x2a\\x29\", 8, GRND_NONBLOCK) = 8",
-          "got 32 bytes: f1cd11da97dbb09d6d0e5b1cae6ac53e374ef5ce9162b4a0ece2db8bf7200ea0",
-          "$ head -c 16 /dev/urandom | od -An -tx1",
-          " 07 4c 3f 06 4c 59 20 7f 3b 14 fe 85 cb cd ac ee"]
+          "got 32 bytes: f250dacd1e6b17da3f402fa82fe7b4ea..."]
 
 
-class GetRandom(Sec):
-    SID = "getrandom"
+class Ask(Sec):
+    SID = "ask"
 
     def body(self):
-        t = title("getrandom(): a 256-bit key")
-        c = c_(GR_SRC, 18, head="demo/getrandom.c (excerpt)")
-        tm = term(GR_OUT, 17, head=ENV + "  (first strace line shortened: ...)")
-        fit(VGroup(c, tm).arrange(DOWN, buff=0.3))
-        reveal(tm, 0)
+        t = title("Just ask: getrandom")
+        c = code(GR, 22, head="demo/getrandom.c (excerpt)", language="c")
+        p = term(GR_OUT, 21, SHORT)
+        fit(stack(c, p, buff=0.35))
+        hide(p)
         self.add(t)
-        self.L(0, FadeIn(c, shift=UP * 0.2))
-        b = hl(c.lines[3], GREEN)
-        self.L(1, Create(b))
-        self.L(2, swap(b, hl(VGroup(*c.lines[1:3]), YELLOW)), Indicate(VGroup(*c.lines[4:8]), color=YELLOW))
-        self.L(3, FadeIn(tm), show(tm, 0, 4), swap(b, hl(tm.lines[3], GREEN)))
-        self.L(4, show(tm, 4, 6), swap(b, hl(tm.lines[4], DIM)))
-        self.L(5, show(tm, 6, 8), swap(b, hl(tm.lines[7], BLUE)))
+        self.L(0)
+        self.L(1, FadeIn(c), Create(b := hl(c.lines[1], GREEN)))
+        self.L(2)
+        self.L(3, Transform(b, hl(VGroup(*c.lines[2:6]))))
+        self.L(4)
+        self.L(5, FadeOut(b))
+        self.L(6, FadeIn(p), show(p, 1))
+        self.L(7, show(p, 2, 4))
+        self.L(8)
 
 
-# ---------------------------------------------------------------- entropy
-EN_OUT = ["$ cat /proc/sys/kernel/random/entropy_avail /proc/sys/kernel/random/poolsize",
-          "256",
-          "256"]
+PY = ["import secrets",
+      "print(secrets.token_hex(16))"]
+PY_OUT = ["$ strace -e trace=getrandom python3 -c '...'",
+          "getrandom(\"\\xd5\\x44\\xb6\\xea\\xa6\\x6e\\x76\\x50\"..., 16, 0) = 16",
+          "d544b6eaa66e76508e2d5dd40a26c773"]
 
 
-class Entropy(Sec):
-    SID = "entropy"
+class Python(Sec):
+    SID = "python"
 
     def body(self):
-        t = title("Does randomness run out?")
-        tm = term(EN_OUT, 20, head=ENV)
-        old = box("old advice: watch entropy_avail, wait when low", 8.6, 0.8, DIM, size=20)
-        no = box("seeded once -> output never runs out", 8.6, 0.8, GREEN, size=20)
-        risk = box("real risk: early boot, freshly cloned VMs", 8.6, 1.1, RED, size=20, sub="getrandom() waits; /dev/urandom does not")
-        rule = chip("random(7): no primitive needs more than 256 bits of seed per key", BLUE, 19)
-        fit(VGroup(tm, old, no, risk, rule).arrange(DOWN, buff=0.3))
-        reveal(tm, 0)
+        t = title("In Python: secrets")
+        c = code(PY, 26, head="Python", language="python")
+        p = term(PY_OUT, 22, SHORT)
+        n = chip("same look, better source", GREEN, 26)
+        fit(stack(c, p, n, buff=0.5))
+        hide(p)
         self.add(t)
-        self.L(0, FadeIn(tm), show(tm, 0, 3))
-        self.L(1, FadeIn(old, shift=UP * 0.2))
-        self.L(2, FadeIn(no, shift=UP * 0.2))
-        self.L(3, FadeIn(risk, shift=UP * 0.2))
-        self.L(4, FadeIn(rule, shift=UP * 0.2))
+        self.L(0)
+        self.L(1, FadeIn(c), Create(b := hl(c.lines[0], BLUE)))
+        self.L(2, Transform(b, hl(c.lines[1], GREEN)))
+        self.L(3)
+        self.L(4, FadeOut(b), FadeIn(p))
+        self.L(5, show(p, 1))
+        self.L(6, Create(b2 := hl(p.lines[1], YELLOW)))
+        self.L(7, show(p, 2), Transform(b2, hl(VGroup(*p.lines[1:3]), YELLOW)))
+        self.L(8, FadeOut(b2))
+        self.L(9)
+        self.L(10, up(n))
 
 
-# ---------------------------------------------------------------- libraries
-LIB_OUT = ["$ strace -e trace=getrandom python3 -c 'import secrets; print(secrets.token_hex(16))' 2>&1 | tail -3",
-           "getrandom(\"\\xd5\\x44\\xb6\\xea\\xa6\\x6e\\x76\\x50\\x8e\\x2d\\x5d\\xd4\\x0a\\x26\\xc7\\x73\", 16, 0) = 16",
-           "d544b6eaa66e76508e2d5dd40a26c773",
-           "$ strace -f -e trace=getrandom,openat ./rd 2>&1 | grep -v -E 'ld.so|/lib/'",
-           "getrandom(\"\\x6f\\x96\\x8f\\x30\\x41\\x6f\\x1b\\xf4\", 8, GRND_NONBLOCK) = 8",
-           "random_device: bfe572be 1fe66017, entropy() = 32",
-           "$ grep -o -w -E 'rdrand|rdseed' /proc/cpuinfo | sort | uniq -c",
-           "      2 rdrand",
-           "      2 rdseed",
-           "$ strace -f -e trace=getrandom,openat ./rd /dev/urandom 2>&1 | grep -v -E 'ld.so|/lib/'",
-           "getrandom(\"\\xf7\\xa8\\xd4\\x4e\\x13\\x3d\\x03\\x26\", 8, GRND_NONBLOCK) = 8",
-           "openat(AT_FDCWD, \"/dev/urandom\", O_RDONLY) = 3",
-           "random_device: 9058572e af78d062, entropy() = 32"]
-
-
-class Libraries(Sec):
-    SID = "libraries"
+class Myth(Sec):
+    SID = "myth"
 
     def body(self):
-        t = title("What the libraries use")
-        tm = term(LIB_OUT, 16, head=ENV + "  (exit lines left out)")
-        note = chip("random_device: for seeds; may be deterministic on some platforms", YELLOW, 19)
-        fit(VGroup(tm, note).arrange(DOWN, buff=0.25))
-        reveal(tm, 0)
+        t = title("Can it run out?")
+        a = box("\"wait until the counter is full\"", 8.6, 1.0, RED, size=26)
+        b = box("once started, it doesn't run dry", 8.6, 1.0, GREEN, size=26)
+        s, r, k = chip("boot", YELLOW, 25), chip("getrandom waits", BLUE, 25), chip("ready", GREEN, 25)
+        g = row(s, r, k, buff=1.2)
+        fit(stack(a, b, g, buff=0.8))
+        x = Line(a.get_left(), a.get_right(), color=RED, stroke_width=5)
+        a1, a2 = arrow(s, r, how="right"), arrow(r, k, how="right")
         self.add(t)
-        self.L(0, FadeIn(tm))
-        b = VGroup(hl(tm.lines[1], GREEN), hl(tm.lines[2], GREEN))
-        self.L(1, show(tm, 0, 3), Create(b))
-        self.L(2, show(tm, 3, 6), swap(b, hl(tm.lines[4], DIM)))
-        self.L(3, show(tm, 6, 9), swap(b, hl(VGroup(*tm.lines[7:9]), YELLOW)))
-        self.L(4, show(tm, 9, 13), swap(b, hl(tm.lines[11], BLUE)))
-        self.L(5, FadeOut(b), FadeIn(note, shift=UP * 0.2))
+        self.L(0)
+        self.L(1, FadeIn(a))
+        self.L(2, Create(x))
+        self.L(3)
+        self.L(4, up(b))
+        self.L(5)
+        self.L(6, FadeIn(s))
+        self.L(7, GrowArrow(a1), FadeIn(r))
+        self.L(8, GrowArrow(a2), FadeIn(k))
 
 
-# ---------------------------------------------------------------- seed mistake
-class SeedMistake(Sec):
-    SID = "seed_mistake"
-
-    def body(self):
-        t = title("Mistake 1: \"mt19937 + random_device = secure\"")
-        c = code(["std::random_device rd;", "std::mt19937 g(rd());   // ONE 32-bit seed"], 24, head="example (hand-written)")
-        big = box("2^19937 possible states", 5.6, 0.9, BLUE, size=22)
-        small = box("2^32 reachable (about 4.3 billion)", 5.6, 0.9, RED, size=22)
-        states = VGroup(big, small).arrange(DOWN, buff=0.3)
-        n1 = chip("search all seeds from a few outputs: feasible on a laptop", RED, 20)
-        n2 = chip("perfect seed? 624 outputs still clone it", RED, 20)
-        fix = chip("fix: a CSPRNG for anything an attacker must not guess", GREEN, 22)
-        fit(VGroup(c, states, n1, n2, fix).arrange(DOWN, buff=0.3))
-        self.add(t)
-        self.L(0, FadeIn(c, shift=UP * 0.2))
-        self.L(1, Create(hl(c.lines[1], RED)))
-        self.L(2, FadeIn(big), FadeIn(small))
-        self.L(3, FadeIn(n1, shift=UP * 0.2))
-        self.L(4, FadeIn(n2, shift=UP * 0.2))
-        self.L(5, FadeIn(fix, shift=UP * 0.2))
-
-
-# ---------------------------------------------------------------- bias
-BIAS_OUT = ["$ ./bias",
-            "byte % 100, 10000000 draws:      0..55 avg 117220   56..99 avg 78084",
-            "rejection (b < 200), 10000000:  0..55 avg 99967   56..99 avg 100042",
-            "uniform would be 100000 per value"]
-
-
-class Bias(Sec):
-    SID = "bias"
-
-    def body(self):
-        t = title("Mistake 2: modulo bias")
-        expr = T("value = byte % 100", 28, FG, mono=True)
-        lo = Rectangle(width=56 * 0.1, height=0.6, color=YELLOW, fill_color=YELLOW, fill_opacity=0.35)
-        hi = Rectangle(width=44 * 0.1, height=0.6, color=BLUE, fill_color=BLUE, fill_opacity=0.35)
-        bar = VGroup(lo, hi).arrange(RIGHT, buff=0)
-        lo_l = T("0..55: 3 bytes each\n(e.g. 5, 105, 205)", 18, YELLOW).next_to(lo, DOWN, buff=0.12)
-        hi_l = T("56..99: 2 bytes each\n(e.g. 60, 160)", 18, BLUE).next_to(hi, DOWN, buff=0.12)
-        diag = VGroup(bar, lo_l, hi_l)
-        tm = term(BIAS_OUT, 18, head=ENV)
-        rej = code(["do b = next_byte(); while (b >= 200);   // 200 = largest multiple of 100 <= 256"], 18, head="demo/bias.c (excerpt)", language="c")
-        fit(VGroup(expr, diag, tm, rej).arrange(DOWN, buff=0.3))
-        reveal(tm, 0)
-        self.add(t)
-        self.L(0, 0.4)
-        self.L(1, FadeIn(expr, shift=UP * 0.2))
-        self.L(2, FadeIn(bar), FadeIn(lo_l), FadeIn(hi_l))
-        b = hl(tm.lines[1], RED)
-        self.L(3, FadeIn(tm), show(tm, 0, 2), show(tm, 3, 4), Create(b))
-        self.L(4, FadeIn(rej, shift=UP * 0.2))
-        self.L(5, show(tm, 2, 3), swap(b, hl(tm.lines[2], GREEN)))
-
-
-# ---------------------------------------------------------------- speed
-SPEED_OUT = ["$ ./speed",
-             "mt19937           873 MiB/s",
-             "getrandom()       233 MiB/s",
-             "/dev/urandom      234 MiB/s",
-             "$ ./speed",
-             "mt19937           788 MiB/s",
-             "getrandom()       216 MiB/s",
-             "/dev/urandom      237 MiB/s"]
-
-
-class Speed(Sec):
-    SID = "speed"
-
-    def body(self):
-        t = title("Is a CSPRNG too slow?")
-        tm = term(SPEED_OUT, 20, head="bash  (measured on a small VPS; 64 MiB each)")
-        bars = VGroup()
-        for name, v, col in (("mt19937", 873, YELLOW), ("getrandom()", 233, GREEN), ("/dev/urandom", 234, BLUE)):
-            r = Rectangle(width=v / 150, height=0.5, color=col, fill_color=col, fill_opacity=0.45)
-            bars.add(VGroup(T(name, 18, FG, mono=True), r, T(f"{v} MiB/s", 18, col, mono=True)))
-        for row in bars:
-            row.arrange(RIGHT, buff=0.2)
-        bars.arrange(DOWN, buff=0.15, aligned_edge=LEFT)
-        for row in bars:
-            row[1].align_to(bars[0][1], LEFT)
-            row[2].next_to(row[1], RIGHT, buff=0.2)
-        blab = T("first run", 16, DIM).next_to(bars, UP, buff=0.1).align_to(bars, LEFT)
-        key = chip("a key is 32 bytes", BLUE, 20)
-        rule = VGroup(chip("simulations, games, tests: fast PRNG", YELLOW, 20),
-                      chip("anything worth guessing: CSPRNG", GREEN, 20)).arrange(RIGHT, buff=0.3)
-        fit(VGroup(VGroup(tm, VGroup(blab, bars, key).arrange(DOWN, buff=0.3, aligned_edge=LEFT)).arrange(RIGHT, buff=0.5), rule).arrange(DOWN, buff=0.4))
-        reveal(tm, 0)
-        self.add(t)
-        self.L(0, FadeIn(tm), show(tm, 0, 1))
-        self.L(1, show(tm, 1, 2), show(tm, 4, 6), FadeIn(blab), FadeIn(bars[0]))
-        self.L(2, show(tm, 2, 4), show(tm, 6, 8), FadeIn(bars[1]), FadeIn(bars[2]))
-        self.L(3, Indicate(bars[1], color=GREEN))
-        self.L(4, FadeIn(key, shift=UP * 0.2))
-        self.L(5, LaggedStart(*[FadeIn(x, shift=UP * 0.2) for x in rule], lag_ratio=0.4, run_time=1.2))
-
-
-# ---------------------------------------------------------------- recap
 class Recap(Sec):
     SID = "recap"
 
     def body(self):
-        t = title("Recap")
-        items = [
-            ("rand(), mt19937: statistical; reproducible and predictable", YELLOW),
-            ("time seed: a full day of seeds in 161 ms", RED),
-            ("rand() predicts itself; mt19937 clones from 624 outputs", RED),
-            ("Linux: getrandom() or /dev/urandom (/dev/random: no better since 5.6)", GREEN),
-            ("secrets, randombytes_buf, RAND_bytes; rejection sampling for ranges", BLUE),
-        ]
-        rows = VGroup(*[T("·  " + s, 22, c) for s, c in items]).arrange(DOWN, buff=0.35, aligned_edge=LEFT)
-        fit(rows)
+        t = title("What to remember")
+        g = stack(*[box(s, 10.5, 0.8, c, size=24) for s, c in (
+            ("same seed, same numbers: the time is no secret", RED),
+            ("a better seed isn't enough", YELLOW),
+            ("games and tests: the normal random function", BLUE),
+            ("secrets: ask the operating system", GREEN))], buff=0.25)
+        n = T("Next: crypto 06, a secret agreed in public", 22, DIM)
+        fit(stack(g, n, buff=0.4))
         self.add(t)
-        self.L(0, 0.3)
-        for k in range(5):
-            self.L(k + 1, FadeIn(rows[k], shift=RIGHT * 0.2))
-
-
-# ---------------------------------------------------------------- next
-class Next(Sec):
-    SID = "next"
-
-    def body(self):
-        kick = T("NEXT IN THE CRYPTO TRACK  ·  CRYPTO 06", 20, BLUE, weight="BOLD")
-        big = T("Public-key cryptography", 52, weight="BOLD")
-        card = VGroup(kick, big).arrange(DOWN, buff=0.3)
-        ch = VGroup(*[chip(s, c, 22) for s, c in (("Diffie-Hellman", GREEN), ("RSA intuition", PURPLE), ("elliptic curves", YELLOW))]).arrange(RIGHT, buff=0.3)
-        demo = T("demo: an X25519 key exchange with libsodium", 24, YELLOW)
-        page = T("code, commands and real output: on the course page", 22, GREEN)
-        fit(VGroup(card, ch, demo, page).arrange(DOWN, buff=0.5), top=3.2)
-        self.L(0, FadeIn(kick, shift=DOWN * 0.2), Write(big, run_time=1.0))
-        self.L(1, LaggedStart(*[FadeIn(c, shift=UP * 0.2) for c in ch], lag_ratio=0.3, run_time=1.2))
-        self.L(2, FadeIn(demo, shift=UP * 0.2))
-        self.L(3, FadeIn(page, shift=UP * 0.2))
-        self.L(4, 0.3)
+        self.L(0)
+        for i in range(4):
+            self.L(i + 1, up(g[i]))
+        self.L(5)
+        self.L(6)
+        self.L(7, up(n))
+        self.L(8)
+        self.L(9)
