@@ -25,6 +25,15 @@ PTR_COLOR = {"head": GREEN, "cur": YELLOW, "prev": PURPLE}
 PTR_ROW = {"head": 0, "cur": 1, "prev": 2}
 
 
+class OpenArrow(CurvedArrow):
+    """A curved arrow whose arc is never filled: fades set opacity, which would fill the bow."""
+    def set_fill(self, color=None, opacity=None, family=True):
+        super().set_fill(color, 0, family=False)
+        for m in self.submobjects if family else []:
+            m.set_fill(color, opacity, family)
+        return self
+
+
 class ListView(VGroup):
     def __init__(self, ops, order, gap=2.4, w=1.4, h=0.8, size=26):
         super().__init__()
@@ -75,9 +84,9 @@ class ListView(VGroup):
         if b < a:
             s, e = nc.get_top() + UP * 0.02, tgt[1].get_top() + UP * 0.02
             ang = 1.6 if b == a - 1 else 1.3
-            return CurvedArrow(s, e, angle=ang, color=FG, stroke_width=4, tip_length=0.2)
+            return OpenArrow(s, e, angle=ang, color=FG, stroke_width=4, tip_length=0.2)
         s, e = nc.get_bottom() + DOWN * 0.02, tgt[0].get_bottom() + DOWN * 0.02
-        return CurvedArrow(s, e, angle=1.0, color=FG, stroke_width=4, tip_length=0.2)
+        return OpenArrow(s, e, angle=1.0, color=FG, stroke_width=4, tip_length=0.2)
 
     def _ptr_point(self, name, v):
         p = self.nodes[v][0].get_center()      # nodes never move after place()
