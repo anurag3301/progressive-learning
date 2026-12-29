@@ -1,1 +1,1 @@
-C++ 09: shared_ptr and weak_ptr (the control block, atomic refcounts, make_shared, cycles, shared_from_this)
+C++ 09: shared_ptr and weak_ptr (the count, the control block, cycles, lock, shared_from_this)

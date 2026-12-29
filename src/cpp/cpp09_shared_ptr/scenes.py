@@ -1,807 +1,542 @@
-"""cpp09 scenes. Terminal text is copied from real runs of demo/run.sh on a
-small VPS (Ubuntu 24.04, g++ 13.3, libstdc++ 13, gdb 15.1, valgrind 3.22).
-Source excerpts are from the installed libstdc++ 13 headers. Shortened output
-says so in the panel head."""
+"""cpp09 scenes. Terminal panels are read from demo/out.txt (the real run of demo/run.sh on a small
+VPS: Ubuntu 24.04, g++ 13.3, valgrind 3.22); code panels are excerpts read from the demo files."""
+from pathlib import Path
+
 from manim import (
-    DOWN, LEFT, RIGHT, UP, Create, FadeIn, FadeOut, GrowArrow, GrowFromEdge,
-    Indicate, LaggedStart, Line, Transform, VGroup, Write,
+    DOWN, LEFT, RIGHT, UP, Arrow, Circle, Create, DashedLine, FadeIn, FadeOut, GrowArrow,
+    GrowFromEdge, Indicate, LaggedStart, Line, Rectangle, Transform, VGroup, Write,
 )
 
 from kit import (
-    BLUE, DIM, FG, GREEN, PURPLE, RED, YELLOW, Sec, T, arrow, box, chip,
-    code, hl, term, title,
+    BLUE, DIM, FG, GREEN, PANEL, PURPLE, RED, YELLOW, Sec, T, arrow, box, chip, code, hl, term, title,
 )
 
-ENV = "bash  (small VPS: Ubuntu 24.04, g++ 13.3, libstdc++ 13)"
-BOTTOM = -2.5
+ENV = "bash  (small VPS: Ubuntu 24.04, g++ 13.3)"
+SHORT = ENV + "  # shortened"
+TOP, BOT = 2.55, -2.5
+OUT = Path("demo/out.txt").read_text(encoding="utf-8").splitlines()
 
 
-def fit(g, t=None, buff=0.3, w=13.2, bottom=BOTTOM):
-    """Scale g to fit between the title (or y=3.3) and y=bottom, then place it
-    under the title, centred."""
-    if g.width > w:
-        g.scale_to_fit_width(w)
-    top = (t.get_bottom()[1] - buff) if t is not None else 3.3
-    if g.height > top - bottom:
-        g.scale_to_fit_height(top - bottom)
-    g.move_to([0, top - g.height / 2, 0])
+def fit(g, top=TOP, bottom=BOT, w=13.0):
+    """Scale g to fit between the title and the subtitle zone, centred on x = 0."""
+    s = min(1.0, w / g.width, (top - bottom) / g.height)
+    if s < 1:
+        g.scale(s)
+    g.move_to([0, (top + bottom) / 2, 0])
     return g
 
 
-def reveal(tm, upto):
-    for ln in tm.lines[upto:]:
-        ln.set_opacity(0)
+def out(a, b=None, start=0):
+    """Real lines of demo/out.txt, from the one containing a to the next one containing b."""
+    i = next(k for k in range(start, len(OUT)) if a in OUT[k])
+    j = i if b is None else next(k for k in range(i, len(OUT)) if b in OUT[k])
+    return OUT[i:j + 1]
 
 
-def show(tm, a, b):
-    return VGroup(*tm.lines[a:b]).animate.set_opacity(1)
+def part(name, a, b=None, dedent=0):
+    """Lines of a demo file from the first one containing a to the next one containing b."""
+    ls = Path("demo/" + name).read_text(encoding="utf-8").splitlines()
+    i = next(k for k, l in enumerate(ls) if a in l)
+    j = i if b is None else next(k for k in range(i, len(ls)) if b in ls[k])
+    return [l[dedent:] for l in ls[i:j + 1]]
 
 
-def swap(b, new):
-    return Transform(b, new)
+def src(lines, name, size=22, note=" (excerpt)"):
+    return code(lines, size, head=f"demo/{name}{note}")
 
 
-def stack(*mobs, buff=0.25):
-    return VGroup(*mobs).arrange(DOWN, buff=buff, aligned_edge=LEFT)
+def tm(lines, size=22, head=ENV):
+    return term(lines, size, head=head)
 
 
-def below(n, g, buff=0.25):
-    """Put n under g, but never into the subtitle zone."""
-    n.next_to(g, DOWN, buff=buff)
-    if n.get_bottom()[1] < BOTTOM:
-        n.shift(UP * (BOTTOM - n.get_bottom()[1]))
-    return n
+def up(m, **kw):
+    return FadeIn(m, shift=UP * 0.2, **kw)
 
 
-# ---------------------------------------------------------------- intro
+def stack(*ms, buff=0.3, **kw):
+    return VGroup(*ms).arrange(DOWN, buff=buff, **kw)
+
+
+def row(*ms, buff=0.5, **kw):
+    return VGroup(*ms).arrange(RIGHT, buff=buff, **kw)
+
+
+def hide(panel, start=1):
+    for l in panel.lines[start:]:
+        l.set_opacity(0)
+
+
+def show(panel, a, b=None):
+    return VGroup(*panel.lines[a:b or a + 1]).animate.set_opacity(1)
+
+
+def at(lines, s, start=0):
+    return next(i for i in range(start, len(lines)) if s in lines[i])
+
+
+def num(where, v, color=FG, size=44, dy=0.0):
+    """A big value drawn on top of a box."""
+    return T(str(v), size, color, weight="BOLD").move_to([where.get_x(), where.get_y() + dy, 0])
+
+
+def swap(a, b):
+    return [FadeOut(a), FadeIn(b)]
+
+
+def intro(n, name, size=52):
+    k = T(f"SYSTEMS PROGRAMMING  ·  C++  ·  {n}", 20, BLUE, weight="BOLD")
+    b = T(name, size, weight="BOLD")
+    return k, b, Line(LEFT * 3, RIGHT * 3, color=BLUE, stroke_width=6)
+
+
+def recap(sec, items, nxt, first=1):
+    """Recap boxes; items = [(text, colour)]. Returns (title, boxes, next line), already placed."""
+    t = title("What to remember")
+    g = stack(*[box(s, 11.0, 0.8, c, size=24) for s, c in items], buff=0.25)
+    n = T(nxt, 22, DIM)
+    fit(stack(g, n, buff=0.4))
+    sec.add(t)
+    return g, n
+
+
+def light(p, on=True):
+    c = Circle(radius=0.32, color=YELLOW, stroke_width=3).move_to(p)
+    return c.set_fill(YELLOW if on else PANEL, 0.9 if on else 1)
+
+
+def board(v, color=YELLOW, w=1.3):
+    """The board at the door: a small box with the count on it."""
+    r = Rectangle(width=w, height=1.0, color=color, fill_color=PANEL, fill_opacity=1, stroke_width=3)
+    return VGroup(r, T("board", 15, DIM).next_to(r, UP, buff=0.08), T(str(v), 36, FG, weight="BOLD").move_to(r))
+
+
 class Intro(Sec):
     SID = "intro"
 
     def body(self):
-        kick = T("SYSTEMS PROGRAMMING  ·  C++  ·  09", 20, BLUE, weight="BOLD")
-        big = T("shared_ptr and weak_ptr", 58, weight="BOLD")
-        bar = Line(LEFT * 3, RIGHT * 3, color=BLUE, stroke_width=6)
-        prev = chip("cpp08: unique_ptr, one owner, zero cost", DIM, 22)
-        many = chip("cache entries · graph nodes · shared connections", GREEN, 22)
-        topics = VGroup(*[chip(s, YELLOW, 20) for s in ("control block", "atomic counts", "make_shared", "cycles")])
-        topics.arrange(RIGHT, buff=0.3)
-        how = T("libstdc++ source  ·  gdb  ·  counting allocations  ·  a leak on purpose", 22, FG)
-        env = T("small VPS  ·  Ubuntu 24.04  ·  g++ 13.3  ·  libstdc++ 13  ·  all output is real", 20, GREEN)
-        allg = VGroup(kick, big, bar, prev, many, topics, how, env).arrange(DOWN, buff=0.3)
-        fit(allg)
-        self.L(0, [FadeIn(kick, shift=DOWN * 0.2), Write(big, run_time=1.5)], GrowFromEdge(bar, LEFT), FadeIn(prev))
-        self.L(1, FadeIn(many, shift=UP * 0.2))
-        self.L(2, LaggedStart(*[FadeIn(c, shift=UP * 0.2) for c in topics], lag_ratio=0.3, run_time=1.4))
-        self.L(3, FadeIn(how, shift=UP * 0.2))
-        self.L(4, FadeIn(env, shift=UP * 0.2))
+        k, big, bar = intro("09", "Sharing an object")
+        a, o, b = box("one part", 3.0, 1.0, BLUE), box("the object", 3.0, 1.0, YELLOW), box("another part", 3.0, 1.0, GREEN)
+        r = row(a, o, b, buff=1.3)
+        tp = row(chip("shared_ptr", GREEN, 24), chip("weak_ptr", PURPLE, 24), buff=0.6)
+        fit(stack(k, big, bar, r, tp, buff=0.5), top=3.3)
+        a1, a2 = arrow(a, o, how="right"), arrow(b, o, how="right")
+        self.L(0, [FadeIn(k), Write(big, run_time=1.2)], [FadeIn(a), FadeIn(o), GrowArrow(a1)])
+        self.L(1)
+        self.L(2, [FadeIn(b), GrowArrow(a2)])
+        self.L(3)
+        self.L(4, o[0].animate.set_stroke(RED))
+        self.L(5)
+        self.L(6, GrowFromEdge(bar, LEFT), up(tp[0]))
+        self.L(7, Indicate(tp[0], color=RED))
+        self.L(8, up(tp[1]))
 
 
-# ---------------------------------------------------------------- model
-class Model(Sec):
-    SID = "model"
+class Room(Sec):
+    SID = "room"
 
     def body(self):
-        t = title("Shared ownership")
+        t = title("Last one out turns off the light")
+        rm = Rectangle(width=6.0, height=3.4, color=BLUE, fill_color=PANEL, fill_opacity=1, stroke_width=3).move_to([-1.2, 0.2, 0])
+        on, off = light([-1.2, 1.4, 0]), light([-1.2, 1.4, 0], False)
+        bs = [board(v).move_to([3.4, 0.2, 0]) for v in (0, 1, 2, 0)]
+        p1 = box("A", 1.0, 0.8, GREEN, size=26).move_to([-2.4, -0.5, 0])
+        p2 = box("B", 1.0, 0.8, PURPLE, size=26).move_to([0.0, -0.5, 0])
         self.add(t)
-        obj = box("Widget", 2.8, 1.1, GREEN, 28)
-        owners = VGroup(*[box(n, 2.2, 0.8, BLUE, 24) for n in ("shared_ptr a", "shared_ptr b", "shared_ptr c")])
-        owners.arrange(RIGHT, buff=0.6)
-        wk = box("weak_ptr w", 2.2, 0.8, PURPLE, 24)
-        top = VGroup(owners, wk).arrange(RIGHT, buff=1.0)
-        g = VGroup(top, obj).arrange(DOWN, buff=1.4)
-        rule = chip("one owner you can name? use unique_ptr: cheaper and clearer", YELLOW, 20)
-        allg = VGroup(g, rule).arrange(DOWN, buff=0.5)
-        fit(allg, t, buff=0.5)
-        arrs = VGroup(*[arrow(o, obj, BLUE, how="down") for o in owners])
-        warr = arrow(wk, obj, PURPLE, how="down")
-        warr.set_opacity(0.6)
-        self.L(0, FadeIn(obj), LaggedStart(*[FadeIn(o) for o in owners], lag_ratio=0.2, run_time=1.0),
-               LaggedStart(*[GrowArrow(a) for a in arrs], lag_ratio=0.2, run_time=1.0))
-        self.L(1, Indicate(owners[2], color=RED), FadeOut(arrs[2]), FadeOut(owners[2]))
-        self.L(2, [FadeOut(owners[0]), FadeOut(owners[1]), FadeOut(arrs[0]), FadeOut(arrs[1])],
-               obj[0].animate.set_stroke(RED))
-        self.L(3, FadeIn(wk), GrowArrow(warr))
-        self.L(4, FadeIn(rule, shift=UP * 0.2))
+        self.L(0, FadeIn(rm), [FadeIn(p1), FadeIn(p2)])
+        self.L(1, FadeIn(on))
+        self.L(2, Indicate(on, color=YELLOW))
+        self.L(3, FadeIn(bs[0][:2]))
+        self.L(4, FadeIn(bs[2][2]))
+        self.L(5, [FadeOut(p1), FadeOut(bs[2][2]), FadeIn(bs[1][2])])
+        self.L(6, [FadeOut(p2), FadeOut(bs[1][2]), FadeIn(bs[3][2])])
+        self.L(7, [FadeOut(on), FadeIn(off)])
+        self.L(8)
+        self.L(9, Indicate(bs[0][:2], color=YELLOW))
+        self.L(10, up(T("shared_ptr", 32, GREEN, weight="BOLD").move_to([-1.2, -2.1, 0])))
 
 
-# ---------------------------------------------------------------- counts: code
-COUNTS = ["struct Widget {",
-          "    int id;",
-          '    explicit Widget(int i) : id(i) { std::printf("  Widget(%d) constructed\\n", id); }',
-          '    ~Widget() { std::printf("  Widget(%d) destroyed\\n", id); }',
-          "};",
-          "int main() {",
-          "    // prints sizeof unique_ptr, shared_ptr, weak_ptr",
-          "    auto a = std::make_shared<Widget>(1);         // use_count 1",
-          "    {",
-          "        auto b = a;                // copy: one more owner",
-          "        auto c = std::move(b);     // move: same owners, b is now empty",
-          "    }                              // c destroyed here",
-          "    std::weak_ptr<Widget> w = a;   // an observer: not an owner",
-          "    a.reset();                     // last owner gone",
-          "    // prints w.expired() and whether w.lock() is null",
-          "}"]
-
-
-class CountsCode(Sec):
-    SID = "counts_code"
+class CodeScene(Sec):
+    SID = "code"
 
     def body(self):
-        t = title("The running example")
-        c = code(COUNTS, 19, head="demo/counts.cpp (excerpt, printf lines replaced by comments)")
-        fit(c, t)
+        t = title("One Widget, several owners")
+        l = ["auto a = std::make_shared<Widget>(1);", "{", "    auto b = a;", "    auto c = std::move(b);", "}", "a.reset();"]
+        c = code(l, 26, head="demo/counts.cpp (shortened: prints left out)")
+        q = T("two owners, or three?", 28, YELLOW)
+        fit(stack(c, q, buff=0.6))
         self.add(t)
-        b = hl(VGroup(*c.lines[0:5]))
-        self.L(0, FadeIn(c, shift=UP * 0.2), Create(b))
-        self.L(1, swap(b, hl(c.lines[7], GREEN)))
-        self.L(2, swap(b, hl(VGroup(*c.lines[8:12]), YELLOW)))
-        self.L(3, swap(b, hl(c.lines[12], PURPLE)))
-        self.L(4, swap(b, hl(VGroup(*c.lines[13:15]), RED)))
-        self.L(5, swap(b, hl(c.lines[6], BLUE)))
+        self.L(0, FadeIn(c))
+        self.L(1)
+        self.L(2, Create(h := hl(c.lines[0], GREEN)))
+        self.L(3, Transform(h, hl(c.lines[2])))
+        self.L(4, Transform(h, hl(c.lines[3])))
+        self.L(5, up(q))
+        self.L(6)
+        self.L(7, [FadeOut(q), Transform(h, hl(c.lines[4]))])
+        self.L(8, Transform(h, hl(c.lines[5], RED)))
 
 
-# ---------------------------------------------------------------- counts: run
-COUNTS_RUN = ["$ g++ -std=c++20 -O2 -Wall -Wextra counts.cpp -o counts && ./counts",
-              "sizeof unique_ptr 8, shared_ptr 16, weak_ptr 16",
-              "  Widget(1) constructed",
-              "a            : use_count 1",
-              "b = a        : use_count 2",
-              "c = move(b)  : use_count 2, b is null",
-              "after scope  : use_count 1",
-              "weak w = a   : use_count 1, expired 0",
-              "  Widget(1) destroyed",
-              "a.reset()    : expired 1, lock() is null"]
-
-
-class CountsRun(Sec):
-    SID = "counts_run"
+class Run(Sec):
+    SID = "run"
 
     def body(self):
-        t = title("Copies add owners, moves do not")
-        r = term(COUNTS_RUN, 22, head=ENV)
-        fit(r, t)
-        reveal(r, 2)
+        t = title("Follow the count")
+        l = out("Widget(1) constructed", "a.reset()")
+        l = [x for x in l if "weak" not in x]
+        p = tm(["$ ./counts"] + l, 23, SHORT)
+        ref = box("owners", 2.4, 1.9, YELLOW, size=20)
+        fit(row(p, ref, buff=0.6))
+        ref[1].move_to([ref.get_x(), ref.get_top()[1] - 0.35, 0])
+        n = [num(ref, v, dy=-0.25, size=52) for v in (1, 2, 1, 0)]
+        i = {k: at(l, s) + 1 for k, s in (("con", "constructed"), ("a", "a       "), ("b", "b = a"), ("c", "c = move"), ("s", "after scope"), ("d", "destroyed"))}
+        hide(p)
         self.add(t)
-        b = hl(r.lines[1], YELLOW)
-        self.L(0, FadeIn(r, shift=UP * 0.2), Create(b))
-        self.L(1, show(r, 2, 4), swap(b, hl(r.lines[3], GREEN)))
-        self.L(2, [show(r, 4, 5), swap(b, hl(r.lines[4], GREEN))])
-        self.L(3, show(r, 5, 6), swap(b, hl(r.lines[5], BLUE)))
-        self.L(4, show(r, 6, 7), swap(b, hl(r.lines[6], GREEN)))
-        self.L(5, show(r, 7, 10), swap(b, hl(VGroup(*r.lines[7:10]), PURPLE)))
+        self.L(0, [FadeIn(p), FadeIn(ref)])
+        self.L(1, show(p, i["con"], i["a"] + 1), FadeIn(n[0]))
+        self.L(2, [show(p, i["b"]), *swap(n[0], n[1])])
+        self.L(3, show(p, i["c"]))
+        self.L(4)
+        self.L(5, Create(h := hl(p.lines[i["c"]])))
+        self.L(6, FadeOut(h), [show(p, i["s"]), *swap(n[1], n[2])])
+        self.L(7, [show(p, i["d"]), *swap(n[2], n[3])], Create(hl(p.lines[i["d"]], GREEN)))
+        self.L(8)
+        self.L(9)
 
 
-# ---------------------------------------------------------------- layout picture
-class Layout(Sec):
-    SID = "layout"
+def two_ptr(name, color):
+    r = row(box("object", 1.6, 0.7, color, size=17), box("control", 1.6, 0.7, color, size=17), buff=0)
+    return VGroup(T(name, 26, color, weight="BOLD"), r).arrange(LEFT, buff=0.3)
+
+
+class TwoPointers(Sec):
+    SID = "two_pointers"
 
     def body(self):
-        t = title("Inside the 16 bytes")
+        t = title("Where does the count live?")
+        a = two_ptr("a", BLUE).move_to([-4.2, 1.3, 0])
+        b = two_ptr("b", GREEN).move_to([-4.2, -0.9, 0])
+        o = box("Widget", 3.0, 1.1, FG, size=26).move_to([3.8, 1.3, 0])
+        cb = box("control block", 3.0, 1.5, YELLOW, size=20).move_to([3.8, -0.9, 0])
+        cb[1].move_to([3.8, -0.42, 0])
+        n1, n2 = num(cb, 1, dy=-0.2, size=36), num(cb, 2, dy=-0.2, size=36)
+        s = T("shared_ptr: 16 bytes     unique_ptr: 8 bytes", 24, DIM).move_to([0, -2.25, 0])
+
+        def link(p, i, target, c, dy=0.0, up_=False):
+            q = p[1][i]
+            st = q.get_top() if up_ else q.get_bottom()
+            return Line(st, target.get_left() + UP * dy, color=c, stroke_width=4).add_tip(tip_length=0.18, tip_width=0.18)
+        ao = VGroup(Line(a[1][0].get_top(), a[1][0].get_top() + UP * 0.35, color=BLUE, stroke_width=4),
+                    Line(a[1][0].get_top() + UP * 0.35, [o.get_left()[0], a[1][0].get_top()[1] + 0.1, 0], color=BLUE, stroke_width=4).add_tip(tip_length=0.18, tip_width=0.18))
+        ac = link(a, 1, cb, BLUE, 0.4)
+        bo = link(b, 0, o, GREEN, -0.3, True)
+        bc = Line(b[1][1].get_right(), cb.get_left(), color=GREEN, stroke_width=4).add_tip(tip_length=0.18, tip_width=0.18)
+        q = T("?", 60, YELLOW, weight="BOLD").move_to(cb)
         self.add(t)
-
-        def sp(name):
-            cl = VGroup(box("object ptr", 2.3, 0.7, BLUE, 20), box("control ptr", 2.3, 0.7, YELLOW, 20)).arrange(RIGHT, buff=0)
-            return VGroup(T(name, 20, DIM), cl).arrange(DOWN, buff=0.1)
-
-        a = sp("shared_ptr a  (16 bytes)")
-        b = sp("shared_ptr b")
-        sps = VGroup(a, b).arrange(DOWN, buff=0.5)
-        obj = box("Widget", 2.6, 1.0, GREEN, 26, sub="what get() returns")
-        rows = ["vtable ptr", "use count", "weak count", "deleter, allocator", "(object or ptr to it)"]
-        cb_rows = VGroup(*[box(s, 3.6, 0.55, YELLOW if i in (1, 2) else DIM, 19) for i, s in enumerate(rows)])
-        cb_rows.arrange(DOWN, buff=0)
-        cb = VGroup(T("control block (heap)", 20, YELLOW), cb_rows).arrange(DOWN, buff=0.1)
-        right = VGroup(obj, cb).arrange(DOWN, buff=0.5)
-        g = VGroup(sps, right).arrange(RIGHT, buff=2.2)
-        note = chip("the deleter lives in the control block: not part of the shared_ptr type", PURPLE, 20)
-        allg = VGroup(g, note).arrange(DOWN, buff=0.35)
-        fit(allg, t, buff=0.35)
-        oa = arrow(a[1][0], obj, BLUE)
-        ca = arrow(a[1][1], cb_rows, YELLOW)
-        ob = arrow(b[1][0], obj, BLUE)
-        cbb = arrow(b[1][1], cb_rows, YELLOW)
-        self.L(0, FadeIn(a, shift=UP * 0.2))
-        self.L(1, FadeIn(obj), GrowArrow(oa))
-        self.L(2, FadeIn(cb), GrowArrow(ca))
-        self.L(3, Indicate(cb_rows, color=YELLOW))
-        self.L(4, Indicate(cb_rows[1], color=GREEN), Indicate(cb_rows[2], color=PURPLE))
-        self.L(5, FadeIn(b, shift=UP * 0.2), GrowArrow(ob), GrowArrow(cbb))
-        self.L(6, FadeIn(note, shift=UP * 0.2), Indicate(cb_rows[3], color=PURPLE))
+        self.L(0, [FadeIn(o), FadeIn(q)])
+        self.L(1, [FadeIn(a[0]), FadeIn(b[0])])
+        self.L(2, [FadeOut(q), FadeIn(cb[0]), FadeIn(n1)])
+        self.L(3, FadeIn(cb[1]))
+        self.L(4, FadeIn(a[1]))
+        self.L(5, Create(ao))
+        self.L(6, Create(ac))
+        self.L(7, FadeIn(b[1]), [Create(bo), Create(bc), *swap(n1, n2)])
+        self.L(8, Indicate(cb[0], color=YELLOW))
+        self.L(9, up(s))
 
 
-# ---------------------------------------------------------------- libstdc++ source
-SRC = ["template<_Lock_policy _Lp = __default_lock_policy>",
-       "  class _Sp_counted_base",
-       "  : public _Mutex_base<_Lp>",
-       "  {",
-       "  public:",
-       "    _Sp_counted_base() noexcept",
-       "    : _M_use_count(1), _M_weak_count(1) { }",
-       "    ...",
-       "  private:",
-       "    ...",
-       "    _Atomic_word  _M_use_count;     // #shared",
-       "    _Atomic_word  _M_weak_count;    // #weak + (#shared != 0)",
-       "  };"]
-
-
-class Source(Sec):
-    SID = "source"
+class MakeShared(Sec):
+    SID = "make_shared"
 
     def body(self):
-        t = title("The control block in libstdc++")
-        c = code(SRC, 22, head="/usr/include/c++/13/bits/shared_ptr_base.h:124-239 (excerpt)")
-        trick = chip("the owners together hold one weak reference: the block outlives the object", GREEN, 20)
-        g = VGroup(c, trick).arrange(DOWN, buff=0.35)
-        fit(g, t)
+        t = title("Two trips to the heap, or one")
+        i = OUT.index("shared_ptr<Big>(new Big):")
+        j = OUT.index("make_shared<Big>():")
+        new = lambda k: [x for x in OUT[k:k + 7] if "operator new" in x]
+        p = tm([OUT[i]] + new(i), 23, SHORT)
+        q = tm([OUT[j]] + new(j)[:1], 23, SHORT)
+        b1 = row(box("Big", 4.2, 0.8, BLUE, size=22), box("control", 1.6, 0.8, YELLOW, size=18), buff=0.8)
+        b2 = row(box("control", 1.6, 0.8, YELLOW, size=18), box("Big", 4.2, 0.8, BLUE, size=22), buff=0)
+        fit(stack(p, b1, q, b2, buff=0.3))
         self.add(t)
-        self.L(0, FadeIn(c, shift=UP * 0.2))
-        b = hl(VGroup(*c.lines[0:3]), BLUE)
-        self.L(1, Create(b))
-        self.L(2, swap(b, hl(VGroup(*c.lines[5:7]), GREEN)))
-        self.L(3, swap(b, hl(VGroup(*c.lines[10:12]), YELLOW)))
-        self.L(4, swap(b, hl(c.lines[11], PURPLE)))
-        self.L(5, FadeIn(trick, shift=UP * 0.2))
-
-
-# ---------------------------------------------------------------- gdb
-INSPECT = ["auto a = std::make_shared<Widget>();",
-           "auto b = a;",
-           "std::weak_ptr<Widget> w = a;",
-           "return b->id + (w.expired() ? 1 : 0);   // break here (line 12)"]
-GDB = ["$ gdb -q -batch -ex 'break 12' -ex run -ex 'p a' -ex 'disable pretty-printer' \\",
-       "      -ex 'p a' -ex 'p *a._M_refcount._M_pi' ./inspect      # shortened",
-       "$1 = std::shared_ptr<Widget> (use count 2, weak count 1) = {get() = 0x55555556c2c0}",
-       "$2 = {<std::__shared_ptr<Widget, ...>> = {...,",
-       "      _M_ptr = 0x55555556c2c0, _M_refcount = {_M_pi = 0x55555556c2b0}}, ...}",
-       "$3 = {..., _vptr._Sp_counted_base = 0x555555558cd8",
-       "      <vtable for std::_Sp_counted_ptr_inplace<Widget, std::allocator<void>, ...>+16>,",
-       "      _M_use_count = 2, _M_weak_count = 2}"]
-
-
-class Gdb(Sec):
-    SID = "gdb"
-
-    def body(self):
-        t = title("Looking inside with gdb")
-        c = code(INSPECT, 20, head="demo/inspect.cpp (main, excerpt)")
-        r = term(GDB, 18, head="gdb 15.1  (output shortened: base classes elided)")
-        g = stack(c, r)
-        fit(g, t)
-        reveal(r, 2)
-        self.add(t)
-        self.L(0, FadeIn(c, shift=UP * 0.2))
-        b = hl(VGroup(*c.lines[0:4]), BLUE)
-        self.L(1, Create(b))
-        self.L(2, FadeIn(r), show(r, 2, 3), swap(b, hl(r.lines[2], GREEN)))
-        self.L(3, show(r, 3, 5), swap(b, hl(r.lines[4], YELLOW)))
-        self.L(4, show(r, 5, 8), swap(b, hl(r.lines[7], PURPLE)))
-        diff = chip("0x...c2c0 - 0x...c2b0 = 16 bytes: one allocation", GREEN, 20)
-        below(diff, g)
-        self.L(5, swap(b, hl(r.lines[6], GREEN)), FadeIn(diff, shift=UP * 0.2))
-
-
-# ---------------------------------------------------------------- release
-REL = ["void _M_release_last_use() noexcept",
-       "{",
-       "  _M_dispose();                    // destroy the object (deleter)",
-       "  ...                              // memory barrier if needed",
-       "  if (__gnu_cxx::__exchange_and_add_dispatch(&_M_weak_count,",
-       "                                             -1) == 1)",
-       "    _M_destroy();                  // free the control block",
-       "}",
-       " ",
-       "// _M_release(), libstdc++ 13 fast path:",
-       "if (__atomic_load_n(__both_counts, __ATOMIC_ACQUIRE) == __unique_ref)",
-       "  {  // both counts are 1: no weak refs, last strong ref",
-       "    _M_weak_count = _M_use_count = 0;",
-       "    _M_dispose();",
-       "    _M_destroy();",
-       "    return;",
-       "  }",
-       "if (__gnu_cxx::__exchange_and_add_dispatch(&_M_use_count, -1) == 1)",
-       "  _M_release_last_use_cold();"]
-
-
-class Release(Sec):
-    SID = "release"
-
-    def body(self):
-        t = title("When an owner lets go")
-        c = code(REL, 18, head="bits/shared_ptr_base.h:172-193 and 317-355 (excerpt, simplified)")
-        fit(c, t)
-        self.add(t)
-        self.L(0, FadeIn(c, shift=UP * 0.2))
-        b = hl(VGroup(*c.lines[17:19]), YELLOW)
-        self.L(1, Create(b))
-        self.L(2, swap(b, hl(c.lines[2], RED)))
-        self.L(3, swap(b, hl(VGroup(*c.lines[4:7]), PURPLE)))
-        self.L(4, swap(b, hl(VGroup(c.lines[2], c.lines[6]), GREEN)))
-        self.L(5, swap(b, hl(VGroup(*c.lines[9:17]), BLUE)))
-
-
-# ---------------------------------------------------------------- allocations
-ALLOC_SRC = ["void* operator new(std::size_t n) {",
-             "    void* p = std::malloc(n);",
-             '    if (tracing) std::printf("    operator new(%zu) -> %p\\n", n, p);',
-             "    return p;          // (+ bad_alloc check, and operator delete likewise)",
-             "}",
-             "struct Big { char data[1000]; /* ctor and dtor print */ };"]
-ALLOC_RUN = ["$ g++ -std=c++20 -O2 -Wall -Wextra alloc.cpp -o alloc && ./alloc",
-             "shared_ptr<Big>(new Big):",
-             "    operator new(1000) -> 0x578728c702c0",
-             "    Big()",
-             "    operator new(24) -> 0x578728c706b0",
-             "    ~Big()",
-             "    operator delete(0x578728c702c0, 1000)",
-             "    operator delete(0x578728c706b0, 24)",
-             "make_shared<Big>():",
-             "    operator new(1016) -> 0x578728c706d0",
-             "    Big()",
-             "    ~Big()",
-             "    operator delete(0x578728c706d0, 1016)"]
-
-
-class Alloc(Sec):
-    SID = "alloc"
-
-    def body(self):
-        t = title("Counting allocations")
-        c = code(ALLOC_SRC, 19, head="demo/alloc.cpp (excerpt, simplified)")
-        r = term(ALLOC_RUN, 19, head=ENV + "  # first two parts")
-        g = stack(c, r, buff=0.2)
-        fit(g, t)
-        reveal(r, 1)
-        self.add(t)
-        self.L(0, FadeIn(c, shift=UP * 0.2))
-        self.L(1, FadeIn(r), show(r, 1, 2), Indicate(c.lines[5], color=YELLOW))
-        b = hl(VGroup(r.lines[2], r.lines[4]), YELLOW)
-        self.L(2, show(r, 2, 5), Create(b))
-        self.L(3, show(r, 5, 8), swap(b, hl(VGroup(*r.lines[5:8]), GREEN)))
-        self.L(4, show(r, 8, 13), swap(b, hl(r.lines[9], GREEN)))
-        n = chip("one allocation; the counts sit next to the object", GREEN, 20)
-        n.next_to(r.lines[9], RIGHT, buff=0.6)
-        if n.get_right()[0] > 6.9:
-            n.shift(LEFT * (n.get_right()[0] - 6.9))
-        self.L(5, FadeIn(n, shift=LEFT * 0.2))
-        n2 = chip("recommended by the standard, not required; all known implementations do it", DIM, 18)
-        n2.move_to(n).align_to(n, RIGHT)
-        self.L(6, [FadeOut(n), FadeIn(n2)])
-
-
-# ---------------------------------------------------------------- weak keeps the block
-WEAK_SRC = ["std::weak_ptr<Big> w;",
-            "{",
-            "    auto p = std::make_shared<Big>();",
-            "    w = p;",
-            '    std::printf("    -- last shared_ptr goes away\\n");',
-            "}",
-            'std::printf("    -- weak_ptr goes away\\n");']
-WEAK_RUN = ["$ ./alloc            # third part",
-            "make_shared<Big>() with a weak_ptr that outlives it:",
-            "    operator new(1016) -> 0x578728c706d0",
-            "    Big()",
-            "    -- last shared_ptr goes away",
-            "    ~Big()",
-            "    -- weak_ptr goes away",
-            "    operator delete(0x578728c706d0, 1016)"]
-
-
-class WeakBlock(Sec):
-    SID = "weak_block"
-
-    def body(self):
-        t = title("make_shared: a weak_ptr keeps the memory")
-        c = code(WEAK_SRC, 20, head="demo/alloc.cpp (excerpt)")
-        r = term(WEAK_RUN, 20, head=ENV)
-        g = VGroup(c, r).arrange(RIGHT, buff=0.4, aligned_edge=UP)
-        fit(g, t)
-        reveal(r, 2)
-        self.add(t)
-        self.L(0, FadeIn(c, shift=UP * 0.2))
-        b = hl(VGroup(*c.lines[2:4]), BLUE)
-        self.L(1, Create(b), FadeIn(r), show(r, 2, 4))
-        self.L(2, show(r, 4, 6), swap(b, hl(r.lines[5], GREEN)))
-        self.L(3, show(r, 6, 8), swap(b, hl(r.lines[7], RED)))
-        n = chip("large T + long-lived weak_ptrs: prefer shared_ptr<T>(new T)", YELLOW, 20)
-        below(n, g, 0.4)
-        self.L(4, FadeIn(n, shift=UP * 0.2))
-
-
-# ---------------------------------------------------------------- threads
-class Threads(Sec):
-    SID = "threads"
-
-    def body(self):
-        t = title("What is thread-safe?")
-        self.add(t)
-        rows = [("control block: copies and destroys of different shared_ptrs", "safe", GREEN),
-                ("the Widget itself", "your job: a mutex", RED),
-                ("one shared_ptr variable assigned from two threads", "data race", RED),
-                ("C++20: std::atomic<std::shared_ptr<T>>", "for that case", BLUE),
-                ("use_count() in a multithreaded program", "only a snapshot", YELLOW)]
-        g = VGroup()
-        for s, v, c in rows:
-            g.add(VGroup(T(s, 22, FG), chip(v, c, 20)))
-        for r in g:
-            r[1].next_to(r[0], RIGHT, buff=0.4)
-        g.arrange(DOWN, buff=0.35, aligned_edge=LEFT)
-        src = T("guarantees as stated on cppreference, std::shared_ptr", 16, DIM)
-        allg = VGroup(g, src).arrange(DOWN, buff=0.4)
-        fit(allg, t, buff=0.5)
-        self.L(0, 0.3)
-        self.L(1, FadeIn(g[0], shift=RIGHT * 0.2), FadeIn(src))
-        for i in range(1, 5):
-            self.L(i + 1, FadeIn(g[i], shift=RIGHT * 0.2))
-
-
-# ---------------------------------------------------------------- single-threaded shortcut
-ATOM = ["__attribute__((__always_inline__))",
-        "inline bool",
-        "__is_single_threaded() _GLIBCXX_NOTHROW",
-        "{",
-        "  ...",
-        "  return ::__libc_single_threaded;",
-        "  ...",
-        "}",
-        "inline void",
-        "__atomic_add_dispatch(_Atomic_word* __mem, int __val)",
-        "{",
-        "  if (__is_single_threaded())",
-        "    __atomic_add_single(__mem, __val);   // *__mem += __val",
-        "  else",
-        "    __atomic_add(__mem, __val);          // __atomic_fetch_add",
-        "}"]
-ASM = ["$ g++ -std=c++20 -O2 -S -masm=intel ... copy.cpp -o -   # directives removed",
-       "_Z4copyRKSt10shared_ptrIiE:",
-       "        movdqu  xmm0, XMMWORD PTR [rsi]",
-       "        mov     rax, rdi",
-       "        movups  XMMWORD PTR [rdi], xmm0",
-       "        mov     rdx, QWORD PTR 8[rdi]",
-       "        test    rdx, rdx",
-       "        je      .L1",
-       "        cmp     BYTE PTR __libc_single_threaded[rip], 0",
-       "        je      .L3",
-       "        add     DWORD PTR 8[rdx], 1",
-       "        ret",
-       ".L3:",
-       "        lock add        DWORD PTR 8[rdx], 1",
-       ".L1:",
-       "        ret"]
-
-
-class Single(Sec):
-    SID = "single"
-
-    def body(self):
-        t = title("Atomic only when it has to be")
-        a = code(ATOM, 18, head="/usr/include/c++/13/ext/atomicity.h:45-112 (excerpt)")
-        src = code(["std::shared_ptr<int> copy(const std::shared_ptr<int>& p) {",
-                    "    return p;", "}"], 18, head="demo/copy.cpp")
-        r = term(ASM, 18, head=ENV)
-        right = stack(src, r, buff=0.2)
-        g = VGroup(a, right).arrange(RIGHT, buff=0.35, aligned_edge=UP)
-        fit(g, t)
-        self.add(t)
-        self.L(0, FadeIn(a, shift=UP * 0.2))
-        b = hl(VGroup(*a.lines[2:8]), BLUE)
-        self.L(1, Create(b))
-        self.L(2, swap(b, hl(VGroup(*a.lines[11:15]), YELLOW)))
-        self.L(3, FadeIn(right, shift=LEFT * 0.2), swap(b, hl(VGroup(*r.lines[2:9]), BLUE)))
-        self.L(4, swap(b, hl(r.lines[10], GREEN)))
-        self.L(5, swap(b, hl(r.lines[13], RED)))
-
-
-# ---------------------------------------------------------------- cost
-COST_SRC = ["__attribute__((noipa)) int use(std::shared_ptr<int> p) { return *p; }",
-            "__attribute__((noipa)) int use_ref(const std::shared_ptr<int>& p) { return *p; }",
-            "// main: time 20,000,000 calls of each, then",
-            "std::thread([] {}).join();   // the process is now multi-threaded",
-            "// ... and time both again"]
-COST_RUN = ["$ ./refcost && ./refcost",
-            "__libc_single_threaded = 1",
-            "  by value     :  9.62 ns/call",
-            "  by const ref :  1.60 ns/call",
-            "__libc_single_threaded = 0",
-            "  by value     : 26.95 ns/call",
-            "  by const ref :  2.75 ns/call",
-            "__libc_single_threaded = 1",
-            "  by value     : 10.92 ns/call",
-            "  by const ref :  1.48 ns/call",
-            "__libc_single_threaded = 0",
-            "  by value     : 19.54 ns/call",
-            "  by const ref :  1.41 ns/call"]
-
-
-class Cost(Sec):
-    SID = "cost"
-
-    def body(self):
-        t = title("What a copy costs", "measured on a small VPS (2 vCPU Xeon E5-2680 v4), noisy")
-        c = code(COST_SRC, 18, head="demo/refcost.cpp (excerpt)")
-        r = term(COST_RUN, 18, head=ENV + "  # two runs")
-        g = stack(c, r, buff=0.2)
-        fit(g, t)
-        reveal(r, 1)
-        self.add(t)
-        self.L(0, FadeIn(c, shift=UP * 0.2))
-        b = hl(VGroup(*c.lines[0:2]), BLUE)
-        self.L(1, Create(b))
-        self.L(2, swap(b, hl(c.lines[3], YELLOW)), FadeIn(r))
-        self.L(3, show(r, 1, 13), swap(b, VGroup(hl(r.lines[2], GREEN), hl(r.lines[5], RED), hl(r.lines[11], RED))))
-        self.L(4, swap(b, VGroup(hl(r.lines[3], BLUE), hl(r.lines[6], BLUE), hl(r.lines[9], BLUE), hl(r.lines[12], BLUE))))
-        n = chip("each copy = two read-modify-writes on a shared cache line", YELLOW, 20)
-        n.next_to(r, RIGHT, buff=0.3).align_to(r, DOWN)
-        if n.get_right()[0] > 6.9:
-            n.scale_to_fit_width(6.9 - r.get_right()[0] - 0.3).next_to(r, RIGHT, buff=0.3).align_to(r, DOWN)
-        self.L(5, FadeOut(b), FadeIn(n, shift=LEFT * 0.2))
-
-
-# ---------------------------------------------------------------- cycle
-CYC = ["struct Parent {",
-       "    std::string name;",
-       "    std::shared_ptr<Child> child;",
-       "    ~Parent() { std::printf(\"~Parent %s\\n\", name.c_str()); }",
-       "};",
-       "struct Child {",
-       "    std::string name;",
-       "    std::shared_ptr<Parent> parent;    // owns its parent: a cycle",
-       "    ~Child() { std::printf(\"~Child %s\\n\", name.c_str()); }",
-       "};",
-       "int main() {",
-       "    {",
-       "        auto p = std::make_shared<Parent>(\"p\");",
-       "        auto c = std::make_shared<Child>(\"c\");",
-       "        p->child = c;",
-       "        c->parent = p;",
-       "        // print both use_counts",
-       "    }",
-       "    std::printf(\"end of scope\\n\");",
-       "}"]
-CYC_RUN = ["$ g++ -std=c++20 -O2 -Wall -Wextra cycle.cpp -o cycle && ./cycle",
-           "p.use_count 2, c.use_count 2",
-           "end of scope"]
+        hide(p)
+        hide(q)
+        self.L(0, FadeIn(b1))
+        self.L(1)
+        self.L(2, Indicate(b1[0], color=BLUE))
+        self.L(3, FadeIn(p))
+        self.L(4, show(p, 1), show(p, 2))
+        self.L(5, FadeIn(q))
+        self.L(6, show(q, 1))
+        self.L(7, FadeIn(b2))
+        self.L(8)
+        self.L(9, Create(hl(q.lines[0], GREEN)))
 
 
 class Cycle(Sec):
     SID = "cycle"
 
     def body(self):
-        t = title("A cycle")
-        c = code(CYC, 17, head="demo/cycle.cpp (excerpt, constructors omitted)")
-        r = term(CYC_RUN, 18, head=ENV)
-        pb = box("Parent p", 2.4, 0.8, BLUE, 22)
-        cb = box("Child c", 2.4, 0.8, GREEN, 22)
-        pic = VGroup(pb, cb).arrange(DOWN, buff=1.4)
-        right = VGroup(pic, r).arrange(DOWN, buff=0.5)
-        g = VGroup(c, right).arrange(RIGHT, buff=0.4, aligned_edge=UP)
-        fit(g, t)
-        reveal(r, 1)
-        # arrows between the boxes, both ways, side by side
-        down = arrow(pb, cb, BLUE, how="down").shift(LEFT * 0.4)
-        up = arrow(cb, pb, GREEN, how="up").shift(RIGHT * 0.4)
-        lp = T("local p", 18, DIM).next_to(pb, LEFT, buff=0.3)
-        lc = T("local c", 18, DIM).next_to(cb, LEFT, buff=0.3)
+        t = title("A parent and a child")
+        p, c = box("Parent", 3.0, 1.1, BLUE, size=26), box("Child", 3.0, 1.1, GREEN, size=26)
+        r = row(p, c, buff=3.6)
+        l = part("cycle.cpp", "auto p = std::make_shared", "c->parent = p", 8)
+        cd = src(l, "cycle.cpp", 25)
+        fit(stack(r, cd, buff=0.7))
+        y = UP * 0.25
+        a1 = Arrow(p.get_right() + y, c.get_left() + y, buff=0.1, color=BLUE, stroke_width=5)
+        a2 = Arrow(c.get_left() - y, p.get_right() - y, buff=0.1, color=GREEN, stroke_width=5)
+        s1 = T("shared_ptr", 18, BLUE).next_to(a1, UP, buff=0.08)
+        s2 = T("shared_ptr", 18, GREEN).next_to(a2, DOWN, buff=0.08)
         self.add(t)
-        self.L(0, FadeIn(c, shift=UP * 0.2))
-        b = hl(VGroup(*c.lines[0:10]), BLUE)
-        self.L(1, Create(b), FadeIn(pb), FadeIn(cb))
-        self.L(2, [swap(b, hl(VGroup(*c.lines[12:16]), YELLOW)), FadeIn(lp), FadeIn(lc)],
-               [GrowArrow(down), GrowArrow(up)])
-        self.L(3, FadeIn(r), show(r, 1, 2))
-        self.L(4, swap(b, hl(c.lines[17], RED)), [FadeOut(lp), FadeOut(lc)])
-        self.L(5, show(r, 2, 3), Indicate(pb, color=RED), Indicate(cb, color=RED))
+        self.L(0)
+        self.L(1, [FadeIn(p), FadeIn(c)])
+        self.L(2, [GrowArrow(a1), FadeIn(s1)])
+        self.L(3, Indicate(c, color=GREEN))
+        self.L(4, [GrowArrow(a2), FadeIn(s2)])
+        self.L(5)
+        self.L(6)
+        self.L(7, FadeIn(cd), Create(h := hl(VGroup(*cd.lines[2:4]))))
+        self.L(8, FadeOut(h))
+        self.L(9)
 
 
-# ---------------------------------------------------------------- valgrind
-VG = ["$ valgrind --leak-check=full ./cycle 2>&1 | grep -E 'definitely lost|indirectly lost'",
-      "128 (64 direct, 64 indirect) bytes in 1 blocks are definitely lost in loss record 2 of 2",
-      "   definitely lost: 64 bytes in 1 blocks",
-      "   indirectly lost: 64 bytes in 1 blocks"]
-
-
-class CycleLeak(Sec):
-    SID = "cycle_leak"
+class Stuck(Sec):
+    SID = "stuck"
 
     def body(self):
-        t = title("valgrind sees the leak", "valgrind 3.22")
-        r = term(VG, 20, head=ENV + "  # pid prefix removed")
-        lay = VGroup(*[box(s, w, 0.8, c, 20) for s, w, c in
-                       (("header 16", 2.0, YELLOW), ("std::string 32", 3.6, BLUE), ("shared_ptr 16", 2.0, PURPLE))])
-        lay.arrange(RIGHT, buff=0)
-        layl = T("one make_shared block = 64 bytes", 20, DIM)
-        layg = VGroup(layl, lay).arrange(DOWN, buff=0.15)
-        note = chip("reference counting cannot collect cycles", RED, 22)
-        g = VGroup(r, layg, note).arrange(DOWN, buff=0.45)
-        fit(g, t, buff=0.4)
+        t = title("Nobody is destroyed")
+        pn = tm(["$ ./cycle", *out("p.use_count 2, c.use_count 2", "end of scope")], 23)
+        p, c = box("Parent", 3.0, 1.5, BLUE, size=24), box("Child", 3.0, 1.5, GREEN, size=24)
+        r = row(p, c, buff=3.0)
+        vs = VGroup(chip("p in main", BLUE, 19), chip("c in main", GREEN, 19))
+        g = stack(pn, r, buff=1.35)
+        fit(g)
+        for b, v in ((p, vs[0]), (c, vs[1])):
+            v.next_to(b, UP, buff=0.5)
+            b[1].move_to([b.get_x(), b.get_top()[1] - 0.35, 0])
+        y = UP * 0.25
+        a1 = Arrow(p.get_right() + y, c.get_left() + y, buff=0.1, color=BLUE, stroke_width=5)
+        a2 = Arrow(c.get_left() - y, p.get_right() - y, buff=0.1, color=GREEN, stroke_width=5)
+        m = [arrow(vs[0], p, BLUE, how="down"), arrow(vs[1], c, GREEN, how="down")]
+        two = [num(b, 2, dy=-0.25, size=36) for b in (p, c)]
+        one = [num(b, 1, RED, dy=-0.25, size=36) for b in (p, c)]
+        hide(pn)
         self.add(t)
-        self.L(0, FadeIn(r, shift=UP * 0.2))
-        b = hl(r.lines[1], RED)
-        self.L(1, Create(b))
-        self.L(2, FadeIn(layg, shift=UP * 0.2))
-        self.L(3, swap(b, hl(VGroup(*r.lines[2:4]), YELLOW)))
-        self.L(4, FadeIn(note, shift=UP * 0.2))
+        self.L(0, FadeIn(pn))
+        self.L(1, show(pn, 1))
+        self.L(2, show(pn, 2))
+        self.L(3)
+        self.L(4)
+        self.L(5, Create(h := hl(pn.lines[2], RED)))
+        self.L(6, FadeOut(h), [FadeIn(p), FadeIn(c)])
+        self.L(7, [FadeIn(vs[0]), GrowArrow(m[0])], [GrowArrow(a2), FadeIn(two[0])])
+        self.L(8, [FadeIn(vs[1]), GrowArrow(m[1])], [GrowArrow(a1), FadeIn(two[1])])
+        self.L(9, [FadeOut(vs), FadeOut(m[0]), FadeOut(m[1])])
+        self.L(10, [*swap(two[0], one[0]), *swap(two[1], one[1])])
 
 
-# ---------------------------------------------------------------- weak fix
-WF = ["struct Child {",
-      "    std::string name;",
-      "    std::weak_ptr<Parent> parent;      // observes, does not own",
-      "    ...",
-      "};",
-      "// in main, after linking:",
-      "if (auto pp = c->parent.lock())",
-      "    std::printf(\"child sees parent %s\\n\", pp->name.c_str());"]
-WF_RUN = ["$ g++ -std=c++20 -O2 -Wall -Wextra -DWEAK cycle.cpp -o cycle_weak && ./cycle_weak",
-          "p.use_count 1, c.use_count 2",
-          "child sees parent p",
-          "~Parent p",
-          "~Child c",
-          "end of scope",
-          "$ valgrind --leak-check=full ./cycle_weak 2>&1 | grep -E 'All heap blocks|definitely lost'",
-          "All heap blocks were freed -- no leaks are possible"]
-
-
-class WeakFix(Sec):
-    SID = "weak_fix"
+class TwoPeople(Sec):
+    SID = "two_people"
 
     def body(self):
-        t = title("Break the cycle with weak_ptr")
-        c = code(WF, 20, head="demo/cycle.cpp (-DWEAK, excerpt)")
-        r = term(WF_RUN, 18, head=ENV)
-        g = stack(c, r, buff=0.2)
-        fit(g, t)
-        reveal(r, 1)
+        t = title("After you. No, after you.")
+        rm = Rectangle(width=7.0, height=2.6, color=BLUE, fill_color=PANEL, fill_opacity=1, stroke_width=3)
+        l = tm(["$ valgrind --leak-check=full ./cycle", *[x for x in OUT[:OUT.index("+ ./cycle_weak")] if x.startswith("128 (64")]], 21, SHORT)
+        fit(stack(rm, l, buff=0.45))
+        y = rm.get_y() - 0.45
+        a, b = box("Parent", 1.9, 0.9, BLUE, size=22).move_to([-1.9, y, 0]), box("Child", 1.9, 0.9, GREEN, size=22).move_to([1.9, y, 0])
+        lt = light([0, rm.get_top()[1] - 0.5, 0])
+        s1 = T("after you", 20, BLUE).next_to(a, UP, buff=0.15)
+        s2 = T("after you", 20, GREEN).next_to(b, UP, buff=0.15)
+        hide(l)
         self.add(t)
-        self.L(0, FadeIn(c, shift=UP * 0.2))
-        b = hl(c.lines[2], PURPLE)
-        self.L(1, Create(b))
-        self.L(2, FadeIn(r), show(r, 1, 2), swap(b, hl(r.lines[1], GREEN)))
-        self.L(3, swap(b, hl(VGroup(*c.lines[6:8]), BLUE)), show(r, 2, 3))
-        self.L(4, show(r, 3, 6), swap(b, hl(VGroup(*r.lines[3:6]), GREEN)))
-        self.L(5, show(r, 6, 8), swap(b, hl(r.lines[7], GREEN)))
+        self.L(0, [FadeIn(rm), FadeIn(lt)])
+        self.L(1, [FadeIn(a), FadeIn(b)])
+        self.L(2, FadeIn(s1))
+        self.L(3, FadeIn(s2))
+        self.L(4, Indicate(lt, color=YELLOW))
+        self.L(5)
+        self.L(6)
+        self.L(7, FadeIn(l), show(l, 1))
+        self.L(8, Create(h := hl(l.lines[1], RED)))
+        self.L(9, FadeOut(h))
 
 
-# ---------------------------------------------------------------- weak api
-WA_BAD = ["if (!w.expired()) {",
-          "    auto p = w.lock();   // may be null by now",
-          "    p->use();            // another thread dropped the last owner",
-          "}"]
-WA_GOOD = ["if (auto p = w.lock()) {   // one atomic step",
-           "    p->use();              // p keeps it alive here",
-           "}"]
-
-
-class WeakApi(Sec):
-    SID = "weak_api"
+class Weak(Sec):
+    SID = "weak"
 
     def body(self):
-        t = title("Using a weak_ptr")
+        t = title("Looking in through the window")
+        rm = Rectangle(width=5.4, height=3.2, color=BLUE, fill_color=PANEL, fill_opacity=1, stroke_width=3).move_to([-1.5, 0.3, 0])
+        on, off = light([-1.5, 1.35, 0]), light([-1.5, 1.35, 0], False)
+        o = box("owner", 1.8, 0.9, GREEN, size=22).move_to([-1.5, -0.4, 0])
+        w = box("weak_ptr", 2.4, 0.9, PURPLE, size=22).move_to([4.8, 0.3, 0])
+        win = Rectangle(width=0.18, height=1.2, color=FG, fill_color=FG, fill_opacity=0.6, stroke_width=0).move_to([1.2, 0.3, 0])
+        look = DashedLine(w.get_left(), win.get_right(), color=PURPLE, stroke_width=4)
+        b1, b0 = board(1).move_to([-5.6, 0.3, 0]), board(0).move_to([-5.6, 0.3, 0])
+        n = chip("an observer, not an owner", PURPLE, 25).move_to([0, -2.05, 0])
         self.add(t)
-        bad = code(WA_BAD, 20, head="wrong (hand-written)")
-        good = code(WA_GOOD, 20, head="right (hand-written)")
-        row = VGroup(bad, good).arrange(RIGHT, buff=0.5, aligned_edge=UP)
-        r1 = chip("no operator* or ->: lock(), then test", BLUE, 20)
-        r2 = chip("lock(): increment use count only if not zero (_M_add_ref_lock_nothrow)", YELLOW, 20)
-        r3 = chip("uses: back pointers, observers, caches that must not keep entries alive", GREEN, 20)
-        g = VGroup(r1, row, r2, r3).arrange(DOWN, buff=0.35)
-        fit(g, t, buff=0.4)
-        self.L(0, 0.3)
-        self.L(1, FadeIn(r1, shift=UP * 0.2))
-        self.L(2, FadeIn(bad, shift=UP * 0.2), FadeIn(good, shift=UP * 0.2))
-        self.L(3, FadeIn(r2, shift=UP * 0.2))
-        self.L(4, FadeIn(r3, shift=UP * 0.2))
+        self.L(0, [FadeIn(rm), FadeIn(on), FadeIn(o), FadeIn(b1)])
+        self.L(1)
+        self.L(2, FadeIn(w))
+        self.L(3, [FadeIn(win), Create(look)])
+        self.L(4, Indicate(on, color=YELLOW))
+        self.L(5, Indicate(b1, color=YELLOW))
+        self.L(6, [FadeOut(o), *swap(b1[2], b0[2])], [FadeOut(on), FadeIn(off)])
+        self.L(7, up(n))
 
 
-# ---------------------------------------------------------------- shared_from_this
-SELF = ["#ifdef FIXED",
-        "struct Session : std::enable_shared_from_this<Session> {",
-        "    std::shared_ptr<Session> self() { return shared_from_this(); }",
-        "#else",
-        "struct Session {",
-        "    std::shared_ptr<Session> self() { return std::shared_ptr<Session>(this); }",
-        "#endif",
-        "    ~Session() { std::printf(\"~Session\\n\"); }",
-        "};",
-        "// main:",
-        "std::vector<std::shared_ptr<Session>> pending;",
-        "auto s = std::make_shared<Session>();",
-        "pending.push_back(s->self());"]
-SELF_RUN = ["$ g++ -std=c++20 -O1 -g -fsanitize=address self.cpp -o self && ./self   # grep'd",
-            "s.use_count 1, pending[0].use_count 1",
-            "~Session",
-            "~Session",
-            "ERROR: AddressSanitizer: attempting free on address which was not malloc()-ed",
-            "SUMMARY: AddressSanitizer: bad-free ... in operator delete(void*, unsigned long)",
-            "$ g++ -std=c++20 -O1 -g -fsanitize=address -DFIXED self.cpp -o self_fixed && ./self_fixed",
-            "s.use_count 2, pending[0].use_count 2",
-            "~Session"]
-
-
-class Self(Sec):
-    SID = "self"
+class Fix(Sec):
+    SID = "fix"
 
     def body(self):
-        t = title("A shared_ptr to this")
-        c = code(SELF, 18, head="demo/self.cpp (excerpt)")
-        r = term(SELF_RUN, 18, head=ENV + "  # shortened")
-        g = stack(c, r, buff=0.2)
-        fit(g, t)
-        reveal(r, 1)
+        t = title("The way back becomes weak")
+        p, c = box("Parent", 2.8, 0.9, BLUE, size=24), box("Child", 2.8, 0.9, GREEN, size=24)
+        r = row(p, c, buff=3.6)
+        cd = code(["std::weak_ptr<Parent> parent;      // observes, does not own"], 22, head="demo/cycle.cpp, inside Child")
+        l = out("p.use_count 1", "end of scope")
+        pn = tm(["$ ./cycle_weak"] + l, 21)
+        fit(stack(r, cd, pn, buff=0.45))
+        y = UP * 0.22
+        a1 = Arrow(p.get_right() + y, c.get_left() + y, buff=0.1, color=BLUE, stroke_width=5)
+        a2 = Arrow(c.get_left() - y, p.get_right() - y, buff=0.1, color=GREEN, stroke_width=5)
+        a3 = DashedLine(c.get_left() - y + LEFT * 0.1, p.get_right() - y + RIGHT * 0.1, color=PURPLE, stroke_width=5).add_tip(tip_length=0.25, tip_width=0.25)
+        hide(pn)
         self.add(t)
-        self.L(0, FadeIn(c, shift=UP * 0.2))
-        b = hl(VGroup(*c.lines[4:6]), RED)
-        self.L(1, Create(b))
-        self.L(2, FadeIn(r), show(r, 1, 2), swap(b, hl(r.lines[1], RED)))
-        self.L(3, show(r, 2, 6), swap(b, hl(VGroup(*r.lines[2:6]), RED)))
-        self.L(4, swap(b, hl(VGroup(*c.lines[1:3]), GREEN)))
-        self.L(5, Indicate(c.lines[1], color=GREEN))
-        self.L(6, show(r, 6, 9), swap(b, hl(VGroup(*r.lines[7:9]), GREEN)))
+        self.L(0, [FadeIn(p), FadeIn(c)])
+        self.L(1, GrowArrow(a1))
+        self.L(2, GrowArrow(a2))
+        self.L(3, FadeIn(cd), [FadeOut(a2), Create(a3)])
+        self.L(4, FadeIn(pn))
+        self.L(5, show(pn, 1, 3))
+        self.L(6, [show(pn, 3), FadeOut(a1), FadeOut(a3), p.animate.set_opacity(0.25)])
+        self.L(7, [show(pn, 4), c.animate.set_opacity(0.25)])
+        self.L(8, show(pn, 5), Create(h := hl(VGroup(*pn.lines[3:5]), GREEN)))
+        self.L(9, FadeOut(h), Create(hl(cd.lines[0], PURPLE)))
 
 
-# ---------------------------------------------------------------- parameters
-class Params(Sec):
-    SID = "params"
+class LockScene(Sec):
+    SID = "lock"
 
     def body(self):
-        t = title("Passing shared_ptr to functions")
+        t = title("Ask first: lock()")
+        l = part("cycle.cpp", "if (auto pp", "child sees", 8)
+        cd = src(l, "cycle.cpp", 23)
+        q = box("lock()", 2.6, 0.9, PURPLE, size=26)
+        y = box("a real shared_ptr", 4.4, 0.9, GREEN, size=23, sub="still there", subsize=16)
+        n = box("an empty pointer", 4.4, 0.9, RED, size=23, sub="already gone", subsize=16)
+        r = row(q, stack(y, n, buff=0.4), buff=1.8)
+        s = row(chip("lock it", PURPLE, 24), chip("check it", YELLOW, 24), chip("use it", GREEN, 24), buff=0.6)
+        fit(stack(cd, r, s, buff=0.4))
+        a1, a2 = arrow(q, y, GREEN, how="right"), arrow(q, n, RED, how="right")
         self.add(t)
-        rows = [("void use(const Widget& w);", "only uses the object: does not care about ownership", GREEN),
-                ("void keep(std::shared_ptr<Widget> w);", "may keep a copy: by value, then std::move it in", BLUE),
-                ("void maybe(const std::shared_ptr<Widget>& w);", "might copy, usually does not", YELLOW),
-                ("for (...) use_sp(sp);   // copies every time", "never in a hot loop: we measured the cost", RED)]
-        g = VGroup()
-        for sig, why, col in rows:
-            s = code([sig], 20)
-            g.add(VGroup(s, T(why, 20, col)).arrange(DOWN, buff=0.1, aligned_edge=LEFT))
-        g.arrange(DOWN, buff=0.3, aligned_edge=LEFT)
-        fit(g, t, buff=0.4)
-        self.L(0, 0.3)
-        for i in range(4):
-            self.L(i + 1, FadeIn(g[i], shift=RIGHT * 0.2))
+        self.L(0)
+        self.L(1)
+        self.L(2, FadeIn(cd))
+        self.L(3, FadeIn(q), Create(h := hl(cd.lines[0], PURPLE)))
+        self.L(4, [FadeIn(y), GrowArrow(a1)])
+        self.L(5, Indicate(y, color=GREEN))
+        self.L(6, [FadeIn(n), GrowArrow(a2)])
+        self.L(7, FadeOut(h), LaggedStart(*[up(x) for x in s], lag_ratio=0.5, run_time=2.0))
+        self.L(8)
+        self.L(9)
 
 
-# ---------------------------------------------------------------- mistakes
-class Mistakes(Sec):
-    SID = "mistakes"
+class TwoBoards(Sec):
+    SID = "two_boards"
 
     def body(self):
-        t = title("Common mistakes")
+        t = title("One room, two boards")
+        cd = code(["return std::shared_ptr<Session>(this);"], 26, head="demo/self.cpp (excerpt, the wrong way)")
+        o = box("Session", 3.2, 1.3, BLUE, size=26)
+        b1, b2 = board(1), board(1, RED)
+        r = row(b1, o, b2, buff=1.8)
+        n = chip("each side believes it is the last one out", RED, 24)
+        fit(stack(cd, r, n, buff=0.6))
         self.add(t)
-        items = [("two control blocks for one object", "make_shared and shared_from_this"),
-                 ("cycles of shared_ptr", "pick an owner; make the back edge a weak_ptr"),
-                 ("\"shared_ptr makes the object thread-safe\"", "only the counts are"),
-                 ("if (!w.expired()) w.lock()...", "lock once, then test the result"),
-                 ("shared_ptr by default", "start with unique_ptr; it converts when needed")]
-        g = VGroup()
-        for i, (a, fix) in enumerate(items):
-            row = VGroup(box(str(i + 1), 0.6, 0.6, RED, size=22), T(a, 22, FG), T("->  " + fix, 20, GREEN))
-            row[1].next_to(row[0], RIGHT, buff=0.3)
-            row[2].next_to(row[1], DOWN, buff=0.08, aligned_edge=LEFT)
-            g.add(row)
-        g.arrange(DOWN, buff=0.25, aligned_edge=LEFT)
-        fit(g, t, buff=0.4)
-        self.L(0, 0.3)
-        for i in range(5):
-            self.L(i + 1, FadeIn(g[i], shift=RIGHT * 0.2))
+        self.L(0, FadeIn(o))
+        self.L(1)
+        self.L(2)
+        self.L(3, FadeIn(cd))
+        self.L(4, FadeIn(b1))
+        self.L(5, Create(h := hl(cd.lines[0], RED)))
+        self.L(6, FadeIn(b2))
+        self.L(7, Indicate(VGroup(b1, b2), color=RED))
+        self.L(8, FadeOut(h), up(n))
+        self.L(9)
+        self.L(10)
 
 
-# ---------------------------------------------------------------- recap
+class Crash(Sec):
+    SID = "crash"
+
+    def body(self):
+        t = title("Destroyed twice")
+        i = OUT.index("s.use_count 1, pending[0].use_count 1")
+        err = OUT[i + 3].split("ERROR: ")[1].split(":")
+        p = tm(["$ ./self", *OUT[i:i + 3], "ERROR: " + err[0] + ": attempting free on address ..."], 22, SHORT)
+        j = OUT.index("s.use_count 2, pending[0].use_count 2")
+        cd = code(["struct Session : std::enable_shared_from_this<Session> {", *part("self.cpp", "return shared_from_this()")], 20, head="demo/self.cpp (excerpt, fixed)")
+        q = tm(["$ ./self_fixed", *OUT[j:j + 2]], 22)
+        fit(stack(p, cd, q, buff=0.25))
+        hide(p)
+        hide(q)
+        self.add(t)
+        self.L(0, FadeIn(p))
+        self.L(1, show(p, 1))
+        self.L(2, show(p, 2, 4))
+        self.L(3, show(p, 4), Create(h := hl(p.lines[4], RED)))
+        self.L(4)
+        self.L(5, FadeOut(h))
+        self.L(6)
+        self.L(7, FadeIn(cd), Create(h2 := hl(cd.lines[0], GREEN)))
+        self.L(8, Transform(h2, hl(cd.lines[1], GREEN)))
+        self.L(9, FadeOut(h2), [FadeIn(q), show(q, 1, 3)])
+
+
+class Threads(Sec):
+    SID = "threads"
+
+    def body(self):
+        t = title("The count is safe, the object is not")
+        a, b = box("thread 1", 2.6, 0.9, BLUE, size=22), box("thread 2", 2.6, 0.9, GREEN, size=22)
+        cb = box("the count", 3.4, 1.1, YELLOW, size=24, sub="safe", subsize=20)
+        o = box("the Widget", 3.4, 1.1, RED, size=24, sub="needs a mutex", subsize=20)
+        r = row(stack(a, b, buff=0.8), stack(cb, o, buff=0.6), buff=3.0)
+        n = chip("just looking? pass a reference", GREEN, 25)
+        fit(stack(r, n, buff=0.7))
+        a1, a2 = arrow(a, cb, how="right"), arrow(b, cb, how="right")
+        a3, a4 = arrow(a, o, RED, how="right"), arrow(b, o, RED, how="right")
+        self.add(t)
+        self.L(0)
+        self.L(1)
+        self.L(2, [FadeIn(a), FadeIn(b)], [FadeIn(cb), GrowArrow(a1), GrowArrow(a2)])
+        self.L(3, Indicate(cb, color=GREEN))
+        self.L(4, FadeIn(o))
+        self.L(5, [GrowArrow(a3), GrowArrow(a4)])
+        self.L(6)
+        self.L(7, Indicate(cb, color=YELLOW))
+        self.L(8, [FadeOut(x) for x in (a1, a2, a3, a4)])
+        self.L(9, up(n))
+        self.L(10)
+
+
 class Recap(Sec):
     SID = "recap"
 
     def body(self):
-        t = title("Recap")
-        self.add(t)
-        items = [("shared_ptr = object pointer + control block pointer (16 bytes)", BLUE),
-                 ("use count 0: object dies  ·  weak count 0: block dies", GREEN),
-                 ("make_shared: one allocation, but weak_ptrs keep the memory", YELLOW),
-                 ("atomic counts (plain while single-threaded)  ·  cycles leak: use weak_ptr", PURPLE)]
-        g = VGroup(*[chip(s, c, 22) for s, c in items]).arrange(DOWN, buff=0.3)
-        nxt = T("Next in the C++ track: writing our own owning type, UniqueFd  (cpp10)", 24, FG)
-        allg = VGroup(g, nxt).arrange(DOWN, buff=0.5)
-        fit(allg, t, buff=0.4)
-        self.L(0, 0.2)
-        for i in range(4):
-            self.L(i + 1, FadeIn(g[i], shift=UP * 0.2))
-        self.L(5, FadeIn(nxt, shift=UP * 0.2))
+        g, n = recap(self, [
+            ("the last owner out destroys the object", BLUE),
+            ("owners in a circle leak: make the way back weak", RED),
+            ("weak_ptr: lock it, check it, use it", PURPLE),
+            ("one object, one control block: make_shared", YELLOW),
+            ("start with unique_ptr", GREEN)], "Next: cpp 10, writing our own owning type")
+        self.L(0)
+        self.L(1)
+        self.L(2, up(g[0]))
+        self.L(3, up(g[1]))
+        self.L(4, up(g[2]))
+        self.L(5, up(g[3]))
+        self.L(6, up(g[4]))
+        self.L(7)
+        self.L(8, up(n))
