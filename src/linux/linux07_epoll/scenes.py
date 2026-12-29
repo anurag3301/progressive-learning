@@ -1,733 +1,537 @@
-"""linux07 scenes. Terminal text is copied from demo/out.txt (demo/run.sh on a small VPS:
-Ubuntu 24.04, kernel 6.8, gcc 13.3, glibc 2.39, strace 6.8). Panels showing part of the
-output say so. Code excerpts are from the demo files (condensed where marked)."""
+"""linux07 scenes. Terminal panels are copied from demo/out.txt (the real run of demo/run.sh on a
+small VPS: Ubuntu 24.04, kernel 6.8, gcc 13.3); shortened panels say so. The restaurant (tables,
+waiter, board, light, bell) is the picture for connections, thread, ready list, level and edge."""
 import math
+from pathlib import Path
 
 from manim import (
-    DOWN, LEFT, RIGHT, UP, Create, FadeIn, FadeOut, GrowArrow, GrowFromEdge, Indicate,
-    LaggedStart, Line, Rectangle, Transform, TransformFromCopy, VGroup, Write,
+    DOWN, LEFT, RIGHT, UP, Circle, Create, FadeIn, FadeOut, GrowFromEdge, Indicate,
+    LaggedStart, Line, Rectangle, Transform, VGroup, Write,
 )
 
 from kit import (
-    BLUE, DIM, FG, GREEN, PURPLE, RED, YELLOW, Sec, T, arrow, box, cells, chip, code, hl,
-    term, title,
+    BLUE, DIM, GREEN, PANEL, PURPLE, RED, YELLOW, Sec, T, box, chip, code, hl, term, title,
 )
 
-ENV = "bash  (small VPS: Ubuntu 24.04, kernel 6.8, gcc 13.3, glibc 2.39)"
+ENV = "bash  (small VPS: Ubuntu 24.04, kernel 6.8)"
+SHORT = ENV + "  # shortened"
 TOP, BOT = 2.55, -2.5
+OUT = Path("demo/out.txt").read_text(encoding="utf-8").splitlines()
 
 
-def fit(g, top=TOP, bottom=BOT, w=13.2):
+def fit(g, top=TOP, bottom=BOT, w=13.0):
     """Scale g to fit between the title and the subtitle zone, centred on x = 0."""
     s = min(1.0, w / g.width, (top - bottom) / g.height)
     if s < 1:
         g.scale(s)
-    g.move_to([0, top - g.height / 2, 0])
+    g.move_to([0, (top + bottom) / 2, 0])
     return g
 
 
-def c_(lines, size=19, head="example (hand-written)"):
-    return code(lines, size, head=head, language="c")
+def cmd(prefix, nth=0):
+    """The nth command of demo/out.txt that starts with prefix, plus its output."""
+    k = [i for i, l in enumerate(OUT) if l.startswith("$ " + prefix)][nth]
+    res = [OUT[k]]
+    for l in OUT[k + 1:]:
+        if l.startswith("$ ") or l.startswith("--- "):
+            break
+        res.append(l)
+    while res[-1].strip() == "":
+        res.pop()
+    return res
 
 
-def reveal(tm, upto=0):
-    for ln in tm.lines[upto:]:
-        ln.set_opacity(0)
+def tm(lines, size=22, head=ENV):
+    return term(lines, size, head=head)
 
 
-def show(tm, a, b):
-    return VGroup(*tm.lines[a:b]).animate.set_opacity(1)
+def up(m, **kw):
+    return FadeIn(m, shift=UP * 0.2, **kw)
 
 
-def swap(b, new):
-    return Transform(b, new)
+def stack(*ms, buff=0.3, **kw):
+    return VGroup(*ms).arrange(DOWN, buff=buff, **kw)
 
 
-# ---------------------------------------------------------------- intro
+def row(*ms, buff=0.5, **kw):
+    return VGroup(*ms).arrange(RIGHT, buff=buff, **kw)
+
+
+def hide(panel, start=1):
+    for l in panel.lines[start:]:
+        l.set_opacity(0)
+
+
+def show(panel, a, b=None):
+    return VGroup(*panel.lines[a:b or a + 1]).animate.set_opacity(1)
+
+
+def tables(rows, cols, r=0.3, buff=0.35):
+    """The dining room: one circle per connection."""
+    return VGroup(*[Circle(radius=r, color=DIM, fill_color=PANEL, fill_opacity=1, stroke_width=3)
+                    for _ in range(rows * cols)]).arrange_in_grid(rows, cols, buff=buff)
+
+
+def lit(t, c=YELLOW):
+    return t.animate.set_stroke(c, width=6)
+
+
 class Intro(Sec):
     SID = "intro"
 
     def body(self):
         kick = T("SYSTEMS PROGRAMMING  ·  LINUX  ·  07", 20, BLUE, weight="BOLD")
-        big = T("I/O multiplexing: select, poll, epoll", 54, weight="BOLD")
-        card = VGroup(kick, big).arrange(DOWN, buff=0.3)
-        bar = Line(LEFT * 3, RIGHT * 3, color=BLUE, stroke_width=6).next_to(card, DOWN, buff=0.3)
-        srv = box("server\n1 thread", 2.4, 1.3, GREEN, size=22)
-        clients = VGroup(*[chip(f"client {i}", RED if i == 3 else DIM, 16) for i in range(1, 7)]).arrange_in_grid(2, 3, buff=0.15)
-        net = VGroup(srv, clients).arrange(RIGHT, buff=1.2)
-        q = chip("which one is ready to read?", YELLOW, 22)
-        t1 = VGroup(*[chip(s, PURPLE, 20) for s in ("select", "poll", "epoll", "level vs edge")]).arrange(RIGHT, buff=0.25)
-        t2 = VGroup(*[chip(s, GREEN, 20) for s in ("1 thread, many pipes", "scaling test", "2 classic traps")]).arrange(RIGHT, buff=0.25)
-        env = T("small VPS  ·  kernel 6.8  ·  glibc 2.39  ·  all output is real", 20, GREEN)
-        fit(VGroup(card, bar, net, q, t1, t2, env).arrange(DOWN, buff=0.28), top=3.4)
-        lines = VGroup(*[Line(srv.get_right(), c.get_left(), color=DIM, stroke_width=2) for c in clients])
-        self.L(0, [FadeIn(kick, shift=DOWN * 0.2), Write(big, run_time=1.2)], GrowFromEdge(bar, LEFT),
-               [FadeIn(srv), FadeIn(clients), Create(lines)])
-        self.L(1, FadeIn(q, shift=UP * 0.2), Indicate(clients[2], color=RED))
-        self.L(2, LaggedStart(*[FadeIn(c, shift=UP * 0.2) for c in t1], lag_ratio=0.3, run_time=1.5))
-        self.L(3, LaggedStart(*[FadeIn(c, shift=UP * 0.2) for c in t2], lag_ratio=0.3, run_time=1.5))
-        self.L(4, FadeIn(env, shift=UP * 0.2))
+        big = T("One thread, many connections", 54, weight="BOLD")
+        bar = Line(LEFT * 3, RIGHT * 3, color=BLUE, stroke_width=6)
+        room = tables(3, 12, 0.22, 0.3)
+        w = box("waiter", 2.2, 0.9, GREEN, size=24)
+        th = box("one thread", 2.6, 0.9, GREEN, size=24)
+        pic = row(w, room, buff=1.0)
+        n = chip("epoll", PURPLE, 28)
+        fit(stack(kick, big, bar, pic, n, buff=0.42), top=3.3)
+        th.move_to(w)
+        self.L(0, [FadeIn(kick), Write(big, run_time=1.2)], [FadeIn(w), FadeIn(room)])
+        self.L(1, GrowFromEdge(bar, LEFT))
+        self.L(2, lit(room[17]))
+        self.L(3, Indicate(w, color=GREEN))
+        self.L(4)
+        self.L(5, [FadeOut(w), FadeIn(th)])
+        self.L(6, up(n))
 
 
-# ---------------------------------------------------------------- problem
-BLK_SRC = ["writer(a[1], 1000, \"slow A\");",
-           "writer(b[1], 100, \"fast B\");",
-           "char buf[64];",
-           "ssize_t n = read(a[0], buf, sizeof buf);      // blocks for about 1 s",
-           "printf(\"%7.1f ms  read A: %.*s\\n\", ms() - t0, (int)n, buf);",
-           "n = read(b[0], buf, sizeof buf);              // was ready since 0.1 s"]
-BLK_OUT = ["$ ./blocking",
-           " 1000.5 ms  read A: slow A",
-           " 1000.6 ms  read B: fast B   (it was ready at ~100 ms)"]
-
-
-class Problem(Sec):
-    SID = "problem"
+class Stuck(Sec):
+    SID = "stuck"
 
     def body(self):
-        t = title("The problem: blocking reads in a fixed order")
-        c = c_(BLK_SRC, 18, head="demo/blocking.c (excerpt)")
-        tm = term(BLK_OUT, 18, head=ENV)
-        axis = Line(LEFT * 5, RIGHT * 5, color=DIM)
-        ticks = VGroup(*[VGroup(Line(UP * 0.1, DOWN * 0.1, color=DIM), T(f"{v} ms", 14, DIM).shift(DOWN * 0.3)).move_to(
-            axis.point_from_proportion(v / 1100)).shift(DOWN * 0.15) for v in (0, 100, 1000)])
-        tl = VGroup(axis, ticks)
-        g = fit(VGroup(c, tl, tm).arrange(DOWN, buff=0.4))
-        bmark = chip("B ready", GREEN, 16).next_to(axis.point_from_proportion(100 / 1100), UP, buff=0.15)
-        amark = chip("A ready, both read", YELLOW, 16).next_to(axis.point_from_proportion(1000 / 1100), UP, buff=0.15)
-        stuck = Line(axis.point_from_proportion(100 / 1100), axis.point_from_proportion(1000 / 1100),
-                     color=RED, stroke_width=10)
-        sl = T("B waits 900 ms: we are stuck in read(A)", 18, RED).next_to(stuck, UP, buff=0.12)
-        reveal(tm, 0)
+        t = title("The waiter who gets stuck")
+        room = tables(1, 5, 0.62, 1.1)
+        w = box("waiter", 1.9, 0.7, GREEN, size=22)
+        n = chip("read(): no data yet, so the thread sleeps", RED, 24)
+        fit(stack(room, w, n, buff=0.75))
+        w.next_to(room[0], DOWN, buff=0.35)
+        zz = T("waiting...", 20, DIM).next_to(w, RIGHT, buff=0.3)
+        wave = T("hello?", 20, YELLOW).next_to(room[1], UP, buff=0.15)
         self.add(t)
-        self.L(0, FadeIn(c, shift=UP * 0.2))
-        self.L(1, Create(tl), [FadeIn(bmark), FadeIn(amark)])
-        b = hl(c.lines[3])
-        self.L(2, Create(b))
-        self.L(3, FadeIn(tm), show(tm, 0, 3), swap(b, hl(VGroup(tm.lines[1], tm.lines[2]))))
-        self.L(4, Create(stuck), FadeIn(sl))
-        self.L(5, Indicate(sl, color=RED))
-        del g
+        self.L(0, FadeIn(room))
+        self.L(1, up(w))
+        self.L(2, FadeIn(zz))
+        self.L(3, lit(room[1]), FadeIn(wave))
+        self.L(4)
+        self.L(5)
+        self.L(6)
+        self.L(7, up(n))
+        self.L(8, Indicate(wave, color=YELLOW))
 
 
-# ---------------------------------------------------------------- options
-class Options(Sec):
-    SID = "options"
+class StuckRun(Sec):
+    SID = "stuck_run"
 
     def body(self):
-        t = title("Three ways out")
-        b1 = box("a thread per fd", 4.0, 1.6, RED, size=24, sub="a stack + context switches each;\n10,000 threads hurt", subsize=16)
-        b2 = box("non-blocking busy loop", 4.0, 1.6, RED, size=24, sub="retry every fd forever;\nburns a whole CPU", subsize=16)
-        b3 = box("ask the kernel", 4.0, 1.6, GREEN, size=24, sub="which fds are ready?\nsleep until one is", subsize=16)
-        row = VGroup(b1, b2, b3).arrange(RIGHT, buff=0.35)
-        mux = chip("I/O multiplexing: the base of event loops and nginx-style servers", GREEN, 22)
-        g = fit(VGroup(row, mux).arrange(DOWN, buff=0.6))
+        t = title("Reading in a fixed order")
+        axis = Line(LEFT * 5, RIGHT * 5, color=DIM, stroke_width=3)
+        p = tm(cmd("./blocking"), 22)
+        pic = VGroup(axis)
+
+        def x(ms):
+            return axis.point_from_proportion(ms / 1100)
+        fast, slow = chip("fast one ready", GREEN, 19), chip("slow one ready", BLUE, 19)
+        fast.next_to(x(100), UP, buff=0.6)
+        slow.next_to(x(1000), UP, buff=0.6)
+        ms1, ms2 = T("0.1 s", 18, DIM).next_to(x(100), DOWN, buff=0.2), T("1 s", 18, DIM).next_to(x(1000), DOWN, buff=0.2)
+        gap = Line(x(100), x(1000), color=RED, stroke_width=12)
+        gl = T("ready, but nobody picks it up", 21, RED).next_to(gap, UP, buff=0.18)
+        pic.add(fast, slow, ms1, ms2, gap, gl)
+        fit(stack(pic, p, buff=0.8))
+        hide(p)
         self.add(t)
-        self.L(0, Indicate(t, color=BLUE, run_time=1.0))
-        self.L(1, FadeIn(b1, shift=UP * 0.2))
-        self.L(2, FadeIn(b2, shift=UP * 0.2))
-        self.L(3, FadeIn(b3, shift=UP * 0.2))
-        self.L(4, FadeIn(mux, shift=UP * 0.2), Indicate(b3, color=GREEN))
-        del g
+        self.L(0, Create(axis))
+        self.L(1, [up(fast), FadeIn(ms1)], [up(slow), FadeIn(ms2)])
+        self.L(2, FadeIn(p))
+        self.L(3, show(p, 1, 3))
+        self.L(4, Create(hl(VGroup(*p.lines[1:3]))))
+        self.L(5, Create(gap))
+        self.L(6, FadeIn(gl))
+        self.L(7)
+        self.L(8)
+        self.L(9)
 
 
-# ---------------------------------------------------------------- ready
+class WaysOut(Sec):
+    SID = "ways_out"
+
+    def body(self):
+        t = title("Three ways to look after the room")
+        a = box("a waiter per table", 4.0, 1.7, RED, size=23, sub="one thread per connection", subsize=17)
+        b = box("run around all day", 4.0, 1.7, RED, size=23, sub="ask everybody, again and again", subsize=17)
+        c = box("ask one question", 4.0, 1.7, GREEN, size=23, sub="and sleep until there's an answer", subsize=17)
+        q = T("\"Who's ready?\"", 36, YELLOW, weight="BOLD")
+        k = chip("the kernel knows", GREEN, 24)
+        fit(stack(row(a, b, c, buff=0.4), q, k, buff=0.55))
+        self.add(t)
+        self.L(0)
+        self.L(1, up(a))
+        self.L(2)
+        self.L(3, up(b))
+        self.L(4)
+        self.L(5, [a.animate.set_opacity(0.35), b.animate.set_opacity(0.35)])
+        self.L(6, up(c), FadeIn(q))
+        self.L(7)
+        self.L(8, up(k))
+
+
 class Ready(Sec):
     SID = "ready"
 
     def body(self):
         t = title("What \"ready\" means")
-        rd = box("readable", 5.6, 1.5, GREEN, size=26, sub="read() will not block:\ndata is there, or EOF (read returns 0)", subsize=17)
-        wr = box("writable", 5.6, 1.5, BLUE, size=26, sub="write() will not block:\nthere is room in the buffer", subsize=17)
-        row = VGroup(rd, wr).arrange(RIGHT, buff=0.5)
-        note = chip("ready = a promise about the next call; you still call read()/write()", YELLOW, 20)
-        m1 = box("readiness model", 4.6, 1.1, GREEN, size=22, sub="select, poll, epoll: \"you may read now\"", subsize=15)
-        m2 = box("completion model", 4.6, 1.1, PURPLE, size=22, sub="io_uring: \"the read is done\" (later)", subsize=15)
-        models = VGroup(m1, m2).arrange(RIGHT, buff=0.5)
-        g = fit(VGroup(row, note, models).arrange(DOWN, buff=0.45))
+        m = T("a read won't get stuck", 34, GREEN, weight="BOLD")
+        a = box("there is data", 4.6, 1.1, BLUE, size=25)
+        b = box("the other side hung up", 4.6, 1.1, PURPLE, size=25)
+        n = chip("you still call read yourself", YELLOW, 24)
+        fit(stack(m, row(a, b, buff=0.8), n, buff=0.75))
         self.add(t)
-        self.L(0, 0.3)
-        self.L(1, FadeIn(rd, shift=UP * 0.2))
-        self.L(2, FadeIn(wr, shift=UP * 0.2))
-        self.L(3, FadeIn(note, shift=UP * 0.2))
-        self.L(4, FadeIn(m1, shift=UP * 0.2), FadeIn(m2, shift=UP * 0.2))
-        del g
-
-
-# ---------------------------------------------------------------- select
-SEL_SRC = ["fd_set set;",
-           "FD_ZERO(&set);                       // rebuilt before every call",
-           "int maxfd = -1;",
-           "for (int i = 0; i < N; i++) {",
-           "    FD_SET(rd[i], &set);",
-           "    if (rd[i] > maxfd) maxfd = rd[i];",
-           "}",
-           "struct timeval tv = {0, 0};",
-           "int n = select(maxfd + 1, &set, NULL, NULL, &tv);   // kernel overwrites set",
-           "for (int i = 0; i < N; i++)          // scan every fd to find the ready ones",
-           "    if (FD_ISSET(rd[i], &set)) printf(\" fd %d\", rd[i]);"]
-
-
-class Select(Sec):
-    SID = "select"
-
-    def body(self):
-        t = title("select(): a bitmap of fd numbers")
-        c = c_(SEL_SRC, 18, head="demo/three_apis.c, with_select() (excerpt)")
-        before = [0, 0, 0, 1, 0, 1, 0, 1]
-        after = [0, 0, 0, 0, 0, 1, 0, 1]
-        idx = cells(list(range(8)), w=0.55, h=0.4, color=DIM, size=14)
-        bits = cells(before, w=0.55, h=0.5, color=BLUE, size=18)
-        bits2 = cells(after, w=0.55, h=0.5, color=GREEN, size=18)
-        lab = T("fd", 16, DIM)
-        lb = T("in", 16, BLUE)
-        la = T("out", 16, GREEN)
-        bm = VGroup(idx, bits, bits2).arrange(DOWN, buff=0.08)
-        lab.next_to(idx, LEFT, buff=0.15)
-        lb.next_to(bits, LEFT, buff=0.15)
-        la.next_to(bits2, LEFT, buff=0.15)
-        bmap = VGroup(bm, lab, lb, la)
-        cost = chip("kernel + program: work ~ number of fds, every call", RED, 20)
-        right = VGroup(bmap, cost).arrange(DOWN, buff=0.4)
-        g = fit(VGroup(c, right).arrange(RIGHT, buff=0.4))
-        self.add(t)
-        self.L(0, FadeIn(c, shift=UP * 0.2))
-        b = hl(VGroup(*c.lines[0:7]))
-        self.L(1, Create(b), [FadeIn(idx), FadeIn(lab), FadeIn(bits), FadeIn(lb)])
-        self.L(2, swap(b, hl(c.lines[8])))
-        self.L(3, TransformFromCopy(bits, bits2), FadeIn(la))
-        self.L(4, swap(b, hl(VGroup(c.lines[1], *c.lines[9:11]), YELLOW)))
-        self.L(5, FadeIn(cost, shift=UP * 0.2))
-        del g
-
-
-# ---------------------------------------------------------------- fdsetsize
-FDS_SRC = ["int fd = fcntl(p[0], F_DUPFD, 1100);      // a copy of the read end, numbered >= 1100",
-           "struct pollfd pfd = {.fd = fd, .events = POLLIN};",
-           "int n = poll(&pfd, 1, 0);",
-           "fd_set set;",
-           "FD_ZERO(&set);",
-           "FD_SET(fd, &set);                         // writes past the end of the 1024-bit set"]
-FDS_OUT = ["$ ./fdsetsize; echo exit status $?",
-           "FD_SETSIZE = 1024, our fd = 1100",
-           "poll() on fd 1100: returned 1, POLLIN set: 1",
-           "*** bit out of range 0 - FD_SETSIZE on fd_set ***: terminated",
-           "Aborted (core dumped)",
-           "exit status 134"]
-
-
-class FdSetSize(Sec):
-    SID = "fdsetsize"
-
-    def body(self):
-        t = title("select() and FD_SETSIZE = 1024")
-        man = T("select(2): \"an unreasonably low limit for many modern applications\n- and this limitation will not change\"", 20, YELLOW)
-        c = c_(FDS_SRC, 18, head="demo/fdsetsize.c (excerpt)")
-        tm = term(FDS_OUT, 18, head=ENV)
-        g = fit(VGroup(man, c, tm).arrange(DOWN, buff=0.3))
-        reveal(tm, 0)
-        self.add(t)
-        self.L(0, FadeIn(c, shift=UP * 0.2))
-        self.L(1, FadeIn(man))
-        b = hl(c.lines[0])
-        self.L(2, Create(b))
-        self.L(3, swap(b, hl(c.lines[2], GREEN)), FadeIn(tm), show(tm, 0, 3))
-        self.L(4, swap(b, hl(c.lines[5], RED)), show(tm, 3, 6))
-        self.L(5, swap(b, hl(tm.lines[3], RED)))
-        del g
-
-
-# ---------------------------------------------------------------- poll
-POLL_SRC = ["struct pollfd p[N];",
-            "for (int i = 0; i < N; i++)",
-            "    p[i] = (struct pollfd){.fd = rd[i], .events = POLLIN};",
-            "int n = poll(p, N, 0);               // kernel fills in p[i].revents",
-            "for (int i = 0; i < N; i++)",
-            "    if (p[i].revents & POLLIN) printf(\" fd %d\", p[i].fd);"]
+        self.L(0)
+        self.L(1, up(m))
+        self.L(2, up(a), up(b))
+        self.L(3)
+        self.L(4)
+        self.L(5)
+        self.L(6, up(n))
+        self.L(7)
+        self.L(8, Indicate(m, color=GREEN))
 
 
 class Poll(Sec):
     SID = "poll"
 
     def body(self):
-        t = title("poll(): an array instead of a bitmap")
-        c = c_(POLL_SRC, 19, head="demo/three_apis.c, with_poll() (excerpt)")
-        fields = VGroup(box("fd", 1.8, 0.8, BLUE, size=22), box("events", 2.2, 0.8, BLUE, size=22, sub="you set"),
-                        box("revents", 2.2, 0.8, GREEN, size=22, sub="kernel sets")).arrange(RIGHT, buff=0)
-        sl = T("struct pollfd", 18, DIM).next_to(fields, UP, buff=0.1)
-        arr = VGroup(*[Rectangle(width=0.35, height=0.5, color=DIM, fill_color=GREEN if i == 7 else "#1f232b",
-                                 fill_opacity=1, stroke_width=1.5) for i in range(24)]).arrange(RIGHT, buff=0)
-        al = T("every call: whole array in, every entry checked, whole array scanned", 18, RED)
-        av = VGroup(arr, al).arrange(DOWN, buff=0.15)
-        g = fit(VGroup(c, VGroup(sl, fields), av).arrange(DOWN, buff=0.4))
+        t = title("poll: check every table")
+        room = tables(4, 14, 0.2, 0.28)
+        ready = room[37]
+        a = T("kernel: checks the whole list", 22, BLUE)
+        b = T("you: check the whole list again", 22, GREEN)
+        n = chip("10,000 connections, 1 ready: 10,000 checks", RED, 23)
+        fit(stack(room, stack(a, b, buff=0.2), n, buff=0.5))
+
+        def bar(c):
+            return Line(room.get_corner(UP + LEFT) + LEFT * 0.15, room.get_corner(DOWN + LEFT) + LEFT * 0.15,
+                        color=c, stroke_width=6)
+        s, s2 = bar(BLUE), bar(GREEN)
+        far = RIGHT * (room.width + 0.3)
         self.add(t)
-        self.L(0, FadeIn(c), FadeIn(VGroup(sl, fields), shift=UP * 0.2))
-        b = hl(c.lines[2], GREEN)
-        self.L(1, Create(b))
-        self.L(2, swap(b, hl(c.lines[3])), FadeIn(arr))
-        self.L(3, swap(b, hl(VGroup(*c.lines[4:6]), YELLOW)), FadeIn(al))
-        self.L(4, Indicate(arr[7], color=GREEN, scale_factor=1.6))
-        del g
+        self.L(0)
+        self.L(1, FadeIn(room))
+        self.L(2, [FadeIn(a), FadeIn(s, run_time=0.4)], [s.animate.shift(far), lit(ready)], FadeOut(s, run_time=0.4))
+        self.L(3, [FadeIn(b), FadeIn(s2, run_time=0.4)], s2.animate.shift(far), FadeOut(s2, run_time=0.4))
+        self.L(4)
+        self.L(5)
+        self.L(6, up(n))
+        self.L(7)
+        self.L(8)
+        self.L(9)
 
 
-# ---------------------------------------------------------------- three
-THREE_OUT = ["$ ./three_apis",
-             "select: 2 ready: fd 5 fd 7",
-             "poll:   2 ready: fd 5 fd 7",
-             "epoll:  2 ready: fd 5 fd 7"]
-EPL_LOOP = ["struct epoll_event out[N];",
-            "int n = epoll_wait(ep, out, N, 0);   // returns only the ready ones",
-            "printf(\"epoll:  %d ready:\", n);",
-            "for (int i = 0; i < n; i++) printf(\" fd %d\", out[i].data.fd);"]
+def board():
+    """The kitchen board: epoll's ready list."""
+    r = Rectangle(width=2.6, height=2.5, color=GREEN, fill_color=PANEL, fill_opacity=1, stroke_width=3)
+    h = T("ready", 22, GREEN).next_to(r.get_top(), DOWN, buff=0.15)
+    return VGroup(r, h)
 
 
-class Three(Sec):
-    SID = "three"
+class Idea(Sec):
+    SID = "idea"
 
     def body(self):
-        t = title("Same question, three interfaces")
-        tm = term(THREE_OUT, 22, head=ENV)
-        c = c_(EPL_LOOP, 19, head="demo/three_apis.c, with_epoll() (excerpt)")
-        cost = chip("the difference: how much work each call costs", YELLOW, 22)
-        g = fit(VGroup(tm, cost, c).arrange(DOWN, buff=0.4))
-        reveal(tm, 1)
+        t = title("epoll: a board in the kitchen")
+        room = tables(4, 7, 0.32, 0.32)
+        bd = board()
+        g = row(room, bd, buff=2.2)
+        n = T("quiet tables cost nothing", 26, GREEN)
+        fit(stack(g, n, buff=0.5))
+        lab = T("the kernel remembers the list", 22, BLUE).next_to(bd, DOWN, buff=0.12)
+        n.next_to(room, DOWN, buff=0.4)
+        lab.set_y(n.get_y())
+        nums = [T(s, 30, YELLOW, weight="BOLD").move_to(bd[0].get_center() + DOWN * d)
+                for s, d in (("table 10", 0.0), ("table 19", 0.65))]
+        dots = VGroup(*[Circle(radius=0.08, color=RED, fill_color=RED, fill_opacity=1).move_to(c) for c in room])
         self.add(t)
-        self.L(0, FadeIn(tm))
-        self.L(1, show(tm, 1, 4))
-        self.L(2, FadeIn(cost, shift=UP * 0.2))
-        b = hl(c.lines[3], GREEN)
-        self.L(3, FadeIn(c), Create(b))
-        del g
+        self.L(0)
+        self.L(1, FadeIn(room))
+        self.L(2, FadeIn(lab))
+        self.L(3)
+        self.L(4, FadeIn(dots), up(bd))
+        self.L(5, lit(room[9]), FadeIn(nums[0]))
+        self.L(6)
+        self.L(7, Indicate(bd[1], color=GREEN))
+        self.L(8, lit(room[18]), FadeIn(nums[1]))
+        self.L(9, FadeIn(n))
 
 
-# ---------------------------------------------------------------- epoll idea
-class EpollIdea(Sec):
-    SID = "epoll_idea"
+class Calls(Sec):
+    SID = "calls"
 
     def body(self):
-        t = title("epoll: register once, wait often")
-        kern = Rectangle(width=9.0, height=3.4, color=PURPLE, stroke_width=2)
-        kl = T("epoll instance (in the kernel)   ->   you hold an fd to it", 18, PURPLE)
-        il = T("interest list", 20, BLUE)
-        rl = T("ready list", 20, GREEN)
-        ints = VGroup(*[chip(f"fd {i}", BLUE, 18) for i in range(4, 10)]).arrange_in_grid(2, 3, buff=0.15)
-        slots = VGroup(*[Rectangle(width=1.4, height=0.5, color=DIM, stroke_width=1) for _ in range(3)]).arrange(DOWN, buff=0.1)
-        lcol = VGroup(il, ints).arrange(DOWN, buff=0.2)
-        rcol = VGroup(rl, slots).arrange(DOWN, buff=0.2)
-        cols = VGroup(lcol, rcol).arrange(RIGHT, buff=1.6)
-        inside = VGroup(kl, cols).arrange(DOWN, buff=0.3)
-        kern.surround(inside, buff=0.3)
-        ctl = chip("epoll_ctl(ADD) once per fd", BLUE, 18)
-        wt = chip("epoll_wait: take from the ready list, or sleep", GREEN, 18)
-        cost = chip("cost of a wait ~ number READY, not number watched", YELLOW, 20)
-        g = fit(VGroup(VGroup(kern, inside), VGroup(ctl, wt).arrange(RIGHT, buff=0.4), cost).arrange(DOWN, buff=0.35))
-        ready = chip("fd 7", GREEN, 18).move_to(slots[0])
+        t = title("Three calls")
+        l = ["int ep = epoll_create1(EPOLL_CLOEXEC);",
+             "epoll_ctl(ep, EPOLL_CTL_ADD, p[0], &ev);",
+             "int n = epoll_wait(ep, evs, 8, -1);"]
+        c = code(l, 25, head="demo/epoll_pipes.c  # shortened", language="c")
+        s = row(chip("make the board", BLUE, 23), chip("add a button", YELLOW, 23), chip("sleep, get a list", GREEN, 23), buff=0.8)
+        fit(stack(c, s, buff=0.9))
         self.add(t)
-        self.L(0, Indicate(t, color=PURPLE, run_time=1.0))
-        self.L(1, Create(kern), FadeIn(kl))
-        self.L(2, FadeIn(il), FadeIn(rl), FadeIn(slots))
-        self.L(3, FadeIn(ctl), LaggedStart(*[FadeIn(x, shift=DOWN * 0.2) for x in ints], lag_ratio=0.15, run_time=1.5),
-               TransformFromCopy(ints[3], ready))
-        self.L(4, FadeIn(wt), Indicate(ready, color=GREEN))
-        self.L(5, FadeIn(cost, shift=UP * 0.2))
-        del g
+        self.L(0, FadeIn(c))
+        self.L(1, Create(h := hl(c.lines[0], BLUE)), up(s[0]))
+        self.L(2)
+        self.L(3, Transform(h, hl(c.lines[1])), up(s[1]))
+        self.L(4)
+        self.L(5, Transform(h, hl(c.lines[2], GREEN)))
+        self.L(6, up(s[2]))
+        self.L(7, FadeOut(h))
+        self.L(8)
 
 
-# ---------------------------------------------------------------- epoll api
-API = ["int epoll_create1(int flags);                 // EPOLL_CLOEXEC",
-       "int epoll_ctl(int epfd, int op, int fd, struct epoll_event *ev);",
-       "                                              // op: EPOLL_CTL_ADD / _MOD / _DEL",
-       "struct epoll_event {",
-       "    uint32_t     events;    // EPOLLIN, EPOLLOUT, EPOLLET, ...",
-       "    epoll_data_t data;      // union: void *ptr; int fd; uint32_t u32; uint64_t u64",
-       "};",
-       "int epoll_wait(int epfd, struct epoll_event *evs, int maxevents, int timeout);",
-       "                                              // timeout in ms, -1 = forever",
-       "                                              // returns how many evs[] it filled"]
-
-
-class EpollApi(Sec):
-    SID = "epoll_api"
+class Loop(Sec):
+    SID = "loop"
 
     def body(self):
-        t = title("The epoll API: three system calls")
-        c = c_(API, 20, head="<sys/epoll.h>, simplified (see epoll_ctl(2), epoll_wait(2))")
-        g = fit(c)
-        self.add(t)
-        self.L(0, FadeIn(c, shift=UP * 0.2))
-        b = hl(c.lines[0])
-        self.L(1, Create(b))
-        self.L(2, swap(b, hl(VGroup(*c.lines[1:5]))))
-        self.L(3, swap(b, hl(c.lines[5], GREEN)))
-        self.L(4, swap(b, hl(VGroup(*c.lines[7:9]))))
-        self.L(5, swap(b, hl(c.lines[9], GREEN)))
-        del g
-
-
-# ---------------------------------------------------------------- pipes code
-PIPES_SRC = ["for (int i = 0; i < NPIPES; i++) {",
-             "    int p[2];",
-             "    if (pipe(p) < 0) return 1;",
-             "    if (fork() == 0) { close(p[0]); child(i, p[1]); }   // condensed",
-             "    close(p[1]);                // keep only the read end in the parent",
-             "    struct epoll_event ev = {.events = EPOLLIN, .data.fd = p[0]};",
-             "    epoll_ctl(ep, EPOLL_CTL_ADD, p[0], &ev);",
-             "}",
-             "while (open > 0) {",
-             "    int n = epoll_wait(ep, evs, 8, -1);           // sleep until something is ready",
+        t = title("The event loop")
+        l = ["while (open > 0) {",
+             "    int n = epoll_wait(ep, evs, 8, -1);   // sleep here",
              "    for (int j = 0; j < n; j++) {",
              "        ssize_t r = read(evs[j].data.fd, buf, sizeof buf);",
-             "        if (r > 0) printf(...);                   // a message   (condensed)",
-             "        else { epoll_ctl(ep, EPOLL_CTL_DEL, fd, NULL); close(fd); open--; }",
+             "        if (r > 0) print_message(buf, r);",
+             "        else       remove_pipe(evs[j].data.fd);",
              "    }",
              "}"]
+        c = code(l, 23, head="demo/epoll_pipes.c  # simplified", language="c")
+        fit(c)
+        self.add(t)
+        self.L(0, FadeIn(c))
+        self.L(1)
+        self.L(2, Create(h := hl(c.lines[1], GREEN)))
+        self.L(3)
+        self.L(4, Transform(h, hl(c.lines[2])))
+        self.L(5, Transform(h, hl(c.lines[3])))
+        self.L(6, Transform(h, hl(c.lines[4], BLUE)))
+        self.L(7, Transform(h, hl(c.lines[5], RED)))
+        self.L(8, Transform(h, hl(c.lines[1], GREEN)))
+        self.L(9, FadeOut(h))
 
 
-class PipesCode(Sec):
-    SID = "pipes_code"
+class LoopRun(Sec):
+    SID = "loop_run"
 
     def body(self):
-        t = title("One thread, many pipes")
-        c = c_(PIPES_SRC, 18, head="demo/epoll_pipes.c, main() (excerpt, condensed)")
-        g = fit(c)
+        t = title("One thread, four pipes")
+        o = cmd("./epoll_pipes")
+        l = [o[0]] + [x for x in o if " IN " in x][:6] + ["..."]
+        p = tm(l, 23, SHORT)
+        n = chip("one thread, asleep between the messages", GREEN, 24)
+        fit(stack(p, n, buff=0.5))
+        hide(p)
         self.add(t)
-        self.L(0, FadeIn(c, shift=UP * 0.2))
-        b = hl(VGroup(*c.lines[0:4]))
-        self.L(1, Create(b))
-        self.L(2, swap(b, hl(VGroup(*c.lines[4:7]))))
-        self.L(3, swap(b, hl(c.lines[9], GREEN)))
-        self.L(4, swap(b, hl(VGroup(*c.lines[11:13]), YELLOW)))
-        self.L(5, swap(b, hl(c.lines[13], RED)))
-        del g
-
-
-# ---------------------------------------------------------------- pipes run
-RUN_OUT = ["$ ./epoll_pipes   # shortened: the fdinfo lines are on the next slide",
-           "  10.3 ms  fd 4  IN      msg 0 from child 0",
-           "  35.3 ms  fd 5  IN      msg 0 from child 1",
-           "  60.3 ms  fd 6  IN      msg 0 from child 2",
-           "  85.3 ms  fd 7  IN      msg 0 from child 3",
-           " 110.3 ms  fd 4  IN      msg 1 from child 0",
-           " 135.2 ms  fd 5  IN      msg 1 from child 1",
-           " 160.4 ms  fd 6  IN      msg 1 from child 2",
-           " 185.2 ms  fd 7  IN      msg 1 from child 3",
-           " 210.2 ms  fd 4  IN      msg 2 from child 0",
-           " 210.4 ms  fd 4  HUP     EOF, removed",
-           " 235.2 ms  fd 5  IN      msg 2 from child 1",
-           " 235.3 ms  fd 5  HUP     EOF, removed",
-           " 260.2 ms  fd 6  IN      msg 2 from child 2",
-           " 260.3 ms  fd 6  HUP     EOF, removed",
-           " 285.2 ms  fd 7  IN      msg 2 from child 3",
-           " 285.4 ms  fd 7  HUP     EOF, removed",
-           "16 epoll_wait calls, 1 thread, 4 pipes"]
-
-
-class PipesRun(Sec):
-    SID = "pipes_run"
-
-    def body(self):
-        t = title("The event loop at work")
-        tm = term(RUN_OUT, 16, head=ENV)
-        g = fit(tm)
-        reveal(tm, 1)
-        self.add(t)
-        self.L(0, FadeIn(tm), show(tm, 1, 5))
-        self.L(1, show(tm, 5, 9))
-        b = hl(VGroup(tm.lines[9], tm.lines[10]), RED)
-        self.L(2, show(tm, 9, 17), Create(b))
-        self.L(3, swap(b, hl(tm.lines[10], YELLOW)))
-        self.L(4, show(tm, 17, 18), swap(b, hl(tm.lines[17], GREEN)))
-        self.L(5, FadeOut(b))
-        del g
-
-
-# ---------------------------------------------------------------- inspect
-INS_OUT = ["$ ./epoll_pipes   # first lines",
-           "epoll fd 3 watches (from /proc/self/fdinfo):",
-           "  tfd:        4 events:       19 data:                4  pos:0 ino:28446a sdev:e",
-           "  tfd:        7 events:       19 data:                7  pos:0 ino:28446d sdev:e",
-           "  tfd:        5 events:       19 data:                5  pos:0 ino:28446b sdev:e",
-           "  tfd:        6 events:       19 data:                6  pos:0 ino:28446c sdev:e",
-           "$ strace -e trace=epoll_create1,epoll_ctl,epoll_wait,epoll_pwait ./epoll_pipes 2>&1 >/dev/null | head -8",
-           "epoll_create1(EPOLL_CLOEXEC)            = 3",
-           "epoll_ctl(3, EPOLL_CTL_ADD, 4, {events=EPOLLIN, data={u32=4, u64=4}}) = 0",
-           "epoll_ctl(3, EPOLL_CTL_ADD, 5, {events=EPOLLIN, data={u32=5, u64=5}}) = 0",
-           "epoll_ctl(3, EPOLL_CTL_ADD, 6, {events=EPOLLIN, data={u32=6, u64=6}}) = 0",
-           "epoll_ctl(3, EPOLL_CTL_ADD, 7, {events=EPOLLIN, data={u32=7, u64=7}}) = 0",
-           "epoll_wait(3, [{events=EPOLLIN, data={u32=4, u64=4}}], 8, -1) = 1",
-           "epoll_wait(3, [{events=EPOLLIN, data={u32=5, u64=5}}], 8, -1) = 1",
-           "epoll_wait(3, [{events=EPOLLIN, data={u32=6, u64=6}}], 8, -1) = 1"]
-
-
-class Inspect(Sec):
-    SID = "inspect"
-
-    def body(self):
-        t = title("Looking inside: fdinfo and strace")
-        tm = term(INS_OUT, 16, head=ENV)
-        hx = chip("0x19 = EPOLLIN (0x1) | EPOLLERR (0x8) | EPOLLHUP (0x10)", YELLOW, 18)
-        g = fit(VGroup(tm, hx).arrange(DOWN, buff=0.25))
-        reveal(tm, 0)
-        self.add(t)
-        self.L(0, 0.3)
-        self.L(1, FadeIn(tm), show(tm, 0, 6))
-        b = hl(VGroup(*tm.lines[2:6]))
-        self.L(2, Create(b), FadeIn(hx))
-        self.L(3, show(tm, 6, 15), swap(b, hl(VGroup(*tm.lines[7:12]))))
-        self.L(4, swap(b, hl(VGroup(*tm.lines[12:15]), GREEN)))
-        self.L(5, Indicate(VGroup(*tm.lines[12:15]), color=GREEN))
-        del g
-
-
-# ---------------------------------------------------------------- lt vs et
-class LtEt(Sec):
-    SID = "lt_et"
-
-    def body(self):
-        t = title("Level-triggered vs edge-triggered")
-        w = 9.0
-
-        def lane(name, col, marks):
-            lab = T(name, 22, col).set_width(2.6) if T(name, 22).width > 2.6 else T(name, 22, col)
-            base = Line(LEFT * w / 2, RIGHT * w / 2, color=DIM)
-            sig = VGroup(Line(LEFT * w / 2, LEFT * 3.5, color=YELLOW, stroke_width=4),
-                         Line(LEFT * 3.5, LEFT * 3.5 + UP * 0.6, color=YELLOW, stroke_width=4),
-                         Line(LEFT * 3.5 + UP * 0.6, RIGHT * 2.0 + UP * 0.6, color=YELLOW, stroke_width=4),
-                         Line(RIGHT * 2.0 + UP * 0.6, RIGHT * 2.0, color=YELLOW, stroke_width=4),
-                         Line(RIGHT * 2.0, RIGHT * w / 2, color=YELLOW, stroke_width=4))
-            ticks = VGroup(*[Line(UP * 0.9, UP * 1.3, color=col, stroke_width=6).shift(RIGHT * x) for x in marks])
-            g = VGroup(base, sig, ticks)
-            lab.next_to(g, LEFT, buff=0.3)
-            return VGroup(lab, g)
-        lvl = lane("level", GREEN, [-3.3, -1.5, 0.3, 1.8])
-        edg = lane("edge", BLUE, [-3.3])
-        leg = T("yellow: data in the pipe   ·   ticks: epoll_wait reports the fd", 18, DIM)
-        elec = chip("electronics: a level lasts, an edge is the moment it changes", PURPLE, 20)
-        man = chip("epoll(7): write 2 kB, read 1 kB, wait again -> ET may hang", RED, 20)
-        g = fit(VGroup(lvl, edg, leg, elec, man).arrange(DOWN, buff=0.35))
-        self.add(t)
-        self.L(0, FadeIn(leg))
-        self.L(1, FadeIn(lvl[0]), Create(lvl[1][:2]), LaggedStart(*[FadeIn(x) for x in lvl[1][2]], lag_ratio=0.3, run_time=1.2))
-        self.L(2, FadeIn(edg[0]), Create(edg[1][:2]), FadeIn(edg[1][2]))
-        self.L(3, FadeIn(elec, shift=UP * 0.2))
-        self.L(4, FadeIn(man, shift=UP * 0.2))
-        del g
-
-
-# ---------------------------------------------------------------- lt et run
-LTE_SRC = ["write(p[1], \"0123456789\", 10);",
-           "for (int i = 1; i <= 4; i++) {",
-           "    if (epoll_wait(ep, &out, 1, 100) == 0) { /* timeout: print FIONREAD */ break; }",
-           "    do {",
-           "        n = read(p[0], buf, sizeof buf);          // char buf[4]",
-           "    } while (drain && n > 0);                     // drain: read until EAGAIN",
-           "}"]
-LTE_OUT = ["$ ./lt_et",
-           "level-triggered (default):",
-           "  wait 1: ready, read \"0123\"",
-           "  wait 2: ready, read \"4567\"",
-           "  wait 3: ready, read \"89\"",
-           "  wait 4: timeout, 0 bytes still in the pipe",
-           "edge-triggered (EPOLLET), one read per wakeup:",
-           "  wait 1: ready, read \"0123\"",
-           "  wait 2: timeout, 6 bytes still in the pipe",
-           "edge-triggered, non-blocking, read until EAGAIN:",
-           "  wait 1: ready, read \"0123\" \"4567\" \"89\" EAGAIN",
-           "  wait 2: timeout, 0 bytes still in the pipe"]
-
-
-class LtEtRun(Sec):
-    SID = "lt_et_run"
-
-    def body(self):
-        t = title("10 bytes, at most 4 per wakeup")
-        c = c_(LTE_SRC, 17, head="demo/lt_et.c, run() (excerpt, condensed)")
-        tm = term(LTE_OUT, 17, head=ENV)
-        hang = chip("client waits for a reply, server waits for data", RED, 18)
-        g = fit(VGroup(c, tm, hang).arrange(DOWN, buff=0.25))
-        reveal(tm, 0)
-        self.add(t)
-        self.L(0, FadeIn(c), FadeIn(tm), show(tm, 0, 1))
-        self.L(1, show(tm, 1, 6))
-        b = hl(VGroup(*tm.lines[6:9]), RED)
-        self.L(2, show(tm, 6, 9), Create(b))
-        self.L(3, swap(b, hl(tm.lines[8], RED)))
-        self.L(4, FadeIn(hang))
-        self.L(5, Indicate(hang, color=RED, run_time=1.0))
-        del g
-
-
-# ---------------------------------------------------------------- et right
-class EtRight(Sec):
-    SID = "et_right"
-
-    def body(self):
-        t = title("Edge-triggered, done right")
-        rec = VGroup(chip("1. pipe2(p, O_NONBLOCK) / fcntl O_NONBLOCK", BLUE, 20),
-                     chip("2. on every event: read until EAGAIN", BLUE, 20)).arrange(DOWN, buff=0.15, aligned_edge=LEFT)
-        tm = term(["$ ./lt_et   # last lines",
-                   "edge-triggered, non-blocking, read until EAGAIN:",
-                   "  wait 1: ready, read \"0123\" \"4567\" \"89\" EAGAIN",
-                   "  wait 2: timeout, 0 bytes still in the pipe"], 19, head=ENV)
-        nb = chip("blocking fd: the read after the last byte would freeze the loop", RED, 18)
-        stv = chip("busy fd can starve others: keep a ready list, serve round robin", YELLOW, 18)
-        adv = chip("ET saves wakeups; LT is simpler. When in doubt: level-triggered", GREEN, 20)
-        g = fit(VGroup(rec, tm, nb, stv, adv).arrange(DOWN, buff=0.3))
-        reveal(tm, 1)
-        self.add(t)
-        self.L(0, FadeIn(rec[0], shift=UP * 0.2))
-        self.L(1, FadeIn(rec[1], shift=UP * 0.2))
-        self.L(2, FadeIn(tm), show(tm, 1, 4))
-        self.L(3, FadeIn(nb, shift=UP * 0.2))
-        self.L(4, FadeIn(stv, shift=UP * 0.2))
-        self.L(5, FadeIn(adv, shift=UP * 0.2))
-        del g
-
-
-# ---------------------------------------------------------------- threads
-class Threads(Sec):
-    SID = "threads"
-
-    def body(self):
-        t = title("Many threads, one epoll instance")
-        b1 = box("EPOLLONESHOT", 4.0, 1.8, BLUE, size=22, sub="one event, then disabled\nre-arm with EPOLL_CTL_MOD\nno two threads on one fd", subsize=15)
-        b2 = box("edge-triggered + many waiters", 4.0, 1.8, GREEN, size=20, sub="an ET event wakes\njust one waiting thread\n(epoll(7))", subsize=15)
-        b3 = box("EPOLLEXCLUSIVE (4.5+)", 4.0, 1.8, PURPLE, size=22, sub="one fd in many instances\n(a listening socket per worker):\nnot every instance is woken", subsize=15)
-        row = VGroup(b1, b2, b3).arrange(RIGHT, buff=0.3)
-        herd = chip("avoid the thundering herd: 100 threads woken for 1 event", YELLOW, 20)
-        g = fit(VGroup(row, herd).arrange(DOWN, buff=0.5))
-        self.add(t)
-        self.L(0, Indicate(t, color=BLUE, run_time=1.0))
-        self.L(1, FadeIn(b1, shift=UP * 0.2))
-        self.L(2, FadeIn(b2, shift=UP * 0.2), FadeIn(herd))
-        self.L(3, FadeIn(b3, shift=UP * 0.2))
-        self.L(4, Indicate(b3[1][1], color=PURPLE))
-        del g
-
-
-# ---------------------------------------------------------------- dup gotcha
-DUP_OUT = ["$ ./dup_gotcha",
-           "registered fd 3, dup'ed it to fd 6, closed fd 3",
-           "epoll_wait: 1 event(s), for fd 3 (already closed!)",
-           "EPOLL_CTL_DEL fd 3: -1 (Bad file descriptor)",
-           "after closing fd 6 too: 0 event(s)"]
-
-
-class DupGotcha(Sec):
-    SID = "dup_gotcha"
-
-    def body(self):
-        t = title("The close/dup trap")
-        f3 = box("fd 3", 1.6, 0.8, BLUE, size=22)
-        f6 = box("fd 6 (dup)", 2.2, 0.8, BLUE, size=22)
-        fds = VGroup(f3, f6).arrange(DOWN, buff=0.5)
-        ofd = box("open file description", 3.8, 1.0, YELLOW, size=22, sub="pipe read end", subsize=15)
-        ep = box("epoll interest entry", 3.6, 1.0, PURPLE, size=22, sub="key: fd 3 + this description", subsize=15)
-        dia = VGroup(fds, ofd, ep).arrange(RIGHT, buff=1.0)
-        tm = term(DUP_OUT, 18, head=ENV)
-        fix = chip("fix: EPOLL_CTL_DEL before close(); fork() duplicates fds too", GREEN, 20)
-        g = fit(VGroup(dia, tm, fix).arrange(DOWN, buff=0.4))
-        a3, a6 = arrow(f3, ofd), arrow(f6, ofd)
-        ae = arrow(ep, ofd, color=PURPLE)
-        x3 = VGroup(Line(f3.get_corner(UP + LEFT), f3.get_corner(DOWN + RIGHT), color=RED, stroke_width=5),
-                    Line(f3.get_corner(DOWN + LEFT), f3.get_corner(UP + RIGHT), color=RED, stroke_width=5))
-        reveal(tm, 0)
-        self.add(t)
-        self.L(0, Indicate(t, color=RED, run_time=1.0))
-        self.L(1, FadeIn(ofd), FadeIn(ep), GrowArrow(ae))
-        self.L(2, [FadeIn(f3), GrowArrow(a3)], [FadeIn(f6), GrowArrow(a6)], [Create(x3), FadeOut(a3)])
-        self.L(3, FadeIn(tm), show(tm, 0, 3))
-        b = hl(tm.lines[3], RED)
-        self.L(4, show(tm, 3, 4), Create(b))
-        self.L(5, show(tm, 4, 5), swap(b, hl(tm.lines[4], GREEN)), FadeIn(fix, shift=UP * 0.2))
-        del g
-
-
-# ---------------------------------------------------------------- scale
-SC_OUT = ["$ ./scale",
-          "     N    poll us/call  epoll_wait us/call  epoll_ctl ADD us",
-          "    10            1.23                0.79                17",
-          "   100            5.45                0.82               156",
-          "  1000           66.66                0.73              1618",
-          " 10000          613.04                0.65             14832",
-          "$ cat /proc/sys/fs/epoll/max_user_watches",
-          "132763"]
-POLL_US = [1.23, 5.45, 66.66, 613.04]
-EP_US = [0.79, 0.82, 0.73, 0.65]
+        self.L(0, FadeIn(p))
+        self.L(1, show(p, 1))
+        self.L(2, show(p, 2, 5))
+        self.L(3)
+        self.L(4, show(p, 5, 8))
+        self.L(5)
+        self.L(6)
+        self.L(7)
+        self.L(8, up(n))
 
 
 class Scale(Sec):
     SID = "scale"
 
     def body(self):
-        t = title("Scaling: N watched pipes, 1 ready (small VPS)")
-        tm = term(SC_OUT, 17, head=ENV)
+        t = title("Many quiet pipes, one with data")
+        rows = [l.split() for l in cmd("./scale")[2:]]
+        x0, step = -3.9, 2.6
 
-        def h(v):                                   # log scale: 0.1 us .. 1000 us
-            return 0.45 * (math.log10(v) + 1)
-        groups = VGroup()
-        for n, pv, ev in zip((10, 100, 1000, 10000), POLL_US, EP_US):
-            rp = Rectangle(width=0.45, height=h(pv), color=RED, fill_color=RED, fill_opacity=0.8)
-            re_ = Rectangle(width=0.45, height=h(ev), color=GREEN, fill_color=GREEN, fill_opacity=0.8)
-            pair = VGroup(rp, re_).arrange(RIGHT, buff=0.05, aligned_edge=DOWN)
-            lab = T(f"N={n}", 15, DIM).next_to(pair, DOWN, buff=0.1)
-            groups.add(VGroup(pair, lab))
-        groups.arrange(RIGHT, buff=0.4, aligned_edge=DOWN)
-        leg = VGroup(T("poll", 16, RED), T("epoll_wait", 16, GREEN), T("us per call, log scale", 14, DIM)).arrange(RIGHT, buff=0.3)
-        chart = VGroup(groups, leg).arrange(DOWN, buff=0.2)
-        g = fit(VGroup(tm, chart).arrange(RIGHT, buff=0.5))
-        reveal(tm, 0)
+        def h(v):                                       # log scale, 0.1 us at the base
+            return 0.85 * (math.log10(v) + 1)
+        base = Line([x0 - 1.2, -1.5, 0], [x0 + 3 * step + 1.2, -1.5, 0], color=DIM, stroke_width=2)
+        polls, eps, ns, pv, ev = [], [], VGroup(), [], []
+        for i, (n, a, b, _) in enumerate(rows):
+            x = x0 + i * step
+            for v, c, dx, bars, vals in ((a, RED, -0.42, polls, pv), (b, GREEN, 0.42, eps, ev)):
+                r = Rectangle(width=0.7, height=h(float(v)), color=c, fill_color=c, fill_opacity=0.6, stroke_width=0)
+                r.move_to([x + dx, -1.5 + r.height / 2, 0])
+                bars.append(r)
+                vals.append(T(f"{float(v):.1f}" if float(v) < 10 else f"{float(v):.0f}", 19, c).next_to(r, UP, buff=0.1))
+            ns.add(T(f"{int(n):,} pipes", 19, DIM).move_to([x, -1.8, 0]))
+        leg = row(T("poll", 24, RED), T("epoll_wait", 24, GREEN), T("microseconds per call, log scale", 18, DIM), buff=0.6)
+        leg.move_to([0, -2.3, 0])
+
+        def bars(i):
+            return [GrowFromEdge(polls[i], DOWN), FadeIn(pv[i])]
+
+        def ebars(i):
+            return [GrowFromEdge(eps[i], DOWN), FadeIn(ev[i])]
         self.add(t)
-        self.L(0, FadeIn(tm), show(tm, 0, 2))
-        self.L(1, FadeIn(leg))
-        self.L(2, show(tm, 2, 6), LaggedStart(*[GrowFromEdge(gr[0][0], DOWN) for gr in groups], lag_ratio=0.3, run_time=1.5),
-               FadeIn(VGroup(*[gr[1] for gr in groups])))
-        b = hl(VGroup(*[ln for ln in tm.lines[2:6]]), GREEN)
-        self.L(3, LaggedStart(*[GrowFromEdge(gr[0][1], DOWN) for gr in groups], lag_ratio=0.3, run_time=1.5))
-        self.L(4, Create(b))
-        self.L(5, show(tm, 6, 8), swap(b, hl(tm.lines[7], YELLOW)))
-        del g
+        self.L(0, Create(base))
+        self.L(1, FadeIn(ns), FadeIn(leg))
+        self.L(2, bars(0) + ebars(0))
+        self.L(3, bars(1), bars(2))
+        self.L(4, bars(3))
+        self.L(5)
+        self.L(6)
+        self.L(7, ebars(1) + ebars(2) + ebars(3))
+        self.L(8, LaggedStart(*[Indicate(e, color=GREEN) for e in eps], lag_ratio=0.2, run_time=1.5))
+        self.L(9)
 
 
-# ---------------------------------------------------------------- choose
+def signal(y, w=9.0):
+    """Data in the pipe over time: a step up when it arrives."""
+    a, b = -3.2, 3.6
+    return VGroup(Line([-w / 2, y, 0], [a, y, 0], color=YELLOW, stroke_width=5),
+                  Line([a, y, 0], [a, y + 0.7, 0], color=YELLOW, stroke_width=5),
+                  Line([a, y + 0.7, 0], [b, y + 0.7, 0], color=YELLOW, stroke_width=5),
+                  Line([b, y + 0.7, 0], [b, y, 0], color=YELLOW, stroke_width=5),
+                  Line([b, y, 0], [w / 2, y, 0], color=YELLOW, stroke_width=5))
+
+
+def marks(xs, y, c):
+    return VGroup(*[Circle(radius=0.16, color=c, fill_color=c, fill_opacity=0.9).move_to([x, y, 0]) for x in xs])
+
+
+class Level(Sec):
+    SID = "level"
+
+    def body(self):
+        t = title("The light")
+        s = signal(0.2)
+        sl = T("the guest still wants something", 20, YELLOW).move_to([0.2, 0.55, 0])
+        m = marks([-2.9, -0.8, 1.3], 1.5, GREEN)
+        ml = T("told again and again", 21, GREEN).move_to([-0.8, 2.05, 0])
+        n = chip("level-triggered (the default)", GREEN, 26).move_to([0, -1.5, 0])
+        self.add(t)
+        self.L(0)
+        self.L(1)
+        self.L(2)
+        self.L(3, LaggedStart(*[Create(x) for x in s], lag_ratio=0.8, run_time=2.0), FadeIn(sl))
+        self.L(4, FadeIn(m[0]))
+        self.L(5, FadeIn(m[1]))
+        self.L(6, FadeIn(m[2]))
+        self.L(7, up(n))
+        self.L(8, FadeIn(ml))
+
+
+class Edge(Sec):
+    SID = "edge"
+
+    def body(self):
+        t = title("The bell")
+        s = signal(0.2)
+        sl = T("the guest still wants something", 20, YELLOW).move_to([0.2, 0.55, 0])
+        m = marks([-3.2], 1.5, BLUE)
+        ml = T("told once", 21, BLUE).next_to(m, RIGHT, buff=0.25)
+        n = chip("edge-triggered (EPOLLET)", BLUE, 26).move_to([0, -1.5, 0])
+        self.add(t)
+        self.L(0, FadeIn(s[0]))
+        self.L(1, Create(s[1]))
+        self.L(2, FadeIn(m, run_time=0.6))
+        self.L(3, Create(s[2]), FadeIn(sl))
+        self.L(4, up(n))
+        self.L(5, FadeIn(ml))
+        self.L(6)
+        self.L(7)
+        self.L(8)
+
+
+class Hang(Sec):
+    SID = "hang"
+
+    def body(self):
+        t = title("Ten bytes, four at a time")
+        o = cmd("./lt_et")
+        i = next(k for k, l in enumerate(o) if "one read per wakeup" in l)
+        l = o[:i + 3]
+        p = tm(l, 21, SHORT)
+        c, s = box("client", 2.4, 0.8, BLUE, size=22), box("server", 2.4, 0.8, GREEN, size=22)
+        w = T("each waits for the other", 22, RED)
+        r = row(c, w, s, buff=0.7)
+        fit(stack(p, r, buff=0.4))
+        hide(p)
+        self.add(t)
+        self.L(0, FadeIn(p))
+        self.L(1, show(p, 1, 3))
+        self.L(2, show(p, 3, i))
+        self.L(3, show(p, i))
+        self.L(4, show(p, i + 1))
+        self.L(5, show(p, i + 2))
+        self.L(6)
+        self.L(7, Create(hl(p.lines[i + 2], RED)))
+        self.L(8)
+        self.L(9)
+        self.L(10, [FadeIn(c), FadeIn(s)])
+        self.L(11, FadeIn(w))
+
+
+class Drain(Sec):
+    SID = "drain"
+
+    def body(self):
+        t = title("When the bell rings, take everything")
+        o = cmd("./lt_et")
+        i = next(k for k, l in enumerate(o) if "until EAGAIN" in l)
+        p = tm([o[0]] + o[i:], 22, SHORT)
+        a = chip("1. switch to non-blocking", BLUE, 24)
+        b = chip("2. read until nothing is left", BLUE, 24)
+        n = chip("not sure? take the light: level-triggered", GREEN, 24)
+        fit(stack(row(a, b, buff=0.6), p, n, buff=0.55))
+        hide(p)
+        self.add(t)
+        self.L(0)
+        self.L(1, up(b))
+        self.L(2)
+        self.L(3, up(a))
+        self.L(4, FadeIn(p), show(p, 1))
+        self.L(5)
+        self.L(6, show(p, 2), Create(hl(p.lines[2], GREEN)))
+        self.L(7, show(p, 3))
+        self.L(8)
+        self.L(9, up(n))
+
+
 class Choose(Sec):
     SID = "choose"
 
     def body(self):
-        t = title("Which one to use")
-        s = box("select", 3.0, 1.6, RED, size=24, sub="few, low fds;\nold portable code;\nnever fd > 1023", subsize=15)
-        p = box("poll", 3.0, 1.6, YELLOW, size=24, sub="portable;\na few dozen\nmostly active fds", subsize=15)
-        e = box("epoll", 3.0, 1.6, GREEN, size=24, sub="many connections,\nmostly idle\n(BSD: kqueue)", subsize=15)
-        row = VGroup(s, p, e).arrange(RIGHT, buff=0.35)
-        reg = chip("regular files are always \"ready\": epoll_ctl -> EPERM; use threads or io_uring", RED, 18)
-        libs = chip("usually via a library: libuv, libevent, Boost.Asio, Tokio", BLUE, 20)
-        g = fit(VGroup(row, reg, libs).arrange(DOWN, buff=0.4))
+        t = title("Do I need epoll?")
+        a = box("a handful of connections", 5.6, 1.6, BLUE, size=25, sub="poll is fine, on any Unix", subsize=19)
+        b = box("many, mostly quiet", 5.6, 1.6, GREEN, size=25, sub="epoll, on Linux", subsize=19)
+        n = chip("often hidden inside an event library", PURPLE, 24)
+        fit(stack(row(a, b, buff=0.7), n, buff=0.9))
         self.add(t)
-        self.L(0, 0.3)
-        self.L(1, FadeIn(s, shift=UP * 0.2))
-        self.L(2, FadeIn(p, shift=UP * 0.2))
-        self.L(3, FadeIn(e, shift=UP * 0.2))
-        self.L(4, FadeIn(reg, shift=UP * 0.2))
-        self.L(5, FadeIn(libs, shift=UP * 0.2))
-        del g
+        self.L(0)
+        self.L(1, up(a))
+        self.L(2)
+        self.L(3, up(b))
+        self.L(4, Indicate(b, color=GREEN))
+        self.L(5)
+        self.L(6)
+        self.L(7, up(n))
+        self.L(8)
 
 
-# ---------------------------------------------------------------- recap
 class Recap(Sec):
     SID = "recap"
 
     def body(self):
-        t = title("Recap")
-        items = [("blocking reads stall on the slowest fd; ask the kernel what is ready", BLUE),
-                 ("select: 1024-bit bitmap, rebuilt each call; poll: array, still O(N)", YELLOW),
-                 ("epoll: register once; epoll_wait returns only ready fds", GREEN),
-                 ("LT repeats while ready; ET fires per change: O_NONBLOCK + read to EAGAIN", PURPLE),
-                 ("epoll tracks open file descriptions: EPOLL_CTL_DEL before close()", RED)]
-        rows = VGroup(*[T("·  " + s, 22, c) for s, c in items]).arrange(DOWN, buff=0.32, aligned_edge=LEFT)
-        nxt = chip("next: mmap and shared memory  ·  networking: an epoll TCP server", BLUE, 22)
-        g = fit(VGroup(rows, nxt).arrange(DOWN, buff=0.5))
+        t = title("What to remember")
+        g = stack(*[box(s, 10.5, 0.8, c, size=24) for s, c in (
+            ("a plain read can get stuck on one client", RED),
+            ("ask the kernel: who's ready?", BLUE),
+            ("poll checks every table, epoll looks at the board", GREEN),
+            ("the light repeats, the bell rings once: read everything", YELLOW))], buff=0.25)
+        n = T("Next: linux 08, Unix sockets", 22, DIM)
+        fit(stack(g, n, buff=0.4))
         self.add(t)
-        for i, r in enumerate(rows):
-            self.L(i, FadeIn(r, shift=RIGHT * 0.2))
-        self.L(5, FadeIn(nxt, shift=UP * 0.2))
-        del g
+        self.L(0)
+        for i in range(4):
+            self.L(i + 1, up(g[i]))
+        self.L(5)
+        self.L(6, up(n))
+        self.L(7)
