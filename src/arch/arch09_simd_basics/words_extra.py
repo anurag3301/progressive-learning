@@ -37,4 +37,6 @@ EXTRA = [
     (r"\bVPS\b", "V P S"),
     (r"\bGCC 13\b", "G C C thirteen"),
     (r"\bGCC 14\b", "G C C fourteen"),
+    (r"\bhex 20\b", "hex two zero"),
+    (r"\b0\.1\b", "zero point one"),
 ]
