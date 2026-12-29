@@ -1,1 +1,1 @@
-Net 10: io_uring for networking (rings, an echo server, multishot, compared with epoll)
+Net 10: io_uring for networking (two rings, an echo server, who owns the buffer, compared with epoll)
