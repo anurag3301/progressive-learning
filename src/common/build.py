@@ -126,7 +126,7 @@ def render_scene(vdir, bdir, env, f, cls, ql):
     mp4 = scene_mp4(bdir, f, cls, "480p15" if ql else "1080p24")
     # resume: a final scene render newer than everything it depends on is reused, so an
     # interrupted build only re-renders the scenes it had not finished
-    if not ql and fresh(mp4, [f, vdir / "script.py", bdir / "durations.json", COMMON / "kit.py", COMMON / "pace.py"]):
+    if not ql and fresh(mp4, [f, *vdir.glob("*.py"), *(vdir.parent / "_common").glob("*.py"), bdir / "durations.json", COMMON / "kit.py", COMMON / "pace.py"]):
         print(f"reuse {cls} (already rendered)", flush=True)
         return cls, mp4, []
     # Under heavy parallel load a manim process occasionally dies with a native crash
