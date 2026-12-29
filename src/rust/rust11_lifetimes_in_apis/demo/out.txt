@@ -1,0 +1,80 @@
+$ rustc --version
+rustc 1.75.0 (82e1608df 2023-12-21) (built from a source tarball)
+
+--- 1. a parser that copies nothing
+$ rustc -O --edition 2021 borrowed.rs && ./borrowed
+the text starts at 0x64f156f7eae0
+host = example.com
+    the value is at 0x64f156f7eae7, that's byte 7 of the text
+port = 8080
+    the value is at 0x64f156f7eafa, that's byte 26 of the text
+
+--- 2. the text goes away too early
+$ rustc --edition 2021 dropped_bad.rs
+error[E0597]: `text` does not live long enough
+  --> dropped_bad.rs:16:30
+   |
+15 |         let text = String::from("port = 8080");
+   |             ---- binding `text` declared here
+16 |         setting = parse_line(&text).unwrap();
+   |                              ^^^^^ borrowed value does not live long enough
+17 |     }
+   |     - `text` dropped here while still borrowed
+18 |     println!("{} = {}", setting.key, setting.value);
+   |                         ----------- borrow later used here
+
+error: aborting due to previous error
+
+For more information about this error, try `rustc --explain E0597`.
+
+--- 3. two inputs, one answer
+$ rustc --edition 2021 which_bad.rs
+error[E0106]: missing lifetime specifier
+ --> which_bad.rs:2:35
+  |
+2 | fn find(text: &str, key: &str) -> &str {
+  |               ----       ----     ^ expected named lifetime parameter
+  |
+  = help: this function's return type contains a borrowed value, but the signature does not say whether it is borrowed from `text` or `key`
+help: consider introducing a named lifetime parameter
+  |
+2 | fn find<'a>(text: &'a str, key: &'a str) -> &'a str {
+  |        ++++        ++            ++          ++
+
+error: aborting due to previous error
+
+For more information about this error, try `rustc --explain E0106`.
+
+$ rustc -O --edition 2021 which.rs && ./which
+port is 8080
+
+--- 4. tied to the wrong thing
+$ rustc --edition 2021 reader_bad.rs
+error[E0499]: cannot borrow `reader` as mutable more than once at a time
+  --> reader_bad.rs:18:18
+   |
+17 |     let first = reader.next_line();
+   |                 ------ first mutable borrow occurs here
+18 |     let second = reader.next_line();
+   |                  ^^^^^^ second mutable borrow occurs here
+19 |     println!("{first}");
+   |               ------- first borrow later used here
+
+error: aborting due to previous error
+
+For more information about this error, try `rustc --explain E0499`.
+
+$ rustc -O --edition 2021 reader.rs && ./reader
+host = example.com
+port = 8080
+
+--- 5. owning instead
+$ rustc -O --edition 2021 owned.rs && ./owned
+host = example.com
+port = 8080
+
+--- 6. what the copies cost
+$ rustc -O --edition 2021 cost.rs && ./cost
+borrowed: 200000 settings,     17 allocations,  45.9 ms
+owned   : 200000 settings, 400017 allocations, 119.0 ms
+
