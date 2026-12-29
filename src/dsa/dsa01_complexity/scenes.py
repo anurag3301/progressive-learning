@@ -1,658 +1,520 @@
-"""dsa01 scenes. The arrays replay demo/out/*.txt (traces printed by demo/search.rs);
-the table and the chart read demo/out/bench.txt. Everything was run on a small VPS
-(Ubuntu 24.04, rustc 1.75, Xeon E5-2680 v4)."""
+"""dsa01 scenes. The arrays replay demo/out/*.txt (traces printed by demo/search.rs); the counts,
+bars and the chart read demo/out/count.txt, bench.txt and build.txt. Everything was run on a small
+VPS (Ubuntu 24.04, rustc 1.75, Xeon E5-2680 v4)."""
 import math
 from pathlib import Path
 
 from manim import (
-    DOWN, LEFT, RIGHT, UP, AnimationGroup, Create, FadeIn, FadeOut, GrowFromEdge,
-    Indicate, LaggedStart, Line, VGroup, VMobject, Write,
+    DOWN, LEFT, RIGHT, UP, Circle, Create, FadeIn, FadeOut, GrowArrow, GrowFromEdge, Indicate,
+    LaggedStart, Line, Rectangle, Square, VGroup, VMobject, Write,
 )
 
-from algo import Array, chunks, load_trace
+from algo import Array, load_trace
 from kit import (
-    BLUE, DIM, FG, GREEN, PURPLE, RED, YELLOW, Sec, T, arrow, box, chip, code, hl, term, title,
+    BLUE, DIM, FG, GREEN, PANEL, PURPLE, RED, YELLOW, Sec, T, arrow, box, chip, code, hl, title,
 )
 
-ENV = "bash  (small VPS: Ubuntu 24.04, rustc 1.75, Xeon E5-2680 v4)"
-BOTTOM = -2.5
+TOP, BOT = 2.5, -2.5
 VALUES = [3, 7, 12, 18, 21, 26, 31, 35, 42, 47, 53, 58, 64, 71, 77, 85]
+VPS = "measured on a small VPS, rustc 1.75"
 
 
-def fit(g, t=None, buff=0.3, w=13.2, bottom=BOTTOM):
-    """Scale g to fit between the title (or y=3.3) and y=bottom, centred under it."""
-    if g.width > w:
-        g.scale_to_fit_width(w)
-    top = (t.get_bottom()[1] - buff) if t is not None else 3.3
-    if g.height > top - bottom:
-        g.scale_to_fit_height(top - bottom)
-    g.move_to([0, top - g.height / 2, 0])
-    return g
+def fit(g, top=TOP, bottom=BOT, w=13.0):
+    """Scale g to fit between the title and the subtitle zone, centred there."""
+    s = min(1.0, w / g.width, (top - bottom) / g.height)
+    if s < 1:
+        g.scale(s)
+    return g.move_to([0, (top + bottom) / 2, 0])
 
 
-def rs(lines, size=22, head=None, **kw):
-    return code(lines, size, head=head, language="rust", **kw)
+def up(m, **kw):
+    return FadeIn(m, shift=UP * 0.2, **kw)
+
+
+def stack(*ms, buff=0.4, **kw):
+    return VGroup(*ms).arrange(DOWN, buff=buff, **kw)
+
+
+def row(*ms, buff=0.5, **kw):
+    return VGroup(*ms).arrange(RIGHT, buff=buff, **kw)
 
 
 def dur(scene, k):
     return scene._sents[k]["dur"]
 
 
-def bench():
-    """Rows of demo/out/bench.txt: (n, linear, binary, std, hashset) in ns."""
-    rows = []
-    for line in Path("demo/out/bench.txt").read_text().splitlines():
-        p = line.split()
-        if p and p[0].isdigit():
-            rows.append((int(p[0]), *map(float, p[1:5])))
-    return rows
+def by_ptr(path, name):
+    """The trace split at every move of one pointer: one part per comparison."""
+    parts = []
+    for o in load_trace(path):
+        if o["op"] == "ptr" and o["name"] == name or not parts:
+            parts.append([])
+        parts[-1].append(o)
+    return parts
 
 
-def bench_lines():
-    return [l for l in Path("demo/out/bench.txt").read_text().splitlines() if l.strip()]
+def join(parts):
+    return [o for p in parts for o in p]
 
 
-def rows_list(items, color=RED, size=24):
-    g = VGroup()
-    for i, (a, fix) in enumerate(items):
-        row = VGroup(box(str(i + 1), 0.6, 0.6, color, size=22), T(a, size, FG), T("->  " + fix, size - 2, GREEN))
-        row[1].next_to(row[0], RIGHT, buff=0.3)
-        row[2].next_to(row[1], DOWN, buff=0.08, aligned_edge=LEFT)
-        g.add(row)
-    return g.arrange(DOWN, buff=0.28, aligned_edge=LEFT)
+LIN = by_ptr("demo/out/linear.txt", "i")            # 14 parts
+BIN = by_ptr("demo/out/binary.txt", "mid")          # 4 parts
+MISS = by_ptr("demo/out/binary_miss.txt", "mid")    # 4 parts
 
 
-# ---------------------------------------------------------------- intro
+def table(name):
+    """Number rows of one demo/out table."""
+    ls = (l.split() for l in Path("demo/out", name).read_text(encoding="utf-8").splitlines())
+    return [[float(x) for x in p] for p in ls if p and p[0].isdigit()]
+
+
+BENCH, COUNT = table("bench.txt"), table("count.txt")
+
+
 class Intro(Sec):
     SID = "intro"
 
     def body(self):
-        kick = T("SYSTEMS PROGRAMMING  ·  DATA STRUCTURES & ALGORITHMS  ·  01", 20, BLUE, weight="BOLD")
-        big = T("Complexity and real cost", 56, weight="BOLD")
+        kick = T("DATA STRUCTURES & ALGORITHMS  ·  01", 20, BLUE, weight="BOLD")
+        big = T("Is it in the list?", 60, weight="BOLD")
         bar = Line(LEFT * 3, RIGHT * 3, color=BLUE, stroke_width=6)
-        rust = chip("from scratch in Rust  ·  animations replay the real trace", YELLOW, 22)
-        topics = VGroup(*[chip(s, c, 22) for s, c in (("Big O", BLUE), ("what it hides", RED), ("measuring", GREEN))])
-        topics.arrange(RIGHT, buff=0.3)
-        three = VGroup(*[chip(s, c, 22) for s, c in (("linear search", FG), ("binary search", PURPLE), ("HashSet", GREEN))])
-        three.arrange(RIGHT, buff=0.3)
-        rng = T("16 keys ... 1,048,576 keys", 24, DIM)
-        env = T("small VPS  ·  Ubuntu 24.04  ·  rustc 1.75  ·  all numbers are real", 20, GREEN)
-        allg = VGroup(kick, big, bar, rust, topics, three, rng, env).arrange(DOWN, buff=0.3)
-        fit(allg)
-        self.L(0, [FadeIn(kick, shift=DOWN * 0.2), Write(big, run_time=1.5)], GrowFromEdge(bar, LEFT))
-        self.L(1, FadeIn(rust, shift=UP * 0.2))
-        self.L(2, LaggedStart(*[FadeIn(c, shift=UP * 0.2) for c in topics], lag_ratio=0.3, run_time=1.2))
-        self.L(3, LaggedStart(*[FadeIn(c, shift=UP * 0.2) for c in three], lag_ratio=0.3, run_time=1.2), FadeIn(rng))
-        self.L(4, FadeIn(env, shift=UP * 0.2))
+        arr = Array(VALUES, style="cells", width=11, index=False)
+        three = row(chip("linear search", FG, 24), chip("binary search", PURPLE, 24), chip("hash set", GREEN, 24))
+        clock = chip("... and a clock", YELLOW, 24)
+        fit(stack(kick, big, bar, arr, three, clock, buff=0.45), top=3.3)
+        self.L(0, [FadeIn(kick), Write(big, run_time=1.2)])
+        self.L(1, FadeIn(arr))
+        self.L(2)
+        self.L(3)
+        self.L(4, LaggedStart(*[up(c) for c in three], lag_ratio=0.5, run_time=2.4))
+        self.L(5, up(clock))
+        self.L(6)
+        self.L(7, GrowFromEdge(bar, LEFT))
 
 
-# ---------------------------------------------------------------- the problem
-class Problem(Sec):
-    SID = "problem"
+class Steps(Sec):
+    SID = "steps"
 
     def body(self):
-        t = title("Is x in the collection?")
-        self.add(t)
-        q = chip("contains(x) -> bool", YELLOW, 26)
-        rows = VGroup()
-        for name, how, c in (("linear search", "look at every element", FG),
-                             ("binary search", "sorted: halve the range each step", PURPLE),
-                             ("hash set", "hash x, jump to its slot", GREEN)):
-            rows.add(VGroup(box(name, 3.6, 0.9, c, 24), T(how, 24, DIM)).arrange(RIGHT, buff=0.5))
-        rows.arrange(DOWN, buff=0.35, aligned_edge=LEFT)
-        cost = chip("all correct; what does each one cost?", RED, 22)
-        g = VGroup(q, rows, cost).arrange(DOWN, buff=0.45)
-        fit(g, t, buff=0.5)
-        self.L(0, FadeIn(q))
-        for i in range(3):
-            self.L(i + 1, FadeIn(rows[i], shift=RIGHT * 0.2))
-        self.L(4, FadeIn(cost, shift=UP * 0.2))
+        t = title("Seconds or steps?")
+        face = Circle(1.1, color=YELLOW, stroke_width=5).set_fill(PANEL, 1)
+        watch = VGroup(face, Line(face.get_center(), face.get_center() + UP * 0.8, color=YELLOW, stroke_width=5),
+                       Line(face.get_center(), face.get_center() + RIGHT * 0.5, color=YELLOW, stroke_width=5),
+                       Rectangle(width=0.3, height=0.25, color=YELLOW).next_to(face, UP, buff=0))
+        w1 = T("your idea + your computer", 24, YELLOW)
+        qs = VGroup(*[box("?", 0.8, 0.8, BLUE, size=28) for _ in range(5)]).arrange(RIGHT, buff=0.12)
+        s1 = T("one step = look at one number", 24, BLUE)
+        left, right = stack(watch, w1, buff=0.5), stack(qs, s1, buff=0.8)
+        fit(row(left, right, buff=1.6))
+        right.align_to(left, DOWN)
+        same = chip("the same count on every computer", GREEN, 24).next_to(qs, UP, buff=0.7)
+        self.L(0, FadeIn(t))
+        self.L(1, FadeIn(watch))
+        self.L(2)
+        self.L(3, up(w1))
+        self.L(4)
+        self.L(5)
+        self.L(6, [watch.animate.set_opacity(0.25), w1.animate.set_opacity(0.4)], FadeIn(qs))
+        self.L(7, up(s1), Indicate(qs[0], color=YELLOW))
+        self.L(8, up(same))
+        self.L(9)
+        self.L(10, [watch.animate.set_stroke(opacity=1), w1.animate.set_opacity(1)])
 
 
-# ---------------------------------------------------------------- counting steps
-class Counting(Sec):
-    SID = "counting"
+class Linear(Sec):
+    SID = "linear"
 
     def body(self):
-        t = title("Count steps, not seconds")
+        t = title("Looking for 71")
+        arr = Array(VALUES, style="cells", width=12.6).move_to([0, 1.0, 0])
+        res = chip("found after 14 steps", GREEN, 28).move_to([0, -1.2, 0])
+        src = T("replayed from the program's own output: demo/out/linear.txt", 20, DIM).move_to([0, -2.1, 0])
         self.add(t)
-        sec = chip("seconds: machine, compiler, input", DIM, 22)
-        steps = chip("steps: algorithm and input size n", BLUE, 22)
-        top = VGroup(sec, steps).arrange(RIGHT, buff=0.4)
-        cmpc = chip("one step = one comparison with x", YELLOW, 22)
-        tr = term(['TRACE {"op":"ptr","name":"i","i":0}',
-                   'TRACE {"op":"cmp","i":0}',
-                   'TRACE {"op":"mark","i":0,"tag":"dim"}',
-                   '...'], 20, head="demo/out/linear.txt  (printed by search.rs, shortened)")
-        legend = VGroup(*[chip(s, c, 20) for s, c in (("compare", YELLOW), ("swap", RED), ("write", PURPLE),
-                                                       ("answer", GREEN), ("ruled out", DIM))])
-        legend.arrange(RIGHT, buff=0.25)
-        g = VGroup(top, cmpc, tr, legend).arrange(DOWN, buff=0.4)
-        fit(g, t, buff=0.45)
-        self.L(0, FadeIn(sec), FadeIn(steps))
-        self.L(1, Indicate(steps, color=BLUE))
-        self.L(2, FadeIn(cmpc, shift=UP * 0.2))
-        self.L(3, FadeIn(tr))
-        self.L(4, Indicate(tr[1], color=YELLOW))
-        self.L(5, LaggedStart(*[FadeIn(c, shift=UP * 0.2) for c in legend], lag_ratio=0.25, run_time=1.5))
-
-
-# ---------------------------------------------------------------- linear code
-LIN = [
-    "fn linear_search(v: &[u64], x: u64, tr: &Tracer,",
-    "                 cmps: &mut u64) -> Option<usize> {",
-    "    for i in 0..v.len() {",
-    "        t!(tr, ptr(\"i\", i));",
-    "        t!(tr, look(i));",
-    "        *cmps += 1;",
-    "        if v[i] == x {",
-    "            t!(tr, mark(i, \"done\"));",
-    "            return Some(i);",
-    "        }",
-    "        t!(tr, mark(i, \"dim\"));",
-    "    }",
-    "    None",
-    "}",
-]
+        self.L(0, FadeIn(arr))
+        self.L(1)
+        for k, (a, b) in ((2, (0, 1)), (3, (1, 1)), (4, (1, 3)), (5, (3, 6)), (6, (6, 8)), (7, (8, 11)), (8, (11, 14))):
+            ops = join(LIN[a:b])
+            if k == 8:
+                self.L(k, arr.replay(ops, dur(self, k) - 0.4), up(res, run_time=0.8))
+            elif ops:
+                self.L(k, arr.replay(ops, dur(self, k)))
+            else:
+                self.L(k)
+        self.L(9, FadeIn(src))
 
 
 class LinearCode(Sec):
     SID = "linear_code"
 
     def body(self):
-        t = title("Linear search", "O(n), works on unsorted data")
-        self.add(t)
-        c = rs(LIN, 22, head="demo/search.rs  (t! = trace only when tracing is on)")
-        fit(c, t, buff=0.35)
+        t = title("Linear search")
+        c = code(["for i in 0..v.len() {",
+                  "    if v[i] == x {",
+                  "        return Some(i);",
+                  "    }",
+                  "}",
+                  "None"], 30, head="demo/search.rs  (shortened: tracing left out)", language="rust")
+        order = chip("any order will do", GREEN, 26)
+        fit(stack(c, order, buff=0.5))
         L = c.lines
-        b1 = hl(L[2], YELLOW)
-        b2 = hl(VGroup(L[3], L[5]), BLUE)
-        b3 = hl(VGroup(L[6], L[9]), GREEN)
-        b4 = hl(L[12], RED)
-        self.L(0, FadeIn(c, run_time=0.8))
-        self.L(1, Create(b1))
-        self.L(2, FadeOut(b1), Create(b2))
-        self.L(3, FadeOut(b2), Create(b3))
-        self.L(4, FadeOut(b3), Create(b4))
+        self.add(t)
+        self.L(0, FadeIn(c))
+        self.L(1, Create(b := hl(L[0])))
+        self.L(2, FadeOut(b), Create(b := hl(VGroup(*L[1:3]), GREEN)))
+        self.L(3)
+        self.L(4, FadeOut(b), Create(b := hl(L[5], RED)))
+        self.L(5, FadeOut(b))
+        self.L(6, up(order))
+        self.L(7)
 
 
-# ---------------------------------------------------------------- linear trace
-class LinearTrace(Sec):
-    SID = "linear_trace"
+def squares(n, color=BLUE, s=0.135):
+    return VGroup(*[Square(s, color=color, stroke_width=1.5).set_fill(PANEL, 1) for _ in range(n)]).arrange(RIGHT, buff=0.02)
+
+
+class Double(Sec):
+    SID = "double"
 
     def body(self):
-        t = title("Linear search for 71", "replayed from demo/out/linear.txt")
+        t = title("What if the list gets longer?")
+        rows = VGroup()
+        for n in (16, 32, 64):
+            rows.add(VGroup(T(f"{n} numbers", 22, DIM), squares(n), T(f"{n} steps", 22, YELLOW)))
+        for k, r in enumerate(rows):
+            y = 1.7 - k * 0.95
+            r[0].move_to([-5.7, y, 0])
+            r[1].move_to([-4.6, y, 0], aligned_edge=LEFT)
+            r[2].next_to(r[1], RIGHT, buff=0.25)
+        rule = chip("twice the list, twice the work", BLUE, 26).move_to([0, -1.2, 0])
+        mil = chip("1,000,000 numbers: up to 1,000,000 steps", RED, 26).move_to([0, -2.1, 0])
         self.add(t)
-        ops = load_trace("demo/out/linear.txt")
-        arr = Array(VALUES, style="cells", width=12.4)
-        arr.move_to([0, 1.6, 0])
-        res = chip("linear search for 71: Some(13) after 14 comparisons", GREEN, 22)
-        worst = chip("worst case: 16 comparisons (last slot, or missing)", RED, 22)
-        grow = chip("2n elements -> 2x the comparisons: cost grows like n", BLUE, 22)
-        notes = VGroup(res, worst, grow).arrange(DOWN, buff=0.2)
-        notes.move_to([0, -0.2 - notes.height / 2, 0])
-        # the pointer row sits under the cells; keep notes clear of it
-        parts = chunks(ops, 3)
+        self.L(0, [FadeIn(rows[0][0]), FadeIn(rows[0][1])])
+        self.L(1, up(rows[0][2]))
+        self.L(2, Indicate(rows[0][1][-1], color=RED, scale_factor=2))
+        self.L(3, [FadeIn(rows[1][0]), FadeIn(rows[1][1])])
+        self.L(4, up(rows[1][2]))
+        self.L(5, [FadeIn(rows[2][0]), FadeIn(rows[2][1])], up(rows[2][2]))
+        self.L(6, up(rule))
+        self.L(7)
+        self.L(8, up(mil))
+
+
+class Dictionary(Sec):
+    SID = "dictionary"
+
+    def body(self):
+        t = title("How you use a dictionary")
+        pages = VGroup(*[Rectangle(width=0.2, height=1.9, color=BLUE, stroke_width=2).set_fill(PANEL, 1)
+                         for _ in range(41)]).arrange(RIGHT, buff=0.03).move_to([0, 1.1, 0])
+        az = VGroup(T("A", 30, FG).next_to(pages, LEFT, buff=0.3), T("Z", 30, FG).next_to(pages, RIGHT, buff=0.3))
+        mid = pages[20]
+        here = T("open here", 22, YELLOW).next_to(mid, DOWN, buff=0.2)
+        gone = T("can't be in here", 24, RED).move_to([pages[9].get_x(), here.get_y(), 0])
+        arr = Array(VALUES, style="cells", width=11, index=False).move_to([0, -1.2, 0])
+        lab = T("in order, too", 22, GREEN).next_to(arr, DOWN, buff=0.25)
+        self.add(t)
+        self.L(0)
+        self.L(1, FadeIn(pages), FadeIn(az))
+        self.L(2, Indicate(pages[0], color=RED))
+        self.L(3, [mid.animate.set_stroke(YELLOW, 5), up(here)])
+        self.L(4)
+        self.L(5, [pages[:20].animate.set_opacity(0.2), FadeIn(gone)])
+        self.L(6)
+        self.L(7, Indicate(az, color=GREEN))
+        self.L(8, FadeIn(arr), FadeIn(lab))
+
+
+class Binary(Sec):
+    SID = "binary"
+
+    def body(self):
+        t = title("71 again, the dictionary way")
+        arr = Array(VALUES, style="cells", width=12.6).move_to([0, 1.5, 0])
+        parts = [join([p]) for p in BIN]
+        left = hl(VGroup(*[arr.items[k] for k in range(8)]), RED)
+        res = chip("4 steps instead of 14", GREEN, 28).move_to([0, -1.9, 0])
+        self.add(t)
         self.L(0, FadeIn(arr))
-        self.L(1, arr.replay(parts[0], dur(self, 1) - 0.1))
-        self.L(2, arr.replay(parts[1], dur(self, 2) - 0.1))
-        self.L(3, arr.replay(parts[2], dur(self, 3) - 0.3 - 0.6), FadeIn(res, run_time=0.6))
-        self.L(4, FadeIn(worst, shift=UP * 0.2))
-        self.L(5, FadeIn(grow, shift=UP * 0.2))
-
-
-# ---------------------------------------------------------------- Big O (with a race)
-class BigO(Sec):
-    SID = "bigo"
-
-    def body(self):
-        t = title("Big O notation")
-        self.add(t)
-        lin = chip("linear search is O(n)", FG, 24)
-        defn = T("f(n) is O(g(n))  if  f(n) <= c * g(n)  for all n >= n0", 26, YELLOW, mono=True)
-        ex = chip("2n + 100 is O(n)        n / 1000 is O(n)", BLUE, 22)
-        cases = VGroup(chip("worst: O(n)", RED, 20), chip("best: O(1)", GREEN, 20),
-                       chip("average, present key: about n/2", DIM, 20)).arrange(RIGHT, buff=0.3)
-        g = VGroup(lin, defn, ex).arrange(DOWN, buff=0.3)
-        fit(g, t, buff=0.35)
-        # the race: both real traces for 71, replayed side by side
-        la = Array(VALUES, style="cells", width=6.2, size=14)
-        ba = Array(VALUES, style="cells", width=6.2, size=14)
-        VGroup(la, ba).arrange(RIGHT, buff=0.5).move_to([0, -0.1, 0])
-        ln = T("linear: 14 comparisons", 18, FG).next_to(la, UP, buff=0.15)
-        bn = T("binary: 4 comparisons", 18, PURPLE).next_to(ba, UP, buff=0.15)
-        cases.scale(0.9).move_to([0, -2.2, 0])
-        pl = chunks(load_trace("demo/out/linear.txt"), 4)
-        pb = chunks(load_trace("demo/out/binary.txt"), 4)
-
-        def race(k, extra=0.0):
-            d = dur(self, k) - 0.1 - extra
-            return AnimationGroup(la.replay(pl[k], d), ba.replay(pb[k], d))
-        self.L(0, [FadeIn(lin, run_time=0.6), FadeIn(la, run_time=0.6), FadeIn(ba, run_time=0.6),
-                   FadeIn(ln, run_time=0.6), FadeIn(bn, run_time=0.6)], race(0, 0.6))
-        self.L(1, [Write(defn, run_time=2), race(1)])
-        self.L(2, race(2))
-        self.L(3, [FadeIn(ex, shift=UP * 0.2), race(3)])
-        self.L(4, FadeIn(cases[0]), FadeIn(cases[1]))
-        self.L(5, FadeIn(cases[2]))
-
-
-# ---------------------------------------------------------------- growth table
-class Growth(Sec):
-    SID = "growth"
-
-    def body(self):
-        t = title("How the classes grow")
-        self.add(t)
-        hdr = ["n", "log n", "n", "n log n", "n^2"]
-        data = [("16", "4", "16", "64", "256"),
-                ("1,000", "10", "1,000", "10,000", "1,000,000"),
-                ("1,000,000", "20", "1,000,000", "20,000,000", "1,000,000,000,000")]
-        xs = (-5.3, -2.9, -0.8, 1.8, 5.0)
-        rows = VGroup(VGroup(*[T(h, 24, DIM) for h in hdr]))
-        for d in data:
-            rows.add(VGroup(*[T(v, 24, RED if j == 4 else FG, mono=True) for j, v in enumerate(d)]))
-        rows.arrange(DOWN, buff=0.5)
-        for r in rows:
-            for x, m in zip(xs, r):
-                m.set_x(x)
-        msg = chip("for large n the class decides; constants never rescue n^2", YELLOW, 22)
-        g = VGroup(rows, msg).arrange(DOWN, buff=0.7)
-        fit(g, t, buff=0.7)
-        self.L(0, FadeIn(rows[0]))
-        self.L(1, FadeIn(rows[1], shift=UP * 0.2))
-        self.L(2, FadeIn(rows[2], shift=UP * 0.2))
-        b = hl(rows[3][1], GREEN)
-        self.L(3, FadeIn(rows[3], shift=UP * 0.2), Create(b))
-        self.L(4, FadeIn(msg, shift=UP * 0.2))
-
-
-# ---------------------------------------------------------------- binary code
-BIN = [
-    "// v sorted. Invariant: if x is in v, it is in v[lo..hi]",
-    "fn binary_search(v: &[u64], x: u64, ...) -> Option<usize> {",
-    "    let (mut lo, mut hi) = (0, v.len());",
-    "    while lo < hi {",
-    "        let mid = lo + (hi - lo) / 2;",
-    "        if v[mid] == x {",
-    "            return Some(mid);",
-    "        }",
-    "        if v[mid] < x {",
-    "            lo = mid + 1;   // x can only be right of mid",
-    "        } else {",
-    "            hi = mid;       // x can only be left of mid",
-    "        }",
-    "    }",
-    "    None",
-    "}",
-]
+        self.L(1, arr.replay(parts[0][:2], dur(self, 1) - 0.2))
+        self.L(2, Create(left))
+        self.L(3, FadeOut(left, run_time=0.5), arr.replay(parts[0][2:], dur(self, 3) - 0.6))
+        self.L(4, arr.replay(parts[1], dur(self, 4)))
+        self.L(5, arr.replay(parts[2], dur(self, 5)))
+        self.L(6, arr.replay(parts[3][:1], dur(self, 6)))
+        self.L(7, arr.replay(parts[3][1:], dur(self, 7) + 0.3))
+        self.L(8, up(res))
+        self.L(9)
 
 
 class BinaryCode(Sec):
     SID = "binary_code"
 
     def body(self):
-        t = title("Binary search", "O(log n), needs sorted data")
-        self.add(t)
-        c = rs(BIN, 22, head="demo/search.rs  (trace calls removed for the slide)")
-        fit(c, t, buff=0.35)
+        t = title("Binary search")
+        c = code(["while lo < hi {",
+                  "    let mid = lo + (hi - lo) / 2;",
+                  "    if v[mid] == x { return Some(mid); }",
+                  "    if v[mid] < x { lo = mid + 1; }",
+                  "    else { hi = mid; }",
+                  "}",
+                  "None"], 27, head="demo/search.rs  (shortened, lines joined)", language="rust")
+        rng = Rectangle(width=8, height=0.5, color=BLUE).set_fill(BLUE, 0.2)
+        lo, hi = T("lo", 26, YELLOW, mono=True), T("hi", 26, YELLOW, mono=True)
+        lo.next_to(rng, LEFT, buff=0.2)
+        hi.next_to(rng, RIGHT, buff=0.2)
+        fit(stack(VGroup(rng, lo, hi), c, buff=0.45))
         L = c.lines
-        steps = [(L[0], YELLOW), (L[0], YELLOW), (L[2], BLUE), (VGroup(L[4], L[6]), GREEN),
-                 (VGroup(L[8], L[11]), PURPLE), (VGroup(L[3], L[14]), RED), (L[4], YELLOW)]
-        self.L(0, FadeIn(c))
-        cur = None
-        for k, (m, col) in enumerate(steps):
-            if k == 0:
-                continue
-            b = hl(m, col)
-            if cur is None:
-                self.L(k, Create(b))
-            else:
-                self.L(k, FadeOut(cur), Create(b))
-            cur = b
+        self.add(t)
+        self.L(0, FadeIn(c), [FadeIn(rng), FadeIn(lo), FadeIn(hi)])
+        self.L(1, Indicate(rng, color=BLUE, scale_factor=1.05))
+        self.L(2, Create(b := hl(VGroup(*L[1:3]), BLUE), run_time=0.8))
+        self.L(3, FadeOut(b), Create(b := hl(L[3], YELLOW)))
+        self.L(4, FadeOut(b), Create(b := hl(L[4], PURPLE)))
+        w = rng.width
+        self.L(5, FadeOut(b), [rng.animate.stretch_to_fit_width(w / 2, about_edge=RIGHT), lo.animate.shift(RIGHT * w / 2)])
+        self.L(6, Create(hl(L[6], RED)))
+        self.L(7)
 
 
-# ---------------------------------------------------------------- binary trace
-class BinaryTrace(Sec):
-    SID = "binary_trace"
+class Miss(Sec):
+    SID = "miss"
 
     def body(self):
-        t = title("Binary search for 71", "replayed from demo/out/binary.txt")
+        t = title("Looking for 50")
+        arr = Array(VALUES, style="cells", width=12.6).move_to([0, 1.5, 0])
+        res = chip("not here, after 4 steps", RED, 28).move_to([0, -1.9, 0])
+        seen = VGroup(*[hl(arr.items[p[1]["i"]], YELLOW, buff=0.03) for p in MISS])
         self.add(t)
-        ops = load_trace("demo/out/binary.txt")
-        arr = Array(VALUES, style="cells", width=12.4)
-        arr.move_to([0, 1.2, 0])
-        # split at each new "mid": one comparison per sentence
-        parts, cur = [], []
-        for o in ops:
-            if o["op"] == "ptr" and o["name"] == "mid" and cur:
-                parts.append(cur)
-                cur = []
-            cur.append(o)
-        parts.append(cur)
-        ranges = chip("range: 16 -> 7 -> 3 -> 1     4 comparisons instead of 14", GREEN, 22)
-        ranges.move_to([0, -2.0, 0])
         self.L(0, FadeIn(arr))
-        for k in range(4):
-            self.L(k + 1, arr.replay(parts[k], dur(self, k + 1) - 0.1))
-        self.L(5, FadeIn(ranges, shift=UP * 0.2))
+        for k in range(3):
+            self.L(k + 1, arr.replay(MISS[k], dur(self, k + 1)))
+        self.L(4, arr.replay(MISS[3], dur(self, 4) - 0.5), up(res, run_time=0.8))
+        self.L(5, LaggedStart(*[Create(s) for s in seen], lag_ratio=0.4, run_time=2))
+        self.L(6)
 
 
-# ---------------------------------------------------------------- binary miss + counts
-COUNT = [
-    "$ ./search count     # shortened",
-    "       n   linear avg   binary avg  log2(n)",
-    "      16         12.2          3.7        4",
-    "    1024        765.7          9.5       10",
-    " 1048576     783842.1         19.5       20",
-]
-
-
-class BinaryMiss(Sec):
-    SID = "binary_miss"
+class Race(Sec):
+    SID = "race"
 
     def body(self):
-        t = title("A missing key: 50", "replayed from demo/out/binary_miss.txt")
+        t = title("Side by side")
+        la = Array(VALUES, style="cells", width=10.5, index=False).move_to([0.9, 1.75, 0])
+        ba = Array(VALUES, style="cells", width=10.5, index=False).move_to([0.9, -0.35, 0])
+        ln = T("linear", 24, FG).next_to(la, LEFT, buff=0.3)
+        bn = T("binary", 24, PURPLE).next_to(ba, LEFT, buff=0.3)
+        w = chip("14 steps against 4", GREEN, 26).move_to([-4.5, -2.1, 0])
+        done = T("done", 26, GREEN, weight="BOLD").move_to([-5.6, -1.0, 0])
         self.add(t)
-        ops = load_trace("demo/out/binary_miss.txt")
-        arr = Array(VALUES, style="cells", width=11.0)
-        arr.move_to([0, 1.5, 0])
-        res = chip("binary search for 50: None after 4 comparisons", RED, 20)
-        res.move_to([0, -1.4, 0])
-        r = term(COUNT, 18, head=ENV)
-        r.scale_to_fit_height(1.55).move_to([0, -1.6, 0])
-        parts = chunks(ops, 2)
-        self.L(0, FadeIn(arr))
-        self.L(1, arr.replay(parts[0], dur(self, 1) - 0.1))
-        self.L(2, arr.replay(parts[1], dur(self, 2) - 0.8), FadeIn(res, run_time=0.6))
-        self.L(3, FadeOut(arr), FadeOut(res), FadeIn(r))
-        b = hl(r.lines[4], YELLOW)
-        self.L(4, Create(b))
-        self.L(5, Indicate(VGroup(r.lines[2], r.lines[4]), color=GREEN))
+        self.L(0, [FadeIn(la), FadeIn(ba)])
+        self.L(1, up(ln), up(bn))
+        self.L(2)
+        self.L(3, [la.replay(LIN[0], dur(self, 3)), ba.replay(BIN[0], dur(self, 3))])
+        d = dur(self, 4) + 0.5
+        self.L(4, [la.replay(join(LIN[1:4]), d), ba.replay(join(BIN[1:4]), d)])
+        self.L(5, [la.replay(join(LIN[4:6]), dur(self, 5)), FadeIn(done)])
+        self.L(6, la.replay(join(LIN[6:8]), dur(self, 6)))
+        self.L(7, la.replay(join(LIN[8:11]), dur(self, 7) + 0.3))
+        self.L(8, la.replay(join(LIN[11:14]), dur(self, 8) + 0.3))
+        self.L(9, up(w))
 
 
-# ---------------------------------------------------------------- hash set
+class Million(Sec):
+    SID = "million"
+
+    def body(self):
+        t = title("From 16 to a million")
+        a, b = COUNT[0], COUNT[-1]
+        cells_ = [["", "16 numbers", "1,048,576 numbers"],
+                  ["linear search", f"{a[1]:.0f} steps", f"{b[1]:,.0f} steps"],
+                  ["binary search", f"{a[2]:.0f} steps", f"{b[2]:.0f} steps"]]
+        cols = [FG, FG, PURPLE]
+        g = VGroup()
+        for i, r in enumerate(cells_):
+            g.add(VGroup(*[T(s or " ", 28 if j else 26, DIM if i == 0 else cols[i], mono=bool(j and i)) for j, s in enumerate(r)]))
+            for j, x in enumerate((-4.6, -0.7, 4.0)):
+                if r[j]:
+                    g[i][j].move_to([x, 1.8 - 1.1 * i, 0])
+        g[0][0].move_to([-4.6, 1.8, 0])
+        src = T("average steps per search, counted by the program", 18, DIM).move_to([0, -1.2, 0])
+        one = chip("double the list: just one more step", GREEN, 28).move_to([0, -2.05, 0])
+        self.add(t)
+        self.L(0, [FadeIn(g[0][1]), FadeIn(g[1][0]), FadeIn(g[2][0]), FadeIn(g[1][1]), FadeIn(g[2][1]), FadeIn(src)])
+        self.L(1, up(g[0][2]))
+        self.L(2, up(g[1][2]))
+        self.L(3, up(g[2][2]))
+        self.L(4, Create(hl(g[2][2], GREEN, buff=0.15), run_time=0.8))
+        self.L(5)
+        self.L(6, Indicate(g[0][2], color=YELLOW))
+        self.L(7, Indicate(VGroup(g[2][1], g[2][2]), color=GREEN))
+        self.L(8)
+        self.L(9, up(one))
+
+
+class BigO(Sec):
+    SID = "bigo"
+
+    def body(self):
+        t = title("Big O: the shape of the curve")
+        ox, oy, W, H, N = -4.8, -2.1, 7.6, 4.3, 64
+        axes = VGroup(Line([ox, oy, 0], [ox + W, oy, 0], color=DIM), Line([ox, oy, 0], [ox, oy + H, 0], color=DIM))
+        xl = T("size of the list (n)", 18, DIM).move_to([ox + W / 2, oy - 0.25, 0])
+        yl = T("steps", 18, DIM).next_to([ox, oy + H, 0], LEFT, buff=0.15)
+
+        def curve(f, c):
+            return VMobject(color=c, stroke_width=6).set_points_as_corners(
+                [[ox + W * n / N, oy + H * f(n) / N, 0] for n in range(1, N + 1)])
+        lin, log = curve(lambda n: n, RED), curve(math.log2, PURPLE)
+        l1 = VGroup(T("O(n)", 32, RED, weight="BOLD"), T("linear search", 20, DIM)).arrange(DOWN, buff=0.08)
+        l2 = VGroup(T("O(log n)", 32, PURPLE, weight="BOLD"), T("binary search", 20, DIM)).arrange(DOWN, buff=0.08)
+        l1.next_to(lin.get_end(), RIGHT, buff=0.3).shift(DOWN * 0.3)
+        l2.next_to(log.get_end(), RIGHT, buff=0.3)
+        sec = chip("not seconds, just the shape", YELLOW, 22).move_to([4.6, 0.3, 0])
+        self.add(t)
+        self.L(0, FadeIn(axes), [FadeIn(xl), FadeIn(yl)])
+        self.L(1, up(l1), Create(lin, run_time=1.8))
+        self.L(2)
+        self.L(3)
+        self.L(4, up(l2), Create(log, run_time=1.8))
+        self.L(5, Indicate(l2, color=PURPLE))
+        self.L(6, up(sec))
+        self.L(7, Indicate(VGroup(lin, log), color=YELLOW, scale_factor=1.02))
+        self.L(8)
+
+
 class HashSetScene(Sec):
     SID = "hashset"
 
     def body(self):
-        t = title("A hash set", "std::collections::HashSet")
-        self.add(t)
-        x = box("x = 71", 2.0, 0.8, YELLOW, 24)
-        h = box("hash(x)", 2.2, 0.8, PURPLE, 24)
-        idx = box("slot 5", 1.8, 0.8, BLUE, 24)
-        row = VGroup(x, h, idx).arrange(RIGHT, buff=0.8)
-        table = VGroup(*[box(s, 1.1, 0.6, GREEN if i == 5 else DIM, 20) for i, s in
-                         enumerate(["", "26", "", "3", "", "71", "", "42"])]).arrange(RIGHT, buff=0)
-        exp = chip("even spread + table not too full: expected O(1)", GREEN, 20)
-        worst = chip("worst case O(n); default hasher: SipHash, random seed (HashDoS)", RED, 20)
-        cost = chip("costs: hashing every lookup, no order, extra memory", DIM, 20)
-        g = VGroup(row, table, exp, worst, cost).arrange(DOWN, buff=0.35)
-        fit(g, t, buff=0.4)
-        a1 = arrow(x, h)
-        a2 = arrow(h, idx)
-        a3 = arrow(idx, table[5], how="down")
-        self.L(0, FadeIn(table))
-        self.L(1, FadeIn(x), [FadeIn(a1), FadeIn(h)], [FadeIn(a2), FadeIn(idx)])
-        self.L(2, FadeIn(a3), Indicate(table[5], color=GREEN))
-        self.L(3, FadeIn(exp, shift=UP * 0.2))
-        self.L(4, FadeIn(worst, shift=UP * 0.2))
-        self.L(5, FadeIn(cost, shift=UP * 0.2))
+        t = title("A coat check for numbers")
+        x, h, s = box("71", 1.7, 0.9, YELLOW, 30), box("a little math", 3.0, 0.9, PURPLE, 26), box("hook 5", 2.0, 0.9, BLUE, 26)
+        top = row(x, h, s, buff=1.0)
+        hooks = VGroup(*[VGroup(box(v, 1.25, 0.9, GREEN if i == 5 else DIM, 26), T(str(i), 18, DIM)).arrange(DOWN, buff=0.12)
+                         for i, v in enumerate(["", "26", "", "3", "", "71", "", "42"])]).arrange(RIGHT, buff=0.08)
+        o1 = chip("O(1): one jump, however full it is (usually)", GREEN, 24)
+        fit(stack(top, hooks, o1, buff=0.75))
+        top.set_x(hooks[5].get_x() - (s.get_x() - top.get_x()))
+        a1, a2, a3 = arrow(x, h, how="right"), arrow(h, s, how="right"), arrow(s, hooks[5][0], how="down", color=GREEN)
+        note = T("a hand-made picture", 16, DIM).next_to(hooks, DOWN, buff=0.12).align_to(hooks, RIGHT)
+        self.L(0, FadeIn(t))
+        self.L(1, FadeIn(hooks), FadeIn(note))
+        self.L(2)
+        self.L(3, FadeIn(x))
+        self.L(4, [GrowArrow(a1), FadeIn(h)], [GrowArrow(a2), FadeIn(s)])
+        self.L(5, GrowArrow(a3))
+        self.L(6, Indicate(hooks[5][0], color=GREEN))
+        self.L(7)
+        self.L(8)
+        self.L(9, up(o1))
+        self.L(10)
 
 
-# ---------------------------------------------------------------- what Big O hides
-class Hides(Sec):
-    SID = "hides"
-
-    def body(self):
-        t = title("What Big O hides")
-        self.add(t)
-        th = VGroup(chip("linear O(n)", FG, 22), chip("binary O(log n)", PURPLE, 22),
-                    chip("HashSet O(1) average", GREEN, 22)).arrange(RIGHT, buff=0.3)
-        items = rows_list([("constant factors", "SipHash: many instructions; a compare: one"),
-                           ("caches", "L1 hit about 1 ns, a miss to memory about 100x more"),
-                           ("branch prediction", "linear: almost always 'not equal'; binary: a coin flip"),
-                           ("allocation and setup", "sorting, building the table")], YELLOW, 24)
-        g = VGroup(th, items).arrange(DOWN, buff=0.5)
-        fit(g, t, buff=0.4)
-        self.L(0, FadeIn(th))
-        self.L(1, Indicate(th, color=YELLOW))
-        for i in range(4):
-            self.L(i + 2, FadeIn(items[i], shift=UP * 0.2))
+def hbars(items, unit, wmax, y0=1.6, dy=1.2, x0=-2.6):
+    """[(name, value, colour, text)] -> rows (label, bar, value), bars to one scale."""
+    top, g = max(v for _, v, _, _ in items), VGroup()
+    for k, (n, v, c, s) in enumerate(items):
+        y = y0 - k * dy
+        r = Rectangle(width=max(0.05, wmax * v / top), height=0.6, stroke_width=0).set_fill(c, 0.9)
+        r.move_to([x0, y, 0], aligned_edge=LEFT)
+        g.add(VGroup(T(n, 24, FG).next_to([x0, y, 0], LEFT, buff=0.3), r, T(f"{s} {unit}", 24, c).next_to(r, RIGHT, buff=0.25)))
+    return g
 
 
-# ---------------------------------------------------------------- how to measure
-class Measure(Sec):
-    SID = "measure"
+class Small(Sec):
+    SID = "small"
 
     def body(self):
-        t = title("Measuring it")
+        t = title("The stopwatch: 16 numbers", VPS)
+        r = BENCH[0]
+        g = hbars([("linear search", r[1], YELLOW, f"{r[1]:.0f}"), ("hash set", r[4], GREEN, f"{r[4]:.0f}"),
+                   ("binary search", r[2], PURPLE, f"{r[2]:.0f}")], "ns", 6.5, y0=1.4, dy=1.1)
+        hid = chip("few big steps, or many tiny ones?", BLUE, 26).move_to([0, -2.05, 0])
         self.add(t)
-        items = rows_list([("rustc -O", "debug builds measure the wrong thing"),
-                           ("std::time::Instant over many lookups", "divide by the count"),
-                           ("std::hint::black_box", "the optimizer cannot delete the work"),
-                           ("best of 3 runs", "other processes only add time"),
-                           ("realistic inputs, fixed seed", "random keys, about half present")], BLUE, 24)
-        fit(items, t, buff=0.5)
-        self.L(0, 0.5)
-        for i in range(5):
-            self.L(i + 1, FadeIn(items[i], shift=UP * 0.2))
+        self.L(0)
+        self.L(1, LaggedStart(*[FadeIn(x[0]) for x in g], lag_ratio=0.3, run_time=1.5))
+        self.L(2, GrowFromEdge(g[0][1], LEFT, run_time=0.8), FadeIn(g[0][2], run_time=0.5))
+        self.L(3)
+        self.L(4, Indicate(g[0][0], color=YELLOW))
+        self.L(5, [GrowFromEdge(g[1][1], LEFT), FadeIn(g[1][2])], [GrowFromEdge(g[2][1], LEFT), FadeIn(g[2][2])])
+        self.L(6)
+        self.L(7)
+        self.L(8, up(hid))
+        self.L(9)
 
 
-# ---------------------------------------------------------------- bench code
-BC = [
-    "/// best of 3 runs, in ns per lookup",
-    "fn time_per_lookup<F: FnMut(u64) -> bool>(queries: &[u64],",
-    "                                          mut f: F) -> f64 {",
-    "    let mut best = f64::MAX;",
-    "    for _ in 0..3 {",
-    "        let t = Instant::now();",
-    "        let mut hits = 0u64;",
-    "        for &q in queries {",
-    "            hits += f(black_box(q)) as u64;",
-    "        }",
-    "        black_box(hits);",
-    "        best = best.min(t.elapsed().as_nanos() as f64",
-    "                        / queries.len() as f64);",
-    "    }",
-    "    best",
-    "}",
-    "// time_per_lookup(&queries, |x| set.contains(&x))",
-]
-
-
-class BenchCode(Sec):
-    SID = "bench_code"
-
-    def body(self):
-        t = title("The timing helper")
-        self.add(t)
-        c = rs(BC, 20, head="demo/search.rs")
-        fit(c, t, buff=0.35)
-        L = c.lines
-        marks = [None, VGroup(L[1], L[2]), VGroup(L[4], L[10]), VGroup(L[11], L[12]), L[16]]
-        self.L(0, FadeIn(c, run_time=0.8))
-        cur = None
-        for k in range(1, 5):
-            b = hl(marks[k], [YELLOW, BLUE, GREEN, PURPLE][k - 1])
-            self.L(k, *( [FadeOut(cur), Create(b)] if cur is not None else [Create(b)] ))
-            cur = b
-
-
-# ---------------------------------------------------------------- results table
-class Results(Sec):
-    SID = "results"
-
-    def body(self):
-        t = title("ns per lookup", "measured on a small VPS (best of 3)")
-        self.add(t)
-        lines = ["$ NO_TRACE=1 ./search bench"] + bench_lines()
-        r = term(lines, 20, head=ENV)
-        fit(r, t, buff=0.35)
-        L = r.lines
-        # line 0 command, 1 note, 2 header, 3.. sizes 16..1M
-        self.L(0, FadeIn(r))
-        b = hl(L[3], GREEN)
-        self.L(1, Create(b))
-        self.L(2, Indicate(L[3], color=GREEN))
-        b2 = hl(VGroup(L[5], L[11]), RED)
-        self.L(3, FadeOut(b), Create(b2))
-        b3 = hl(L[11], PURPLE)
-        self.L(4, FadeOut(b2), Create(b3))
-        self.L(5, FadeOut(b3), Indicate(VGroup(*L[3:12]), color=GREEN))
-
-
-# ---------------------------------------------------------------- chart
 class Chart(Sec):
     SID = "chart"
 
     def body(self):
-        t = title("The measured curves", "log-log: x = keys, y = ns per lookup")
-        self.add(t)
-        data = bench()
-        W, H = 9.0, 4.4
-        ox, oy = -4.6, -2.1
-        ymin, ymax = 1.0, 7.0   # 10 ns .. 10 ms
+        t = title("All the way to a million", VPS)
+        W, H, ox, oy, lo, hi = 9.0, 3.9, -4.6, -2.1, 1.0, 7.0      # 10 ns .. 10 ms
 
         def pt(i, ns):
-            return [ox + W * i / (len(data) - 1), oy + H * (math.log10(ns) - ymin) / (ymax - ymin), 0]
-
+            return [ox + W * i / (len(BENCH) - 1), oy + H * (math.log10(ns) - lo) / (hi - lo), 0]
         axes = VGroup(Line([ox, oy, 0], [ox + W, oy, 0], color=DIM), Line([ox, oy, 0], [ox, oy + H, 0], color=DIM))
-        ticks = VGroup()
-        for i, row in enumerate(data):
-            if i % 2 == 0:
-                lab = {16: "16", 256: "256", 4096: "4K", 65536: "64K", 1048576: "1M"}[row[0]]
-                ticks.add(T(lab, 18, DIM).move_to([pt(i, 10)[0], oy - 0.25, 0]))
-        for e, lab in ((1, "10 ns"), (2, "100 ns"), (3, "1 us"), (4, "10 us"), (5, "100 us"), (6, "1 ms"), (7, "10 ms")):
-            y = oy + H * (e - ymin) / (ymax - ymin)
-            ticks.add(T(lab, 16, DIM).next_to([ox, y, 0], LEFT, buff=0.12))
-            ticks.add(Line([ox, y, 0], [ox + W, y, 0], color=DIM, stroke_width=1, stroke_opacity=0.3))
-        series = []
-        for col, name, c in ((1, "linear", RED), (2, "binary", PURPLE), (3, "std bsearch", BLUE), (4, "HashSet", GREEN)):
-            pts = [pt(i, row[col]) for i, row in enumerate(data)]
-            ln = VMobject(color=c, stroke_width=5).set_points_as_corners(pts)
-            lab = T(name, 20, c).next_to(pts[-1], RIGHT, buff=0.15)
-            series.append((ln, lab))
-        # keep the end labels apart (binary and std bsearch end close together)
-        series[2][1].next_to(series[1][1], DOWN, buff=0.08)
-        series[1][1].shift(UP * 0.12)
-        series[2][1].shift(UP * 0.12)
-        self.L(0, Create(axes), FadeIn(ticks))
-        self.L(1, Create(series[0][0], run_time=2), FadeIn(series[0][1]))
-        self.L(2, [Create(series[1][0], run_time=1.5), FadeIn(series[1][1]),
-                   Create(series[2][0], run_time=1.5), FadeIn(series[2][1])])
-        self.L(3, Create(series[3][0], run_time=1.5), FadeIn(series[3][1]))
-        ring = hl(VGroup(*[T(".", 10).move_to(pt(0, data[0][c])) for c in (1, 2, 4)]), YELLOW, buff=0.25)
-        self.L(4, Create(ring))
-
-
-# ---------------------------------------------------------------- caches
-class Caches(Sec):
-    SID = "caches"
-
-    def body(self):
-        t = title("Same steps, different cost", "the memory hierarchy, measured")
+        for i, s in ((0, "16"), (2, "256"), (4, "4K"), (6, "64K"), (8, "1M")):
+            axes.add(T(s, 18, DIM).move_to([pt(i, 10)[0], oy - 0.23, 0]))
+        for e, s in ((2, "100 ns"), (4, "10 us"), (6, "1 ms")):
+            p = pt(0, 10 ** e)
+            axes.add(T(s, 18, DIM).next_to(p, LEFT, buff=0.12), Line(p, [ox + W, p[1], 0], color=DIM, stroke_width=1, stroke_opacity=0.3))
+        ser = []
+        for c, n, col in ((1, "linear", RED), (2, "binary", PURPLE), (4, "hash set", GREEN)):
+            pts = [pt(i, r[c]) for i, r in enumerate(BENCH)]
+            ser.append((VMobject(color=col, stroke_width=6).set_points_as_corners(pts), T(n, 22, col).next_to(pts[-1], RIGHT, buff=0.15)))
+        ser[1][1].shift(UP * 0.08)
+        ser[2][1].shift(DOWN * 0.08)
+        ms = T("3 ms", 24, RED, weight="BOLD").next_to(ser[0][1], DOWN, buff=0.1)
+        ns = T("87 ns", 24, GREEN, weight="BOLD").next_to(ser[2][1], DOWN, buff=0.1)
+        fac = chip("36,000 times", YELLOW, 24).move_to([1.7, 1.2, 0])
+        corner = Circle(0.45, color=YELLOW, stroke_width=4).move_to(pt(0, BENCH[0][2]))
         self.add(t)
-        data = {r[0]: r for r in bench()}
-        hdr = VGroup(*[T(s, 22, DIM) for s in ("linear search", "data", "comparisons", "ns / comparison")])
-        rows = VGroup(hdr)
-        for n, cmps, size in ((4096, 3046.2, "32 KiB"), (65536, 49281.8, "512 KiB"), (1048576, 783842.1, "8 MiB")):
-            per = data[n][1] / cmps
-            rows.add(VGroup(T(f"n = {n}", 22, FG, mono=True), T(size, 22, FG, mono=True),
-                            T(f"{cmps:,.0f}", 22, FG, mono=True), T(f"{per:.2f}", 24, YELLOW, mono=True)))
-        rows.arrange(DOWN, buff=0.3)
-        for r in rows:
-            for x, m in zip((-4.6, -1.6, 1.3, 4.4), r):
-                m.set_x(x)
-        bs = chip("binary: 2x comparisons (1K -> 1M keys), but 4.3x the time", PURPLE, 20)
-        hs = chip("HashSet: about 2x slower at 1M, the table left the caches", GREEN, 20)
-        moral = chip("Big O counts steps; the memory hierarchy prices them", YELLOW, 22)
-        g = VGroup(rows, bs, hs, moral).arrange(DOWN, buff=0.35)
-        fit(g, t, buff=0.4)
-        self.L(0, FadeIn(hdr))
-        self.L(1, FadeIn(rows[1], shift=UP * 0.2))
-        self.L(2, FadeIn(rows[2], shift=UP * 0.2), FadeIn(rows[3], shift=UP * 0.2))
-        self.L(3, FadeIn(bs, shift=UP * 0.2))
-        self.L(4, FadeIn(hs, shift=UP * 0.2))
-        self.L(5, FadeIn(moral, shift=UP * 0.2))
+        self.L(0, FadeIn(axes))
+        self.L(1)
+        self.L(2, Create(ser[0][0], run_time=2.4), FadeIn(ser[0][1]))
+        self.L(3, Create(ser[1][0], run_time=2.2), FadeIn(ser[1][1]))
+        self.L(4)
+        self.L(5, Create(ser[2][0], run_time=1.2), FadeIn(ser[2][1], run_time=0.5))
+        self.L(6, up(ms))
+        self.L(7, up(ns))
+        self.L(8, up(fac))
+        self.L(9, 1.0, Create(corner))
+        self.L(10)
 
 
-# ---------------------------------------------------------------- build cost
 class Build(Sec):
     SID = "build"
 
     def body(self):
-        t = title("Building the structure", "1M random u64 keys, measured on a small VPS")
+        t = title("Getting ready costs time too", "a million numbers  ·  " + VPS)
+        g = hbars([("sort the list", 68.5, PURPLE, "69"), ("fill a hash set", 174.4, GREEN, "174"),
+                   ("just walk, once", BENCH[-1][1] / 1e6, YELLOW, "3")], "ms", 6.5, y0=1.4, dy=1.1)
+        rule = chip("ask once: just look   ·   ask often: prepare", BLUE, 26).move_to([0, -2.05, 0])
         self.add(t)
-        lines = ["$ NO_TRACE=1 ./search build"] + [l for l in Path("demo/out/build.txt").read_text().splitlines() if l.strip()]
-        r = term(lines, 20, head=ENV)
-        rule = chip("few lookups: just scan  ·  millions of lookups: the build pays off", YELLOW, 20)
-        g = VGroup(r, rule).arrange(DOWN, buff=0.4)
-        fit(g, t, buff=0.4)
-        L = r.lines
-        for ln in L[1:]:
-            ln.set_opacity(0)
-        self.add(r)
-        self.L(0, Indicate(r[0], color=YELLOW))
-        self.L(1, L[1].animate.set_opacity(1))
-        self.L(2, L[2].animate.set_opacity(1))
-        self.L(3, L[3].animate.set_opacity(1), L[4].animate.set_opacity(1))
-        self.L(4, FadeIn(rule, shift=UP * 0.2))
+        self.L(0)
+        self.L(1, FadeIn(g[0][0]))
+        self.L(2, GrowFromEdge(g[0][1], LEFT), FadeIn(g[0][2]))
+        self.L(3, FadeIn(g[1][0], run_time=0.5), GrowFromEdge(g[1][1], LEFT), FadeIn(g[1][2]))
+        self.L(4, FadeIn(g[2][0]))
+        self.L(5, GrowFromEdge(g[2][1], LEFT), FadeIn(g[2][2]))
+        self.L(6)
+        self.L(7, up(rule))
 
 
-# ---------------------------------------------------------------- real systems
-class Real(Sec):
-    SID = "real"
-
-    def body(self):
-        t = title("Where this shows up")
-        self.add(t)
-        items = VGroup(
-            chip("Linux: sorted exception table, binary search on a kernel fault", BLUE, 22),
-            chip("Rust BTreeMap: up to 11 keys per node, linear search inside a node", YELLOW, 22),
-            chip("databases: B-trees, one page per node, log n page reads", PURPLE, 22),
-            chip("hash tables: symbol tables, the dentry cache, Python dicts", GREEN, 22),
-        ).arrange(DOWN, buff=0.35)
-        fit(items, t, buff=0.6)
-        self.L(0, 0.5)
-        for i in range(4):
-            self.L(i + 1, FadeIn(items[i], shift=UP * 0.2))
-
-
-# ---------------------------------------------------------------- mistakes
-class Mistakes(Sec):
-    SID = "mistakes"
-
-    def body(self):
-        t = title("Common mistakes")
-        self.add(t)
-        g = rows_list([("trusting Big O at small n", "a linear scan often wins"),
-                       ("debug builds, deleted work", "rustc -O and black_box"),
-                       ("measuring once", "repeat; say which machine"),
-                       ("ignoring the build cost", "sort or hash only if you look up often"),
-                       ("forgetting the worst case", "weak hash under attack = linear scan")], RED, 24)
-        fit(g, t, buff=0.45)
-        self.L(0, 0.5)
-        for i in range(5):
-            self.L(i + 1, FadeIn(g[i], shift=UP * 0.2))
-
-
-# ---------------------------------------------------------------- recap
 class Recap(Sec):
     SID = "recap"
 
     def body(self):
-        t = title("Recap")
-        items = VGroup(*[T("•  " + s, 24, FG) for s in (
-            "Big O: growth with n, constants ignored",
-            "71 in 16 keys: 14 comparisons (linear) vs 4 (binary)",
-            "linear wins at 16 keys; loses 36,000x to HashSet at 1M",
-            "constants, caches, branches, build cost: count, then measure",
-        )]).arrange(DOWN, buff=0.32, aligned_edge=LEFT)
-        nxt = chip("next: dsa02  dynamic arrays and amortized growth (Vec)", GREEN, 22)
-        g = VGroup(items, nxt).arrange(DOWN, buff=0.6)
-        fit(g, t, buff=0.6)
-        self.L(0, FadeIn(t, run_time=0.5))
-        for i in range(4):
-            self.L(i + 1, FadeIn(items[i], shift=UP * 0.2))
-        self.L(5, FadeIn(nxt, shift=UP * 0.2))
+        t = title("What to remember")
+        items = VGroup(chip("count the steps: how does the count grow?", BLUE, 26),
+                       chip("look at everything: grows.  halve it: barely grows", PURPLE, 26),
+                       chip("Big O names the shape, not the seconds", YELLOW, 26),
+                       chip("small lists: simple is often fast, so measure", GREEN, 26)).arrange(DOWN, buff=0.35)
+        nxt = T("Next: dsa02, a list that grows by itself", 24, DIM)
+        fit(stack(items, nxt, buff=0.55))
+        self.L(0, FadeIn(t))
+        self.L(1, up(items[0]))
+        self.L(2)
+        self.L(3, up(items[1]))
+        self.L(4, up(items[2]))
+        self.L(5, up(items[3]))
+        self.L(6)
+        self.L(7, FadeIn(nxt))

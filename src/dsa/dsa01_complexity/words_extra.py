@@ -1,6 +1,7 @@
 # dsa01 pronunciation rules, applied before src/common/words.py
 EXTRA = [
     (r"\bBig O\b", "big oh"),
+    (r"\bO of 1\b", "oh of one"),
     (r"\bO of\b", "oh of"),
     (r"\blog log\b", "log-log"),
     (r"\blog two of n\b", "log base two of n"),
@@ -17,6 +18,8 @@ EXTRA = [
     (r"\bwith n\b", "with en"),
     (r"\bof n\b", "of en"),
     (r"\bn is\b", "en is"),
+    (r"\bThe n is\b", "The en is"),
+    (r"\blo and hi\b", "low and high"),
     (r"\bn equals\b", "en equals"),
     (r"\brustc\b", "rust C"),
     (r"\bVec\b", "vec"),
