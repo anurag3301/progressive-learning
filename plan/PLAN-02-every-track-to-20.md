@@ -11,6 +11,7 @@ and the 22 C++ videos left over from PLAN-01 are mixed in, about every third vid
 - **Demos run on the VPS as a normal user:** no root, no unprivileged namespaces, no eBPF
   loading, no installs. Where a topic needs more, show what can be seen without it and say
   so on screen; never invent output.
+- **Optional side topics:** see the list at the end of this file.
 - **Tracking:** a box is ticked when its mp4 is rendered.
 
 Totals after this plan: C++ 42, every other track 20.
@@ -211,3 +212,19 @@ Totals after this plan: C++ 42, every other track 20.
 ## After this plan
 Write `PLAN-03` from the "Months 5-6" row and the uncovered items in [SCOPE.md](SCOPE.md).
 Show it to the user before making videos from it.
+
+---
+
+## Optional side topics
+Cut from the older videos when they were rewritten at the calm pace (2026-12-29). Bring one up
+only if it helps that video's story; otherwise leave it out, or give it a line in the slides.
+Never add one just to be complete.
+
+- `net11_ethernet_vlan`: network layers, each one wrapped inside the next
+- `crypto13_key_derivation`: post-quantum key exchange, combined with X25519 (ML-KEM)
+- `crypto14_merkle_trees`: certificate transparency logs
+- `crypto15_mutual_tls`: certificate revocation, and why short lifetimes help
+- `net18_quic`: 0-RTT, and why it can be replayed
+- `net19_packet_path`: the listen backlog
+- `cpp33_cache_friendly`: locality in space and in time; when changed cache lines are written back
+- `crypto20_secure_updates`: reproducible builds as a defence against hidden backdoors
