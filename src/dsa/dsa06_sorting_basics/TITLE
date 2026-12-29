@@ -1,1 +1,1 @@
-DSA 06: Sorting I, insertion sort and merge sort (loop invariants, insertion sort replayed from its Rust trace, inversions, best and worst inputs, merge sort with its buffer replayed, n log n, both side by side, stability, timings against std, what Rust 1.75's sort and sort_unstable do)
+DSA 06: Sorting I, insertion sort and merge sort (sorting like a hand of cards, both sorts replayed from their Rust traces, nearly sorted and reversed input, merging two sorted piles, why ten times the input is a hundred times the work, stability, what Rust's own sort does)

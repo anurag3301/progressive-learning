@@ -1,65 +1,48 @@
-"""dsa06 scenes. Every array animation replays a trace printed by demo/sort.rs
-(demo/out/ins.txt, ins_rev.txt, ins_near.txt, ins12.txt, merge.txt, merge12.txt);
-terminal panels are copied from demo/out.txt. Run on a small VPS (Ubuntu 24.04,
-rustc 1.75, Xeon E5-2680 v4). Merge sort's buffer is drawn as a second row: in the
-trace it is slots n..2n-1 of the same array."""
+"""dsa06 scenes. The array animations replay the traces printed by demo/sort.rs (demo/out/ins.txt,
+ins_rev.txt, ins_near.txt, merge.txt); the numbers come from demo/out/{count,stable,time}.txt. Everything
+was run on a small VPS (Ubuntu 24.04, rustc 1.75, Xeon E5-2680 v4). Merge sort's buffer is drawn as a
+second row: in the trace it is slots n..2n-1 of the same array."""
 from pathlib import Path
 
 from manim import (
-    DOWN, LEFT, RIGHT, UP, Create, FadeIn, FadeOut, GrowArrow, GrowFromEdge, Indicate,
-    LaggedStart, Line, Rectangle, Transform, VGroup, Write,
+    DOWN, LEFT, RIGHT, UP, Create, FadeIn, FadeOut, GrowFromEdge, Indicate, LaggedStart, Line, Rectangle,
+    VGroup, Write,
 )
 
 from algo import Array, chunks, load_trace
-from kit import (
-    BLUE, DIM, FG, GREEN, PURPLE, RED, YELLOW, Sec, T, arrow, box, chip, code, hl, term,
-    title,
-)
+from kit import BLUE, DIM, FG, GREEN, PURPLE, RED, YELLOW, Sec, T, box, chip, code, hl, term, title
 
-ENV = "bash  (small VPS: Ubuntu 24.04, rustc 1.75, Xeon E5-2680 v4)"
-TOP, BOT = 2.55, -2.5
+VPS = "small VPS, rustc 1.75"
+TOP, BOT = 2.5, -2.5
 EX = [5, 2, 9, 1, 7, 3, 8, 6]
-EX12 = [12, 3, 10, 1, 8, 5, 11, 2, 9, 6, 4, 7]
 
 
-def fit(g, top=TOP, bottom=BOT, w=13.2):
-    """Scale g to fit between the title and the subtitle zone, centred on x = 0.
-    (Never used on an Array: its slot positions assume it is only moved.)"""
+def fit(g, top=TOP, bottom=BOT, w=13.0):
+    """Scale g to fit between the title and the subtitle zone, centred there (never an Array)."""
     s = min(1.0, w / g.width, (top - bottom) / g.height)
     if s < 1:
         g.scale(s)
-    g.move_to([0, top - g.height / 2, 0])
-    return g
+    return g.move_to([0, (top + bottom) / 2, 0])
 
 
-def rs(lines, size=19, head=None):
-    return code(lines, size, head=head, language="rust")
+def up(m, **kw):
+    return FadeIn(m, shift=UP * 0.2, **kw)
 
 
-def dur(scene, k):
-    return scene._sents[k]["dur"]
+def stack(*ms, buff=0.4, **kw):
+    return VGroup(*ms).arrange(DOWN, buff=buff, **kw)
 
 
-def reveal(tm, upto=0):
-    for ln in tm.lines[upto:]:
-        ln.set_opacity(0)
+def row(*ms, buff=0.5, **kw):
+    return VGroup(*ms).arrange(RIGHT, buff=buff, **kw)
 
 
-def show(tm, a, b):
-    return VGroup(*tm.lines[a:b]).animate.set_opacity(1)
-
-
-def swap(b, new):
-    return Transform(b, new)
-
-
-def out_lines(name):
-    return [l for l in Path("demo", name).read_text(encoding="utf-8").splitlines()]
+def foot(s, color=GREEN):
+    return chip(s, color, 26).move_to([0, -2.0, 0])
 
 
 def by_ptr(ops):
-    """Insertion-sort trace -> one list per outer step (starting at its 'ptr'),
-    plus the final 'mark' ops as the last list."""
+    """Insertion trace -> one list per outer step (from its 'ptr'), then the final marks."""
     segs, tail = [], []
     for o in ops:
         if o["op"] == "ptr":
@@ -72,21 +55,21 @@ def by_ptr(ops):
 
 
 def by_note(ops):
-    """Merge-sort trace -> [(note text, ops without the note)], plus ('done', marks)."""
+    """Merge trace -> one list per merge (notes left out), then the final marks."""
     segs, tail = [], []
     for o in ops:
         if o["op"] == "note":
-            segs.append((o["text"], []))
+            segs.append([])
         elif o["op"] == "mark":
             tail.append(o)
         else:
-            segs[-1][1].append(o)
-    return segs + [("done", tail)]
+            segs[-1].append(o)
+    return segs + [tail]
 
 
-def state_after(values, seg_lists):
+def state_after(values, segs):
     v = list(values)
-    for ops in seg_lists:
+    for ops in segs:
         for o in ops:
             if o["op"] == "swap":
                 v[o["i"]], v[o["j"]] = v[o["j"]], v[o["i"]]
@@ -95,15 +78,8 @@ def state_after(values, seg_lists):
     return v
 
 
-def legend():
-    return VGroup(chip("yellow = compare", YELLOW, 18), chip("red = swap", RED, 18),
-                  chip("purple = write", PURPLE, 18), chip("green = final place", GREEN, 18)).arrange(RIGHT, buff=0.2)
-
-
 class TwoRow(Array):
-    """An Array of 2n slots drawn as two rows: slots 0..n-1 (the array) on top and
-    slots n..2n-1 (merge sort's buffer) underneath, so the trace's buffer writes
-    land in the second row. Width is per row."""
+    """An Array of 2n slots drawn as two rows: the list on top, merge sort's buffer underneath."""
 
     def __init__(self, values, buf=None, width=8.0, dy=2.5, **kw):
         n = len(values)
@@ -117,111 +93,134 @@ class TwoRow(Array):
             self.idx[k].shift(shift)
             self.idx[k].become(T(str(k - n), max(12, self.size - 8), DIM, mono=True).move_to(self.idx[k]))
             self.items[k][0].set_stroke(DIM)
-            if not any(buf):
+            if buf[k - n] == 0:
                 self.items[k][1].set_opacity(0)
 
     def row(self, r):
         return VGroup(*self.items[r * self.n0:(r + 1) * self.n0])
 
 
-INS = by_ptr(load_trace("demo/out/ins.txt"))            # 7 steps + marks
-INS_REV = load_trace("demo/out/ins_rev.txt")
-INS_NEAR = load_trace("demo/out/ins_near.txt")
-INS12 = load_trace("demo/out/ins12.txt")
-MERGE = by_note(load_trace("demo/out/merge.txt"))       # 7 merges + marks
-MERGE12 = [o for o in load_trace("demo/out/merge12.txt") if o["op"] != "note"]
+INS = by_ptr(load_trace("demo/out/ins.txt"))            # 7 steps, then the marks
+MERGE = by_note(load_trace("demo/out/merge.txt"))       # 7 merges, then the marks
 
 
-# ---------------------------------------------------------------- intro
+class Replay(Sec):
+    def play_ops(self, arr, k, ops, **kw):
+        """Sentence k with trace ops, using its audio and most of the pause after it."""
+        self.L(k, arr.replay(ops, self._sents[k]["dur"] + 0.45, **kw))
+
+
+def bars(values, w=9.0, h=2.5, x=0.0, y=0.25):
+    return Array(values, style="bars", width=w, height=h).move_to([x, y, 0])
+
+
+def card(v, color=BLUE):
+    return box(str(v), 0.85, 1.1, color, 30)
+
+
 class Intro(Sec):
     SID = "intro"
 
     def body(self):
-        kick = T("SYSTEMS PROGRAMMING  ·  DATA STRUCTURES & ALGORITHMS  ·  06", 20, BLUE, weight="BOLD")
-        big = T("Sorting I", 64, weight="BOLD")
-        sub = T("insertion sort and merge sort", 30, DIM)
-        card = VGroup(kick, big, sub).arrange(DOWN, buff=0.25)
-        bar = Line(LEFT * 3, RIGHT * 3, color=BLUE, stroke_width=6).next_to(card, DOWN, buff=0.3)
-        uses = VGroup(*[chip(s, DIM, 19) for s in ("database indexes", "search results", "ls", "build tools")]).arrange(RIGHT, buff=0.25)
-        uses.next_to(bar, DOWN, buff=0.35)
-        two = VGroup(chip("insertion sort: O(n^2)", YELLOW, 22), chip("merge sort: O(n log n)", GREEN, 22)).arrange(RIGHT, buff=0.4)
-        two.next_to(uses, DOWN, buff=0.35)
-        t1 = VGroup(*[chip(s, PURPLE, 19) for s in ("Rust, from scratch", "replayed traces", "counted comparisons", "vs std")]).arrange(RIGHT, buff=0.25)
-        t1.next_to(two, DOWN, buff=0.3)
-        t2 = VGroup(chip("loop invariants", BLUE, 19), chip("stability", BLUE, 19)).arrange(RIGHT, buff=0.25).next_to(t1, DOWN, buff=0.2)
-        env = T("small VPS  ·  rustc 1.75  ·  std only  ·  all output is real", 20, GREEN).next_to(t2, DOWN, buff=0.3)
-        fit(VGroup(card, bar, uses, two, t1, t2, env), top=3.4)
-        self.L(0, [FadeIn(kick, shift=DOWN * 0.2), Write(big, run_time=1.0)], FadeIn(sub), GrowFromEdge(bar, LEFT),
-               LaggedStart(*[FadeIn(c) for c in uses], lag_ratio=0.3, run_time=1.2))
-        self.L(1, LaggedStart(*[FadeIn(c, shift=UP * 0.2) for c in two], lag_ratio=0.4, run_time=1.2))
-        self.L(2, Indicate(two, color=YELLOW, run_time=1.2))
-        self.L(3, LaggedStart(*[FadeIn(c, shift=UP * 0.2) for c in t1], lag_ratio=0.3, run_time=1.5))
-        self.L(4, LaggedStart(*[FadeIn(c, shift=UP * 0.2) for c in t2], lag_ratio=0.3, run_time=1.0))
-        self.L(5, FadeIn(env, shift=UP * 0.2))
+        kick = T("DATA STRUCTURES & ALGORITHMS  ·  06", 20, BLUE, weight="BOLD")
+        big = T("How would you sort these?", 54, weight="BOLD")
+        bar = Line(LEFT * 3, RIGHT * 3, color=BLUE, stroke_width=6)
+        fit(stack(kick, big, bar), top=3.3, bottom=0.7)
+        cs = row(*[card(v) for v in EX], buff=0.2).move_to([0, -0.6, 0])
+        two = row(chip("insertion sort", YELLOW, 26), chip("merge sort", GREEN, 26), buff=0.6).move_to([0, -2.0, 0])
+        self.L(0, [FadeIn(kick), Write(big, run_time=1.2)], LaggedStart(*[FadeIn(c) for c in cs], lag_ratio=0.2, run_time=1.8))
+        for k in range(1, 6):
+            self.L(k)
+        self.L(6, GrowFromEdge(bar, LEFT))
+        self.L(7, up(two[0]))
+        self.L(8, up(two[1]))
+        self.L(9)
 
 
-# ---------------------------------------------------------------- setup
 class Setup(Sec):
     SID = "setup"
 
     def body(self):
-        t = title("The running example", "8 values; every animation replays the Rust program's trace")
-        arr = Array(EX, style="bars", width=8.0, height=2.4).move_to([0, 0.35, 0])
-        lg = legend().move_to([0, -2.0, 0])
+        t = title("Eight numbers")
+        arr = bars(EX)
+        lg = row(chip("yellow = compare", YELLOW, 24), chip("red = swap", RED, 24), chip("green = in place", GREEN, 24), buff=0.4)
+        lg.move_to([0, -2.0, 0])
         self.add(t)
         self.L(0, FadeIn(arr))
-        self.L(1, Indicate(arr.items, color=BLUE), Indicate(arr.idx, color=BLUE))
-        self.L(2, 0.3)
-        self.L(3, LaggedStart(*[FadeIn(c, shift=UP * 0.2) for c in lg], lag_ratio=0.3, run_time=1.6))
-        src = T("demo/sort.rs  ->  TRACE lines  ->  demo/out/*.txt  ->  this animation", 20, PURPLE, mono=True)
-        src.next_to(t, DOWN, buff=0.15)
-        self.L(4, [FadeOut(t[1]), FadeIn(src)])
+        self.L(1, Indicate(arr.items[2], color=BLUE))
+        self.L(2)
+        self.L(3)
+        for k in range(3):
+            self.L(k + 4, up(lg[k]))
+        self.L(7)
+        self.L(8)
 
 
-# ---------------------------------------------------------------- insertion idea
-class InsIdea(Sec):
-    SID = "ins_idea"
+class Cards(Sec):
+    SID = "cards"
 
     def body(self):
-        t = title("Insertion sort: like a hand of cards")
-        st = VGroup(*[box(str(v), 0.8, 0.8, GREEN, size=24) for v in (2, 5, 9)]).arrange(RIGHT, buff=0.1)
-        nxt = box("1", 0.8, 0.8, YELLOW, size=24)
-        rest = VGroup(*[box(str(v), 0.8, 0.8, DIM, size=24) for v in (7, 3, 8, 6)]).arrange(RIGHT, buff=0.1)
-        row = VGroup(st, nxt, rest).arrange(RIGHT, buff=0.35)
-        lab_s = T("sorted prefix a[0..i)", 20, GREEN).next_to(st, UP, buff=0.2)
-        lab_n = T("a[i]", 20, YELLOW).next_to(nxt, UP, buff=0.2)
-        inv = box("invariant: before step i, a[0..i) is sorted", 9.0, 0.9, BLUE, size=24)
-        start = chip("start: i = 1, one element is sorted", DIM, 20)
-        end = chip("each step: prefix grows by one; i = n: all sorted", GREEN, 20)
-        why = chip("invariants: how you convince yourself (and a reviewer) a loop is right", PURPLE, 19)
-        hint = T("take a[i], slide it left past every bigger value", 20, YELLOW)
-        fit(VGroup(VGroup(lab_s, row, hint).arrange(DOWN, buff=0.2), inv, start, end, why).arrange(DOWN, buff=0.35))
-        lab_s.next_to(st, UP, buff=0.2)
-        lab_n.next_to(nxt, UP, buff=0.2)
+        t = title("Like a hand of cards")
+        hand = row(*[card(v, GREEN) for v in (2, 5, 9)], buff=0.2)
+        new = card(1, YELLOW)
+        rest = row(*[card(v, DIM) for v in (7, 3, 8, 6)], buff=0.2)
+        VGroup(hand, new, rest).arrange(RIGHT, buff=0.6).move_to([0, 0.6, 0])
+        a = T("in order", 24, GREEN).next_to(hand, DOWN, buff=0.35)
+        b = T("the next card", 24, YELLOW).next_to(new, UP, buff=0.35)
+        f = foot("the left side is always sorted")
+        step = hand[1].get_x() - hand[0].get_x()
+        front = hand[0].get_center()
         self.add(t)
-        self.L(0, FadeIn(row), FadeIn(lab_s), FadeIn(lab_n))
-        self.L(1, Indicate(nxt, color=YELLOW), FadeIn(hint, shift=UP * 0.2))
-        self.L(2, FadeIn(inv, shift=UP * 0.2))
-        self.L(3, FadeIn(start, shift=UP * 0.2))
-        self.L(4, FadeIn(end, shift=UP * 0.2))
-        self.L(5, FadeIn(why, shift=UP * 0.2))
+        self.L(0, [FadeIn(hand), FadeIn(new), FadeIn(rest)])
+        self.L(1, up(a))
+        self.L(2, up(b, run_time=0.7), new.animate.shift(DOWN * 1.5 + LEFT * 0.4))
+        b_out = FadeOut(b, run_time=0.4)
+        self.L(3, b_out, FadeOut(a, run_time=0.4), new.animate(run_time=1.4).set_x(front[0]))
+        self.L(4, hand.animate(run_time=0.8).shift(RIGHT * step), new.animate(run_time=0.8).move_to(front))
+        self.L(5)
+        self.L(6)
+        self.L(7, up(f))
+        self.L(8)
+        self.L(9)
+        self.L(10)
 
 
-# ---------------------------------------------------------------- insertion code
-INS_SRC = ["fn insertion_sort<T: Copy, F: Fn(&T, &T) -> bool>(a: &mut [T], less: F, ...) {",
-           "    for i in 1..a.len() {",
-           "        let mut j = i;",
-           "        while j > 0 {",
-           "            st.cmps += 1;",
-           "            if !less(&a[j], &a[j - 1]) {",
-           "                break; // a[j-1] <= a[j]: in place (equal keys stop here: stable)",
-           "            }",
-           "            a.swap(j - 1, j);",
-           "            st.moves += 1;",
-           "            j -= 1;",
-           "        }",
-           "    }",
-           "}"]
+class InsA(Replay):
+    SID = "ins_a"
+
+    def body(self):
+        t = title("Insertion sort", "replayed from demo/out/ins.txt")
+        arr = bars(EX)
+        self.add(t, arr)
+        self.L(0)
+        self.L(1, Indicate(arr.items[0], color=GREEN))
+        self.play_ops(arr, 2, INS[0])
+        self.play_ops(arr, 3, INS[1])
+        self.play_ops(arr, 4, INS[2][:3])
+        self.play_ops(arr, 5, INS[2][3:])
+        self.play_ops(arr, 6, INS[3])
+        self.L(7, Create(b := hl(VGroup(*[arr.item_at(k) for k in range(5)]), GREEN)))
+        self.L(8, FadeOut(b))
+
+
+class InsB(Replay):
+    SID = "ins_b"
+
+    def body(self):
+        t = title("Insertion sort", "replayed from demo/out/ins.txt")
+        arr = bars(state_after(EX, INS[:4]))
+        arr.pointer("i", 4)
+        f = foot("12 swaps, one for each pair in the wrong order", RED)
+        self.add(t, arr)
+        self.play_ops(arr, 0, INS[4][:7])
+        self.play_ops(arr, 1, INS[4][7:])
+        self.play_ops(arr, 2, INS[5])
+        self.play_ops(arr, 3, INS[6][:7])
+        self.play_ops(arr, 4, INS[6][7:])
+        self.play_ops(arr, 5, INS[7])
+        self.L(6, FadeOut(arr.ptrs["i"]))
+        self.L(7, up(f))
+        self.L(8)
 
 
 class InsCode(Sec):
@@ -229,406 +228,290 @@ class InsCode(Sec):
 
     def body(self):
         t = title("Insertion sort in Rust")
-        c = rs(INS_SRC, 19, head="demo/sort.rs (excerpt: trace calls and parameters left out)")
+        c = code(["for i in 1..a.len() {",
+                  "    let mut j = i;",
+                  "    while j > 0 {",
+                  "        if !less(&a[j], &a[j - 1]) { break; }",
+                  "        a.swap(j - 1, j);",
+                  "        j -= 1;",
+                  "    }",
+                  "}"], 28, head="demo/sort.rs  (shortened: tracing and counting left out)", language="rust")
         fit(c)
+        L = c.lines
         self.add(t)
-        self.L(0, FadeIn(c, shift=UP * 0.2))
-        b = hl(c.lines[1])
-        self.L(1, Create(b))
-        self.L(2, swap(b, hl(VGroup(*c.lines[2:6]))))
-        self.L(3, swap(b, hl(VGroup(*c.lines[5:7]), GREEN)))
-        self.L(4, swap(b, hl(VGroup(*c.lines[8:11]), RED)))
-        self.L(5, swap(b, hl(c.lines[0], PURPLE)))
+        self.L(0, FadeIn(c))
+        self.L(1, Create(b := hl(VGroup(*L[0:2]), BLUE)))
+        self.L(2, FadeOut(b, run_time=0.4), Create(b := hl(VGroup(*L[2:6])), run_time=0.8))
+        self.L(3, FadeOut(b, run_time=0.4), Create(b := hl(L[3], GREEN), run_time=0.8))
+        self.L(4)
+        self.L(5, FadeOut(b, run_time=0.4), Create(b := hl(VGroup(*L[4:6]), RED), run_time=0.8))
+        self.L(6, FadeOut(b, run_time=0.4), Create(b := hl(L[3], GREEN), run_time=0.8))
+        self.L(7)
 
 
-# ---------------------------------------------------------------- insertion runs
-def ins_array(values):
-    return Array(values, style="bars", width=8.0, height=2.4).move_to([0, 0.45, 0])
-
-
-class InsRunA(Sec):
-    SID = "ins_run_a"
+class Near(Replay):
+    SID = "near"
 
     def body(self):
-        t = title("Insertion sort, replayed", "from demo/out/ins.txt")
-        arr = ins_array(EX)
-        lg = legend().scale(0.85).move_to([0, -2.25, 0])
-        self.add(t)
-        self.L(0, FadeIn(arr), FadeIn(lg))
+        t = title("It depends on the input", "replayed from demo/out  ·  the backwards run is played faster")
+        near = bars([1, 2, 3, 5, 4, 6, 7, 8], w=5.8, h=2.1, x=-3.4, y=0.1)
+        rev = bars([8, 7, 6, 5, 4, 3, 2, 1], w=5.8, h=2.1, x=3.4, y=0.1)
+        ln = chip("almost sorted:  1 swap", GREEN, 24).move_to([-3.4, -2.2, 0])
+        lr = chip("backwards:  28 swaps", RED, 24).move_to([3.4, -2.2, 0])
+        pn, pr = chunks(load_trace("demo/out/ins_near.txt"), 2), chunks(load_trace("demo/out/ins_rev.txt"), 4)
+        self.L(0, FadeIn(t))
+        self.L(1, FadeIn(near))
+        self.play_ops(near, 2, pn[0])
+        self.play_ops(near, 3, pn[1])
+        self.L(4, up(ln, run_time=0.7), FadeIn(rev))
         for k in range(4):
-            self.L(k + 1, arr.replay(INS[k], dur(self, k + 1) - 0.3))
+            if k < 3:
+                self.play_ops(rev, k + 5, pr[k])
+        self.L(8, rev.replay(pr[3], self._sents[8]["dur"] - 0.6), up(lr))
+        self.L(9)
 
 
-class InsRunB(Sec):
-    SID = "ins_run_b"
-
-    def body(self):
-        t = title("Insertion sort, replayed", "from demo/out/ins.txt")
-        arr = ins_array(state_after(EX, INS[:4]))
-        arr.pointer("i", 4)
-        res = T("17 comparisons, 12 swaps", 24, RED, mono=True).move_to(t[1])
-        self.add(t, arr)
-        for k in range(3):
-            self.L(k, arr.replay(INS[4 + k], dur(self, k) - 0.3))
-        ptr = arr.ptrs["i"]
-        self.L(3, arr.replay(INS[7], dur(self, 3) - 1.0), FadeOut(ptr, run_time=0.6))
-        self.L(4, [FadeOut(t[1]), FadeIn(res)])
-        inv = chip("12 inversions: (5,2) (5,1) (5,3) (2,1) (9,1) (9,7) (9,3) (9,8) (9,6) (7,3) (7,6) (8,6)", RED, 17)
-        inv.next_to(t, DOWN, buff=0.12)
-        if inv.width > 13:
-            inv.scale_to_fit_width(13)
-        self.L(5, Create(hl(res, RED)), FadeIn(inv))
+def hbars(items, wmax, y0, dy, x0=-3.0):
+    """[(name, value, colour, text)] -> rows (label, bar, value), bars to one scale."""
+    top, g = max(v for _, v, _, _ in items), VGroup()
+    for k, (n, v, c, s) in enumerate(items):
+        y = y0 - k * dy
+        r = Rectangle(width=max(0.04, wmax * v / top), height=0.65, stroke_width=0).set_fill(c, 0.9)
+        r.move_to([x0, y, 0], aligned_edge=LEFT)
+        g.add(VGroup(T(n, 24, FG).next_to([x0, y, 0], LEFT, buff=0.3), r, T(s, 24, c).next_to(r, RIGHT, buff=0.25)))
+    return g
 
 
-# ---------------------------------------------------------------- extremes
-class InsExtremes(Sec):
-    SID = "ins_extremes"
+def grow(r, t=1.0):
+    return [GrowFromEdge(r[1], LEFT, run_time=t), FadeIn(r[2], run_time=t)]
+
+
+class Cost(Sec):
+    SID = "cost"
 
     def body(self):
-        t = title("Same size, very different work", "demo/out/ins_rev.txt  ·  demo/out/ins_near.txt")
-        rev = Array([8, 7, 6, 5, 4, 3, 2, 1], style="bars", width=5.6, height=2.2).move_to([-3.4, 0.3, 0])
-        near = Array([1, 2, 3, 5, 4, 6, 7, 8], style="bars", width=5.6, height=2.2).move_to([3.4, 0.3, 0])
-        lr = T("reversed", 22, RED).next_to(rev, UP, buff=0.15)
-        ln = T("nearly sorted", 22, GREEN).next_to(near, UP, buff=0.15)
-        cr = chip("28 comparisons, 28 swaps", RED, 20).move_to([-3.4, -2.05, 0])
-        cn = chip("8 comparisons, 1 swap", GREEN, 20).move_to([3.4, -2.05, 0])
-        parts = chunks(INS_REV, 3)
+        t = title("What about longer lists?", "insertion sort, comparisons on random numbers")
+        g = hbars([("1000 numbers", 252393, YELLOW, "250 thousand"), ("10,000 numbers", 25055518, RED, "25 million")], 6.6, 1.2, 1.2)
+        f = chip("10 times the cards, 100 times the work:  O(n^2)", RED, 28).move_to([0, -1.6, 0])
         self.add(t)
-        self.L(0, FadeIn(rev), FadeIn(near))
-        self.L(1, FadeIn(lr, shift=DOWN * 0.2))
-        self.L(2, FadeIn(ln, shift=DOWN * 0.2))
-        self.L(3, [rev.replay(parts[0], dur(self, 3) - 0.3), near.replay(INS_NEAR, dur(self, 3) - 0.3)])
-        self.L(4, [rev.replay(parts[1], dur(self, 4) - 0.3), FadeIn(cn)])
-        self.L(5, [rev.replay(parts[2], dur(self, 5) - 0.3), FadeIn(cr)])
+        self.L(0)
+        self.L(1, FadeIn(g[0][0]))
+        self.L(2, grow(g[0]))
+        self.L(3, FadeIn(g[1][0]))
+        self.L(4, grow(g[1], 2.2))
+        self.L(5)
+        self.L(6)
+        self.L(7)
+        self.L(8, up(f))
+        self.L(9)
 
 
-# ---------------------------------------------------------------- insertion cost
-CNT = out_lines("out/count.txt")
-
-
-class InsCost(Sec):
-    SID = "ins_cost"
+class Piles(Sec):
+    SID = "piles"
 
     def body(self):
-        t = title("What insertion sort costs")
-        tm = term(["$ ./sort count"] + CNT, 20, head=ENV + "  (comparisons; random inputs from a fixed seed)")
-        fit(tm)
-        f1 = chip("best case (sorted): n - 1", GREEN, 20)
-        f2 = chip("worst (reversed): n(n-1)/2", RED, 20)
-        f3 = chip("random: about n^2 / 4", YELLOW, 20)
-        fs = VGroup(f1, f2, f3).arrange(RIGHT, buff=0.3).next_to(tm, DOWN, buff=0.35)
-        if fs.width > 13:
-            fs.scale_to_fit_width(13)
-        reveal(tm, 0)
+        t = title("Two sorted piles")
+        a = row(card(2), card(5), buff=0.2).move_to([-2.6, 1.3, 0])
+        b = row(card(1), card(9), buff=0.2).move_to([2.6, 1.3, 0])
+        ys = [Rectangle(width=0.95, height=1.2, color=DIM, stroke_width=2) for _ in range(4)]
+        slots = row(*ys, buff=0.15).move_to([0, -1.1, 0])
+        f = T("merging: always take the smaller front card", 26, GREEN).move_to([0, -2.2, 0])
+
+        def go(c, k, t_=1.0):
+            return [c.animate(run_time=t_).move_to(slots[k]), c[0].animate(run_time=t_).set_stroke(GREEN)]
         self.add(t)
-        self.L(0, FadeIn(tm), show(tm, 0, 2), Create(b := hl(tm.lines[1], DIM)))
-        self.L(1, show(tm, 2, 8), swap(b, hl(tm.lines[6], GREEN)), FadeIn(f1))
-        self.L(2, swap(b, hl(tm.lines[7], RED)), FadeIn(f2))
-        self.L(3, swap(b, hl(tm.lines[4], YELLOW)), FadeIn(f3))
-        self.L(4, swap(b, hl(tm.lines[5], YELLOW)))
-        self.L(5, FadeOut(b), Indicate(f1, color=GREEN))
+        self.L(0)
+        self.L(1, [FadeIn(a), FadeIn(b)])
+        self.L(2, FadeIn(slots))
+        fr = VGroup(hl(a[0]), hl(b[0]))
+        self.L(3, Create(fr))
+        self.L(4, FadeOut(fr, run_time=0.3), b[0].animate(run_time=0.8).move_to(slots[0]), a[0].animate(run_time=0.8).move_to(slots[1]),
+               a[1].animate(run_time=0.8).move_to(slots[2]))
+        self.L(5, 1.6, b[1].animate(run_time=0.9).move_to(slots[3]))
+        self.L(6, [m[0].animate.set_stroke(GREEN) for m in (*a, *b)])
+        self.L(7)
+        self.L(8, up(f))
+        self.L(9)
 
 
-# ---------------------------------------------------------------- merge idea
-class MergeIdea(Sec):
-    SID = "merge_idea"
+class Split(Sec):
+    SID = "split"
 
     def body(self):
-        t = title("Merge sort: divide and conquer")
-        lv = [[EX], [EX[:4], EX[4:]], [EX[:2], EX[2:4], EX[4:6], EX[6:]], [[v] for v in EX]]
-        rows = VGroup()
-        for level in lv:
-            rows.add(VGroup(*[chip(" ".join(map(str, g)), BLUE, 18) for g in level]).arrange(RIGHT, buff=0.3))
-        rows.arrange(DOWN, buff=0.3)
-        m = VGroup(chip("1 2 5 9", GREEN, 20), T("+", 24), chip("3 6 7 8", GREEN, 20), T("->", 24, DIM),
-                   chip("1 2 3 5 6 7 8 9", GREEN, 20)).arrange(RIGHT, buff=0.2)
-        inv = chip("merge invariant: the output so far = the smallest elements seen, sorted", PURPLE, 19)
-        cost = chip("each comparison places one element: at most n - 1 comparisons", YELLOW, 19)
-        fit(VGroup(rows, m, inv, cost).arrange(DOWN, buff=0.3))
+        t = title("Cut it in half")
+        levels = [[EX], [EX[:4], EX[4:]], [EX[:2], EX[2:4], EX[4:6], EX[6:]], [[v] for v in EX]]
+        rows = VGroup(*[row(*[chip(" ".join(map(str, g)), GREEN if k == 3 else BLUE, 24) for g in lv], buff=(0.4, 1.2, 0.5, 0.14)[k])
+                        for k, lv in enumerate(levels)]).arrange(DOWN, buff=0.35)
+        if rows.width > 13:
+            rows.scale_to_fit_width(13)
+        rows.move_to([0, 0.6, 0])
+        c = code(["sort_rec(a, buf, lo, mid, ...);",
+                  "sort_rec(a, buf, mid, hi, ...);",
+                  "merge(a, buf, lo, mid, hi, ...);"], 28, head="demo/sort.rs, sort_rec  (shortened)", language="rust")
+        c.move_to([0, 0.2, 0])
+        L = c.lines
         self.add(t)
         self.L(0, FadeIn(rows[0]))
-        self.L(1, LaggedStart(*[FadeIn(r, shift=DOWN * 0.2) for r in rows[1:3]], lag_ratio=0.5, run_time=1.4))
-        self.L(2, FadeIn(rows[3], shift=DOWN * 0.2))
-        self.L(3, FadeIn(m, shift=UP * 0.2))
-        self.L(4, FadeIn(inv, shift=UP * 0.2))
-        self.L(5, FadeIn(cost, shift=UP * 0.2))
+        self.L(1, FadeIn(rows[1], shift=DOWN * 0.2))
+        self.L(2, FadeIn(rows[2], shift=DOWN * 0.2), 0.6, FadeIn(rows[3], shift=DOWN * 0.2))
+        self.L(3)
+        self.L(4)
+        self.L(5, [FadeOut(rows), FadeIn(c)])
+        self.L(6, LaggedStart(*[Indicate(x, color=YELLOW) for x in L[0:3]], lag_ratio=1.0, run_time=3.0))
+        self.L(7)
+        self.L(8)
+        self.L(9)
 
 
-# ---------------------------------------------------------------- merge code
-MERGE_SRC = ["fn merge<T: Copy + Display, F: Fn(&T, &T) -> bool>(a: &mut [T], buf: &mut [T], lo, mid, hi, ...) {",
-             "    for k in lo..hi {",
-             "        buf[k] = a[k];",
-             "    }",
-             "    let (mut i, mut j) = (lo, mid);",
-             "    for k in lo..hi {",
-             "        let take_left = if i == mid {",
-             "            false",
-             "        } else if j == hi {",
-             "            true",
-             "        } else {",
-             "            !less(&buf[j], &buf[i]) // on a tie take the left one: stable",
-             "        };",
-             "        let v = if take_left { i += 1; buf[i - 1] } else { j += 1; buf[j - 1] };",
-             "        a[k] = v;",
-             "    }",
-             "}"]
-REC_SRC = ["let mid = lo + (hi - lo) / 2;",
-           "sort_rec(a, buf, lo, mid, less, tr, st);",
-           "sort_rec(a, buf, mid, hi, less, tr, st);",
-           "merge(a, buf, lo, mid, hi, less, tr, st);"]
-
-
-class MergeCode(Sec):
-    SID = "merge_code"
-
-    def body(self):
-        t = title("The merge in Rust")
-        c = rs(MERGE_SRC, 18, head="demo/sort.rs (excerpt: trace calls and counters left out, condensed)")
-        r = rs(REC_SRC, 18, head="demo/sort.rs, sort_rec (excerpt)")
-        fit(VGroup(c, r).arrange(DOWN, buff=0.25, aligned_edge=LEFT))
-        self.add(t)
-        self.L(0, FadeIn(c, shift=UP * 0.2))
-        b = hl(VGroup(*c.lines[1:4]), PURPLE)
-        self.L(1, Create(b))
-        self.L(2, swap(b, hl(c.lines[4])))
-        self.L(3, swap(b, hl(VGroup(*c.lines[6:10]))))
-        self.L(4, swap(b, hl(c.lines[11], GREEN)))
-        self.L(5, FadeIn(r, shift=UP * 0.2), swap(b, hl(VGroup(*r.lines[1:4]), BLUE)))
-
-
-# ---------------------------------------------------------------- merge runs
 def merge_view(values, buf=None):
-    arr = TwoRow(values, buf, width=8.0, dy=2.45, style="bars", height=1.45).move_to([0.3, -0.05, 0])
-    la = T("array", 20, BLUE).next_to(arr.row(0), LEFT, buff=0.45)
-    lb = T("buffer", 20, DIM).next_to(arr.row(1), LEFT, buff=0.45)
-    return arr, VGroup(la, lb)
+    arr = TwoRow(values, buf, width=8.8, dy=2.4, style="bars", height=1.4).move_to([0.6, -0.1, 0])
+    labs = VGroup(T("list", 24, BLUE).next_to(arr.row(0), LEFT, buff=0.4), T("workbench", 24, DIM).next_to(arr.row(1), LEFT, buff=0.4))
+    return arr, labs
 
 
-def caption(text):
-    return T(text.replace(" with ", "\n+ "), 20, YELLOW, mono=True).move_to([5.75, -0.4, 0])
-
-
-class MergeRunA(Sec):
-    SID = "merge_run_a"
+class MergeA(Replay):
+    SID = "merge_a"
 
     def body(self):
-        t = title("Merge sort, replayed", "from demo/out/merge.txt")
+        t = title("Merge sort", "replayed from demo/out/merge.txt")
         arr, labs = merge_view(EX)
         self.add(t)
         self.L(0, FadeIn(arr), FadeIn(labs))
-        cap = caption(MERGE[0][0])
-        self.L(1, [arr.replay(MERGE[0][1], dur(self, 1) - 0.3), FadeIn(cap, run_time=0.4)])
-        for k in (1, 2):
-            new = caption(MERGE[k][0])
-            self.L(k + 1, [arr.replay(MERGE[k][1], dur(self, k + 1) - 0.3), Transform(cap, new, run_time=0.4)])
-        b = hl(VGroup(*arr.items[0:4]), GREEN)
-        self.L(4, Create(b), Indicate(VGroup(*arr.items[4:8]), color=DIM))
+        self.L(1)
+        self.play_ops(arr, 2, MERGE[0][:2])
+        self.play_ops(arr, 3, MERGE[0][2:])
+        self.play_ops(arr, 4, MERGE[1])
+        self.play_ops(arr, 5, MERGE[2][:4])
+        self.play_ops(arr, 6, MERGE[2][4:10])
+        self.play_ops(arr, 7, MERGE[2][10:])
+        self.L(8, Create(hl(VGroup(*arr.items[0:4]), GREEN)))
 
 
-class MergeRunB(Sec):
-    SID = "merge_run_b"
+class MergeB(Replay):
+    SID = "merge_b"
 
     def body(self):
-        t = title("Merge sort, replayed", "from demo/out/merge.txt")
-        full = state_after(EX + [0] * 8, [ops for _, ops in MERGE[:3]])
+        t = title("Merge sort", "replayed from demo/out/merge.txt")
+        full = state_after(EX + [0] * 8, MERGE[:3])
         arr, labs = merge_view(full[:8], full[8:])
-        cap = caption(MERGE[2][0])
-        self.add(t, arr, labs, cap)
-        for k in range(3):
-            new = caption(MERGE[3 + k][0])
-            self.L(k, [arr.replay(MERGE[3 + k][1], dur(self, k) - 0.3), Transform(cap, new, run_time=0.4)])
-        last = MERGE[6][1]
-        cut = len(last) - 2          # the last two ops: 8 placed, then 9 without a comparison
-        new = caption(MERGE[6][0])
-        self.L(3, [arr.replay(last[:cut], dur(self, 3) - 0.3), Transform(cap, new, run_time=0.4)])
-        self.L(4, arr.replay(last[cut:], dur(self, 4) - 0.3))
-        res = T("17 comparisons, 48 writes (copy to buffer + merge back)", 24, PURPLE).move_to(t[1])
-        self.L(5, [arr.replay(MERGE[7][1], min(2.5, dur(self, 5) - 0.3)), FadeOut(cap), FadeOut(t[1]), FadeIn(res)])
+        big = MERGE[6]
+        self.add(t, arr, labs)
+        self.play_ops(arr, 0, MERGE[3])
+        self.play_ops(arr, 1, MERGE[4])
+        self.play_ops(arr, 2, MERGE[5][:4])
+        self.play_ops(arr, 3, MERGE[5][4:])
+        self.play_ops(arr, 4, big[:8])
+        self.play_ops(arr, 5, big[8:14])
+        self.play_ops(arr, 6, big[14:22])
+        self.play_ops(arr, 7, big[22:])
+        self.play_ops(arr, 8, MERGE[7])
 
 
-# ---------------------------------------------------------------- merge cost
-class MergeCost(Sec):
-    SID = "merge_cost"
+class Rounds(Sec):
+    SID = "rounds"
 
     def body(self):
-        t = title("Why n log n")
-        lv = VGroup()
-        for k, (w, lab) in enumerate(((1, "1 run of 8"), (2, "2 runs of 4"), (4, "4 runs of 2"))):
-            row = VGroup(*[Rectangle(width=6.4 / w - 0.1, height=0.45, color=BLUE) for _ in range(w)]).arrange(RIGHT, buff=0.1)
-            lv.add(VGroup(row, T(lab + ": n work", 18, DIM).next_to(row, RIGHT, buff=0.3)))
-        lv.arrange(DOWN, buff=0.18, aligned_edge=LEFT)
-        lev = T("log2(n) levels x n = n log2 n", 24, GREEN).next_to(lv, DOWN, buff=0.2)
-        tm = term(["$ ./sort count     # shortened", CNT[0], CNT[3], CNT[4], CNT[5]], 18, head=ENV)
-        mem = VGroup(chip("price: a buffer as big as the input", RED, 19), chip("not adaptive: sorted input still 4932", RED, 19)).arrange(RIGHT, buff=0.3)
-        fit(VGroup(VGroup(lv, lev), tm, mem).arrange(DOWN, buff=0.3))
-        reveal(tm, 0)
-        self.add(t)
-        self.L(0, FadeIn(lv[0]))
-        self.L(1, FadeIn(lv[1]), FadeIn(lv[2]), FadeIn(lev))
-        b = hl(tm.lines[2], GREEN)
-        self.L(2, FadeIn(tm), show(tm, 0, 3), Create(b))
-        self.L(3, show(tm, 3, 4), swap(b, hl(tm.lines[3], GREEN)))
-        self.L(4, show(tm, 4, 5), swap(b, hl(tm.lines[4], RED)), FadeIn(mem))
-        self.L(5, Indicate(tm.lines[4], color=YELLOW))
-
-
-# ---------------------------------------------------------------- race
-class Race(Sec):
-    SID = "race"
-
-    def body(self):
-        t = title("Side by side, same 12 values", "demo/out/ins12.txt  ·  demo/out/merge12.txt")
-        ins = Array(EX12, style="bars", width=5.6, height=1.3).move_to([-3.45, 0.65, 0])
-        mer = TwoRow(EX12, width=5.6, dy=2.0, style="bars", height=1.3)
-        mer.move_to([3.45, -0.25, 0])
-        ins.align_to(mer, UP)
-        li = T("insertion sort", 22, YELLOW).next_to(ins, UP, buff=0.12)
-        lm = T("merge sort (+ buffer row)", 22, GREEN).next_to(mer, UP, buff=0.12)
-        ci = T("46 comparisons, 37 swaps", 22, YELLOW).move_to(li)
-        cm = T("30 comparisons, 88 writes", 22, GREEN).move_to(lm)
-        pi, pm = chunks(INS12, 4), chunks(MERGE12, 4)
-        self.add(t)
-        self.L(0, FadeIn(ins), FadeIn(mer), FadeIn(li), FadeIn(lm))
-        for k in range(4):
-            d = dur(self, k + 1) - 0.3
-            extra = [Transform(li, ci), Transform(lm, cm)] if k == 3 else []
-            self.L(k + 1, [ins.replay(pi[k], d), mer.replay(pm[k], d)] + extra)
-        self.L(5, Indicate(lm, color=PURPLE), Indicate(li, color=YELLOW))
-
-
-# ---------------------------------------------------------------- stability
-STAB = out_lines("out/stable.txt")
-
-
-class Stability(Sec):
-    SID = "stability"
-
-    def body(self):
-        t = title("Stability: equal keys keep their order")
-        tm = term(["$ ./sort stable"] + STAB, 19, head=ENV)
-        why = VGroup(chip("insertion: stops at an equal key", GREEN, 19), chip("merge: a tie takes the left element", GREEN, 19)).arrange(RIGHT, buff=0.3)
-        use = chip("sort by date, then stably by sender: each sender's mail stays in date order", BLUE, 19)
-        fit(VGroup(tm, why, use).arrange(DOWN, buff=0.3))
-        reveal(tm, 0)
-        self.add(t)
-        self.L(0, FadeIn(tm), show(tm, 0, 1))
-        b = hl(tm.lines[1], YELLOW)
-        self.L(1, show(tm, 1, 2), Create(b))
-        self.L(2, show(tm, 2, 4), swap(b, hl(VGroup(*tm.lines[2:4]), GREEN)))
-        self.L(3, FadeIn(why, shift=UP * 0.2))
-        self.L(4, FadeIn(use, shift=UP * 0.2))
-        self.L(5, show(tm, 4, 8), swap(b, VGroup(hl(tm.lines[6], GREEN), hl(tm.lines[7], RED))))
-
-
-# ---------------------------------------------------------------- timing
-TIME = out_lines("out/time.txt")
+        t = title("Only a few rounds")
+        rs = VGroup()
+        for n, lab in ((8, "alone"), (4, "round 1"), (2, "round 2"), (1, "round 3")):
+            r = row(*[Rectangle(width=7.2 / n - 0.12, height=0.42, color=GREEN if n == 1 else BLUE, stroke_width=3) for _ in range(n)], buff=0.12)
+            rs.add(VGroup(T(lab, 22, DIM), r))
+        for k, g in enumerate(rs):
+            g[1].move_to([0.8, 2.0 - k * 0.65, 0])
+            g[0].next_to(g[1], LEFT, buff=0.4)
+        b = hbars([("merge sort", 120375, GREEN, "120 thousand"), ("insertion sort", 25055518, RED, "25 million")], 6.0, -1.05, 0.75, x0=-2.8)
+        lab = T("comparisons, 10,000 random numbers", 20, DIM).move_to([0.8, -2.4, 0])
+        self.L(0, FadeIn(t))
+        self.L(1, FadeIn(rs[0]))
+        self.L(2, FadeIn(rs[1]))
+        self.L(3, FadeIn(rs[2]), FadeIn(rs[3]))
+        self.L(4)
+        self.L(5, [FadeIn(b[0][0]), FadeIn(lab)], grow(b[0]))
+        self.L(6, FadeIn(b[1][0], run_time=0.6), grow(b[1], 1.5))
+        self.L(7)
+        self.L(8)
+        self.L(9)
 
 
 class Timing(Sec):
-    SID = "timing"
+    SID = "time"
 
     def body(self):
-        t = title("Wall-clock time", "random i64 values, measured on a small VPS")
-        tm = term(["$ NO_TRACE=1 ./sort time"] + TIME, 22, head=ENV)
-        note = chip("textbook merge sort: right shape; std is tuned further", BLUE, 20)
-        fit(VGroup(tm, note).arrange(DOWN, buff=0.4))
-        reveal(tm, 0)
-        self.add(t)
-        self.L(0, FadeIn(tm), show(tm, 0, 2))
-        b = hl(tm.lines[2], YELLOW)
-        self.L(1, show(tm, 2, 3), Create(b))
-        self.L(2, show(tm, 3, 5), swap(b, hl(tm.lines[4], RED)))
-        self.L(3, Indicate(tm.lines[4], color=GREEN))
-        self.L(4, show(tm, 5, 6), swap(b, hl(tm.lines[5], PURPLE)))
-        self.L(5, FadeOut(b), FadeIn(note, shift=UP * 0.2))
+        t = title("On the clock", "random numbers  ·  " + VPS)
+        g = hbars([("insertion sort", 1456.56, RED, "1457 ms"), ("merge sort", 9.12, GREEN, "9 ms")], 7.2, 1.35, 1.0)
+        h = T("50,000 numbers", 22, DIM).next_to(g[0][1], UP, buff=0.12, aligned_edge=LEFT)
+        m = hbars([("merge sort", 388.09, GREEN, "388 ms"), ("Rust's sort", 188.25, BLUE, "188 ms")], 5.0, -1.2, 0.8)
+        h2 = T("1,000,000 numbers", 22, DIM).next_to(m[0][1], UP, buff=0.12, aligned_edge=LEFT)
+        self.L(0, FadeIn(t))
+        self.L(1, FadeIn(h))
+        self.L(2, FadeIn(g[0][0], run_time=0.6), grow(g[0], 1.5))
+        self.L(3, FadeIn(g[1][0], run_time=0.6), grow(g[1], 0.6))
+        self.L(4)
+        self.L(5, FadeIn(h2))
+        self.L(6, FadeIn(m[0][0], run_time=0.6), grow(m[0]))
+        self.L(7, FadeIn(m[1][0], run_time=0.6), grow(m[1]))
+        self.L(8)
 
 
-# ---------------------------------------------------------------- std sort
-DOC = ["The current algorithm is an adaptive, iterative merge sort inspired by timsort.",
-       "It is designed to be very fast in cases where the slice is nearly sorted, or",
-       "consists of two or more sorted sequences concatenated one after another.",
-       "Also, it allocates temporary storage half the size of `self`, but for short",
-       "slices a non-allocating insertion sort is used instead."]
-STD_OUT = ["std sort_by on the same 8 values: 17 comparisons",
-           "std sort_by on the same 12 values: 46 comparisons",
-           CNT[0], CNT[5], CNT[6]]
-
-
-class StdSort(Sec):
-    SID = "std_sort"
+class Stable(Sec):
+    SID = "stable"
 
     def body(self):
-        t = title("What Rust's std does (1.75)")
-        doc = code(DOC, 18, head="rust 1.75.0 library/alloc/src/slice.rs, doc of sort (quoted, rewrapped)", language="text")
-        tm = term(STD_OUT, 18, head=ENV + "  (lines from three commands)")
-        un = chip("sort_unstable: pattern-defeating quicksort; insertion sort up to MAX_INSERTION = 20", PURPLE, 18)
-        fit(VGroup(doc, tm, un).arrange(DOWN, buff=0.3))
-        reveal(tm, 0)
-        self.add(t)
-        b = hl(doc.lines[0])
-        self.L(0, FadeIn(doc, shift=UP * 0.2), Create(b))
-        self.L(1, swap(b, hl(VGroup(*doc.lines[1:4]))))
-        self.L(2, swap(b, hl(VGroup(*doc.lines[3:5]), GREEN)))
-        self.L(3, FadeIn(tm), show(tm, 0, 2), swap(b, hl(VGroup(*tm.lines[0:2]), GREEN)))
-        self.L(4, show(tm, 2, 5), swap(b, hl(VGroup(*tm.lines[3:5]), YELLOW)))
-        self.L(5, FadeOut(b), FadeIn(un, shift=UP * 0.2))
+        t = title("Equal things keep their order")
+        mail = row(chip("sort by date", BLUE, 26), chip("then sort by sender", YELLOW, 26), buff=0.6).move_to([0, 1.8, 0])
+        inp, res = [Path("demo/out/stable.txt").read_text(encoding="utf-8").splitlines()[k].split(":")[1].split() for k in (0, 2)]
+        col = {"0": DIM, "1": YELLOW, "2": BLUE}
+
+        def recs(vs, y):
+            return row(*[box(v, 1.0, 0.75, col[v[0]], 26) for v in vs], buff=0.12).move_to([0.6, y, 0])
+        a, b = recs(inp, 0.45), recs(res, -0.85)
+        la, lb = T("before", 24, DIM).next_to(a, LEFT, buff=0.4), T("after", 24, DIM).next_to(b, LEFT, buff=0.4)
+        f = chip("sort is stable,  sort_unstable is not", GREEN, 26).move_to([0, -2.05, 0])
+        self.L(0)
+        self.L(1, FadeIn(mail[0]), FadeIn(mail[1]))
+        self.L(2)
+        self.L(3, FadeIn(t))
+        self.L(4, [FadeIn(a), FadeIn(la)])
+        self.L(5, [FadeIn(b), FadeIn(lb)], Create(hl(VGroup(*b[2:5]), GREEN)))
+        self.L(6)
+        self.L(7)
+        self.L(8, up(f))
 
 
-# ---------------------------------------------------------------- real world
-class RealWorld(Sec):
-    SID = "real_world"
+class Both(Sec):
+    SID = "both"
 
     def body(self):
-        t = title("Hybrids everywhere")
-        rows = VGroup(
-            box("Python list.sort: Timsort", 9.5, 0.85, YELLOW, size=21, sub="merge sort over natural runs + insertion sort for short runs"),
-            box("C++ (libstdc++): std::sort = introsort", 9.5, 0.85, PURPLE, size=21, sub="quicksort, finished with insertion sort; std::stable_sort = merge sort"),
-            box("Linux kernel sort(): heapsort", 9.5, 0.85, RED, size=21, sub="no recursion and no buffer: suits small kernel stacks"),
-        ).arrange(DOWN, buff=0.25)
-        lesson = chip("big-O picks the strategy for large n; insertion sort wins below a few dozen", GREEN, 20)
-        fit(VGroup(rows, lesson).arrange(DOWN, buff=0.4))
-        self.add(t)
-        self.L(0, 0.4)
-        for k in range(3):
-            self.L(k + 1, FadeIn(rows[k], shift=UP * 0.2))
-        self.L(4, FadeIn(lesson, shift=UP * 0.2))
+        t = title("In real life: both")
+        g = row(box("long lists", 4.6, 1.2, GREEN, 28, sub="merge sort", subsize=22), box("short pieces", 4.6, 1.2, YELLOW, 28, sub="insertion sort", subsize=22), buff=0.6)
+        g.move_to([0, 1.65, 0])
+        b = hbars([("merge sort", 30, GREEN, "30"), ("insertion sort", 46, YELLOW, "46"), ("Rust's sort", 46, BLUE, "46")], 5.5, 0.1, 0.78, x0=-2.4)
+        lab = T("comparisons, the same 12 numbers", 20, DIM).move_to([0.4, -2.2, 0])
+        self.L(0, FadeIn(t))
+        self.L(1, up(g[0]))
+        self.L(2, up(g[1]))
+        self.L(3)
+        self.L(4, FadeIn(lab))
+        self.L(5, [FadeIn(b[0][0]), *grow(b[0])], 0.4, [FadeIn(b[1][0]), *grow(b[1])])
+        self.L(6, [FadeIn(b[2][0]), *grow(b[2])])
+        self.L(7)
+        self.L(8)
 
 
-# ---------------------------------------------------------------- recap
 class Recap(Sec):
     SID = "recap"
 
     def body(self):
-        t = title("Recap")
-        items = [
-            ("insertion sort: sorted prefix; O(n^2), O(n) when sorted; stable; no buffer", YELLOW),
-            ("swaps = inversions: 12 on our example", RED),
-            ("merge sort: split, sort halves, merge; O(n log n) always; stable; needs a buffer", GREEN),
-            ("stability: equal keys keep their order (sort_unstable does not)", BLUE),
-            ("Rust's sort: run-adaptive merge sort + insertion sort for short slices", PURPLE),
-        ]
-        rows = VGroup(*[T("·  " + s, 21, c) for s, c in items]).arrange(DOWN, buff=0.35, aligned_edge=LEFT)
-        fit(rows)
-        self.add(t)
-        self.L(0, 0.3)
+        t = title("What to remember")
+        items = VGroup(chip("insertion sort: one card at a time", YELLOW, 26),
+                       chip("great for short or almost sorted lists", YELLOW, 26),
+                       chip("merge sort: tiny sorted piles, merged", GREEN, 26),
+                       chip("quick on long lists, but needs a workbench", GREEN, 26),
+                       chip("stable: equal things keep their order", BLUE, 26)).arrange(DOWN, buff=0.28)
+        nxt = T("Next: dsa07, quicksort and heapsort", 24, DIM)
+        fit(stack(items, nxt, buff=0.5))
+        self.L(0, FadeIn(t))
         for k in range(5):
-            self.L(k + 1, FadeIn(rows[k], shift=RIGHT * 0.2))
-
-
-# ---------------------------------------------------------------- next
-class Next(Sec):
-    SID = "next"
-
-    def body(self):
-        kick = T("NEXT IN THIS TRACK  ·  DSA 07", 20, BLUE, weight="BOLD")
-        big = T("Sorting II", 60, weight="BOLD")
-        card = VGroup(kick, big).arrange(DOWN, buff=0.3)
-        ch = VGroup(*[chip(s, c, 22) for s, c in (("quicksort", YELLOW), ("bad pivots", RED), ("heapsort", GREEN), ("introsort", PURPLE))]).arrange(RIGHT, buff=0.3)
-        demo = T("replayed from a real trace, benchmarked against std", 24, YELLOW)
-        page = T("code, commands and real output: on the course page", 22, GREEN)
-        fit(VGroup(card, ch, demo, page).arrange(DOWN, buff=0.5), top=3.2)
-        self.L(0, FadeIn(kick, shift=DOWN * 0.2), Write(big, run_time=1.0))
-        self.L(1, LaggedStart(*[FadeIn(c, shift=UP * 0.2) for c in ch], lag_ratio=0.3, run_time=1.2))
-        self.L(2, FadeIn(demo, shift=UP * 0.2))
-        self.L(3, FadeIn(page, shift=UP * 0.2))
-        self.L(4, 0.3)
+            self.L(k + 1, up(items[k]))
+        self.L(6)
+        self.L(7, FadeIn(nxt))
