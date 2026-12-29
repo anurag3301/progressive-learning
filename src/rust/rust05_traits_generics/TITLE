@@ -1,1 +1,1 @@
-Rust 05: Traits and generics (required and provided methods, impl blocks, trait bounds checked at the call and in the body, the orphan rule, monomorphization in nm, dyn and fat pointers, the vtable in the assembly, object safety, the cost of a vtable call, C++ concepts and virtual functions)
+Rust 05: Traits and generics (a trait as a promise, generic functions and trait bounds checked on both sides, one copy per type, dyn and mixed lists, the vtable, what a dynamic call costs, C++ templates and virtual functions compared)
