@@ -1,80 +1,66 @@
-"""net05 scenes. Code excerpts are read from demo/http.h and demo/server.cpp (comment
-spacing condensed); terminal panels are paragraphs of demo/out.txt (real run on a small
-VPS: Ubuntu 24.04, kernel 6.8, g++ 13.3, Python 3.12, loopback only)."""
-import re
+"""net05 scenes. Terminal panels are cut from demo/out.txt (real run on a small VPS: Ubuntu 24.04,
+kernel 6.8, g++ 13.3, loopback); dropped lines are marked "shortened". Code panels are cut from
+demo/http.h and demo/server.cpp and marked "simplified" where lines were left out."""
 from pathlib import Path
 
 from manim import (
     DOWN, LEFT, RIGHT, UP, Create, FadeIn, FadeOut, GrowArrow, GrowFromEdge, Indicate,
-    LaggedStart, Line, Transform, TransformFromCopy, VGroup, Write,
+    LaggedStart, Line, Rectangle, Transform, VGroup, Write,
 )
 
 from kit import (
-    BLUE, DIM, FG, GREEN, PURPLE, RED, YELLOW, Sec, T, arrow, box, cells, chip, code, hl, term, title,
+    BLUE, DIM, FG, GREEN, PURPLE, RED, YELLOW, Sec, T, arrow, box, chip, code, hl, term, title,
 )
 
-ENV = "bash  (small VPS: Ubuntu 24.04, kernel 6.8, g++ 13.3, loopback)"
+ENV = "bash  (small VPS: Ubuntu 24.04, kernel 6.8)"
+SHORT = ENV + "  # shortened"
 TOP, BOT = 2.55, -2.5
-
-
-def fit(g, top=TOP, bottom=BOT, w=13.2):
-    """Scale g to fit between the title and the subtitle zone, centred on x = 0."""
-    s = min(1.0, w / g.width, (top - bottom) / g.height)
-    if s < 1:
-        g.scale(s)
-    g.move_to([0, top - g.height / 2, 0])
-    return g
-
-
-def reveal(tm, upto=0):
-    for ln in tm.lines[upto:]:
-        ln.set_opacity(0)
-
-
-def show(tm, a, b):
-    return VGroup(*tm.lines[a:b]).animate.set_opacity(1)
-
-
-def swap(b, new):
-    return Transform(b, new)
-
-
-def lines(c, a, b=None):
-    return VGroup(*c.lines[a:(a + 1 if b is None else b)])
-
-
-def rise(m):
-    return FadeIn(m, shift=UP * 0.2)
-
-
-FILES = {n: Path("demo", n).read_text(encoding="utf-8").splitlines() for n in ("http.h", "server.cpp")}
-
-
-def cpp(name, a, b, size=18):
-    body = [re.sub(r"(\S)\s{3,}//", r"\1  //", l) for l in FILES[name][a - 1:b]]
-    return code(body, size, head=f"demo/{name}, lines {a}-{b} (comment spacing condensed)")
-
-
 PARAS = [p.split("\n") for p in Path("demo/out.txt").read_text(encoding="utf-8").strip("\n").split("\n\n")]
 
 
-def out(cmd, nth=0, server=False):
-    """The nth paragraph of out.txt that runs `cmd` (without the server line above it)."""
-    for p in PARAS:
-        for i, l in enumerate(p):
-            if l == "$ " + cmd:
-                if nth == 0:
-                    return p if server else p[i:]
-                nth -= 1
-    raise KeyError(cmd)
+def fit(g, top=TOP, bottom=BOT, w=13.0):
+    """Scale g to fit between the title and the subtitle zone, centred there."""
+    s = min(1.0, w / g.width, (top - bottom) / g.height)
+    if s < 1:
+        g.scale(s)
+    g.move_to([0, (top + bottom) / 2, 0])
+    return g
 
 
-def raw(case, nth=0):
-    return out(f"python3 raw.py 8080 {case}", nth)
+def raw(case, nth=0, drop=("< Date", "< Content-Type")):
+    """The nth `raw.py 8080 <case>` run in demo/out.txt, without the header lines in `drop`."""
+    cmd = f"$ python3 raw.py 8080 {case}"
+    p = [p[p.index(cmd):] for p in PARAS if cmd in p][nth]
+    return [l for l in p if not l.startswith(drop)]
 
 
-def tpanel(ls, size=18, head=ENV):
-    return term(ls, size, head=head)
+def tm(lines, size=22, head=SHORT):
+    return term(lines, size, head=head)
+
+
+def up(m, **kw):
+    return FadeIn(m, shift=UP * 0.2, **kw)
+
+
+def stack(*ms, buff=0.3, **kw):
+    return VGroup(*ms).arrange(DOWN, buff=buff, **kw)
+
+
+def row(*ms, buff=0.5, **kw):
+    return VGroup(*ms).arrange(RIGHT, buff=buff, **kw)
+
+
+def hide(panel, start=1):
+    for l in panel.lines[start:]:
+        l.set_opacity(0)
+
+
+def show(panel, a, b=None):
+    return VGroup(*panel.lines[a:b or a + 1]).animate.set_opacity(1)
+
+
+def at(lines, s, start=0):
+    return next(i for i in range(start, len(lines)) if s in lines[i])
 
 
 class Intro(Sec):
@@ -83,150 +69,293 @@ class Intro(Sec):
     def body(self):
         kick = T("SYSTEMS PROGRAMMING  ·  NETWORKING  ·  05", 20, BLUE, weight="BOLD")
         big = T("HTTP from scratch", 60, weight="BOLD")
-        sub = T("no library, just bytes", 28, DIM)
-        card = VGroup(kick, big, sub).arrange(DOWN, buff=0.25)
-        bar = Line(LEFT * 3, RIGHT * 3, color=BLUE, stroke_width=6).next_to(card, DOWN, buff=0.3)
-        t1 = chip("the hard part: where does one message end?", RED, 22).next_to(bar, DOWN, buff=0.35)
-        t2 = VGroup(*[chip(s, c, 19) for s, c in (("parser", BLUE), ("keep-alive", BLUE), ("pipelining", BLUE),
-                    ("chunked bodies", BLUE), ("broken requests", RED))]).arrange(RIGHT, buff=0.25).next_to(t1, DOWN, buff=0.3)
-        env = T("small VPS  ·  Ubuntu 24.04  ·  kernel 6.8  ·  g++ 13  ·  all output is real", 20, GREEN).next_to(t2, DOWN, buff=0.35)
-        fit(VGroup(card, bar, t1, t2, env), top=3.4)
-        self.L(0, [FadeIn(kick, shift=DOWN * 0.2), Write(big, run_time=1.0)], GrowFromEdge(bar, LEFT))
-        self.L(1, FadeIn(sub))
-        self.L(2, rise(t1))
-        self.L(3, LaggedStart(*[rise(c) for c in t2], lag_ratio=0.3, run_time=1.8))
-        self.L(4, rise(env))
+        bar = Line(LEFT * 3, RIGHT * 3, color=BLUE, stroke_width=6)
+        r = row(box("browser", 3.0, 1.1, BLUE), box("server", 3.0, 1.1, GREEN), buff=4.0)
+        n = chip("a slow connection breaks it", RED, 24)
+        fit(stack(kick, big, bar, r, n, buff=0.5), top=3.3)
+        mid = r.get_center()
+        a1 = arrow(r[0], r[1], BLUE, how="right").shift(UP * 0.25)
+        a2 = arrow(r[1], r[0], GREEN, how="right").shift(DOWN * 0.25)
+        t1 = T("some text", 18, DIM).move_to(mid + UP * 0.5)
+        t2 = T("some text", 18, DIM).move_to(mid + DOWN * 0.5)
+        self.L(0, [FadeIn(r), FadeIn(kick)], [GrowArrow(a1), FadeIn(t1)])
+        self.L(1, [GrowArrow(a2), FadeIn(t2)])
+        self.L(2, Write(big, run_time=1.2))
+        self.L(3)
+        self.L(4, up(n))
+        self.L(5, GrowFromEdge(bar, LEFT))
 
 
 class RequestShape(Sec):
     SID = "request"
 
     def body(self):
-        t = title("A request, byte for byte")
-
-        def row(parts):
-            return VGroup(*[T(s, 30, c, mono=True) for s, c in parts]).arrange(RIGHT, buff=0.28, aligned_edge=DOWN)
-        l1 = row([("GET", GREEN), ("/hello", BLUE), ("HTTP/1.1", PURPLE), ("\\r\\n", DIM)])
-        l2 = row([("Host:", YELLOW), ("localhost", FG), ("\\r\\n", DIM)])
-        l3 = row([("\\r\\n", DIM)])
-        VGroup(l1, l2, l3).arrange(DOWN, buff=0.5, aligned_edge=LEFT)
-        n1 = T("request line: method, target, version", 22, GREEN)
-        n2 = T("headers: name, colon, value", 22, YELLOW)
-        n3 = T("empty line: end of the head", 22, RED)
-        for n, l in ((n1, l1), (n2, l2), (n3, l3)):
-            n.next_to(l, RIGHT, buff=0.7).set_x(l1.get_right()[0] + 0.7 + n.width / 2)
-        crlf = chip("\\r\\n = carriage return, line feed: 2 bytes after every line", DIM, 20)
-        host = chip("Host: required in HTTP/1.1, exactly once (many sites, one IP address)", YELLOW, 20)
-        fit(VGroup(VGroup(l1, l2, l3, n1, n2, n3), crlf, host).arrange(DOWN, buff=0.55))
+        t = title("What the browser sends")
+        ls = VGroup(row(T("GET", 34, GREEN, mono=True), T("/hello", 34, BLUE, mono=True), T("HTTP/1.1", 34, DIM, mono=True), buff=0.35),
+                    row(T("Host:", 34, YELLOW, mono=True), T("localhost", 34, FG, mono=True), buff=0.35),
+                    box("(empty line)", 4.0, 0.7, RED, size=22)).arrange(DOWN, buff=0.65, aligned_edge=LEFT)
+        ns = VGroup(T("what we want", 24, GREEN), T("a header: name and value", 24, YELLOW), T("that's all, over", 24, RED))
+        for l, n in zip(ls, ns):
+            n.next_to(l, RIGHT, buff=0).set_x(ls.get_right()[0] + 0.9 + n.width / 2)
+        fit(VGroup(ls, ns))
         self.add(t)
-        self.L(0, LaggedStart(rise(l1), rise(l2), rise(l3), lag_ratio=0.4, run_time=1.8))
-        self.L(1, FadeIn(n1), LaggedStart(*[Indicate(x) for x in l1[:3]], lag_ratio=0.5, run_time=2))
-        self.L(2, FadeIn(n2), Indicate(l2[0]))
-        self.L(3, rise(crlf), [Indicate(l[-1]) for l in (l1, l2, l3)])
-        self.L(4, FadeIn(n3), Create(hl(l3, RED)))
-        self.L(5, rise(host))
+        self.L(0)
+        self.L(1, up(ls[0]), FadeIn(ns[0]))
+        self.L(2, up(ls[1]), FadeIn(ns[1]))
+        self.L(3, Indicate(ls[1][1], color=YELLOW))
+        self.L(4, FadeIn(ls[2]))
+        self.L(5)
+        self.L(6, FadeIn(ns[2]))
+        self.L(7)
 
 
 class ResponseShape(Sec):
     SID = "response"
 
     def body(self):
-        t = title("The response")
-        tm = tpanel(raw("get"), 20)
-        cl = VGroup(*[chip(s, c, 19) for s, c in (("2xx success", GREEN), ("3xx redirect", BLUE),
-                    ("4xx client's mistake", YELLOW), ("5xx server failed", RED))]).arrange(RIGHT, buff=0.3)
-        fit(VGroup(tm, cl).arrange(DOWN, buff=0.35))
+        t = title("What comes back")
+        l = raw("get", drop=("< Date",))
+        p = tm(l, 26)
+        fit(p)
+        hide(p, 2)
+        i = {k: at(l, s) for k, s in (("st", "200"), ("ty", "Type"), ("len", "Length"), ("body", "hello\\n"), ("open", "still"))}
         self.add(t)
-        self.L(0, rise(tm))
-        b = hl(tm.lines[2], YELLOW)
-        self.L(1, Create(b))
-        self.L(2, LaggedStart(*[rise(c) for c in cl], lag_ratio=0.5, run_time=4))
-        self.L(3, swap(b, hl(lines(tm, 4, 6), BLUE)))
-        self.L(4, swap(b, hl(lines(tm, 6, 8), GREEN)))
-        self.L(5, swap(b, hl(tm.lines[8], PURPLE)), Indicate(tm.lines[5]))
+        self.L(0, FadeIn(p))
+        self.L(1, show(p, i["st"]))
+        self.L(2, Create(h := hl(p.lines[i["st"]], GREEN)))
+        self.L(3, FadeOut(h), show(p, i["ty"], i["body"]))
+        self.L(4, show(p, i["body"]), Create(h2 := hl(p.lines[i["body"]], BLUE)))
+        self.L(5, Create(h3 := hl(p.lines[i["len"]])))
+        self.L(6)
+        self.L(7)
+        self.L(8, FadeOut(h2))
+        self.L(9, show(p, i["open"]), Create(h4 := hl(p.lines[i["open"]], PURPLE)))
+        self.L(10, FadeOut(h4), Indicate(h3, color=YELLOW))
 
 
-class Framing(Sec):
-    SID = "framing"
+def stream(ws, labels, colors, h=0.8):
+    return row(*[box(s, w, h, c, size=22) for w, s, c in zip(ws, labels, colors)], buff=0)
+
+
+class Stream(Sec):
+    SID = "stream"
 
     def body(self):
-        t = title("A read is not a request")
-        s = T("the TCP stream", 20, DIM)
-        a = box("request 1", 4.6, 0.8, BLUE, size=22)
-        b = box("request 2", 3.8, 0.8, PURPLE, size=22)
-        st = VGroup(a, b).arrange(RIGHT, buff=0)
-        top = VGroup(s, st).arrange(DOWN, buff=0.12)
-
-        def reads(ws, lab):
-            g = VGroup(*[box(f"read {i + 1}", w, 0.6, DIM, size=18) for i, w in enumerate(ws)]).arrange(RIGHT, buff=0.08)
-            return VGroup(g, T(lab, 20, YELLOW)).arrange(RIGHT, buff=0.4)
-        r1 = reads((1.9, 1.3, 1.3), "one request, three reads")
-        r2 = reads((8.4,), "two requests, one read")
-        rs = VGroup(top, r1, r2).arrange(DOWN, buff=0.3, aligned_edge=LEFT)
-        ans = VGroup(box("NeedMore", 3.9, 1.05, YELLOW, size=24, sub="keep the bytes, wait"),
-                     box("Done", 3.9, 1.05, GREEN, size=24, sub="one request, used N bytes"),
-                     box("Error", 3.9, 1.05, RED, size=24, sub="never valid: answer with a status")).arrange(RIGHT, buff=0.35)
-        buf = chip("collect bytes in a buffer, find the boundaries yourself: framing", BLUE, 21)
-        fit(VGroup(rs, buf, ans).arrange(DOWN, buff=0.35))
+        t = title("TCP is a hose, not a letterbox")
+        msg = row(box("request 1", 3.6, 0.8, BLUE, size=22), box("request 2", 3.6, 0.8, PURPLE, size=22), buff=1.4)
+        hose = Rectangle(width=11.0, height=1.0, color=DIM, stroke_width=3)
+        a = row(*[box(s, w, 0.75, BLUE, size=20) for s, w in (("requ", 1.3), ("est", 1.1), ("1", 0.8))], buff=0.3)
+        b = stream((3.0, 3.0), ("request 1", "request 2"), (BLUE, PURPLE), 0.75)
+        la, lb = T("one request, three reads", 22, YELLOW), T("two requests, one read", 22, YELLOW)
+        g = row(stack(a, la, buff=0.25), stack(b, lb, buff=0.25), buff=1.4)
+        fit(stack(msg, hose, g, buff=0.65))
+        hl_ = T("the TCP stream", 20, DIM).move_to(hose)
+        dots = VGroup(*[Rectangle(width=0.16, height=0.5, color=BLUE, fill_color=BLUE, fill_opacity=0.7, stroke_width=0) for _ in range(12)])
+        dots.arrange(RIGHT, buff=0.3).move_to(hose).align_to(hose, LEFT).shift(RIGHT * 0.3)
         self.add(t)
-        self.L(0, FadeIn(s), LaggedStart(rise(a), rise(b), lag_ratio=0.4, run_time=1.2))
-        self.L(1, rise(r1), rise(r2))
-        self.L(2, rise(buf))
-        self.L(3, rise(ans[0]))
-        self.L(4, rise(ans[1]))
-        self.L(5, rise(ans[2]))
+        self.L(0)
+        self.L(1, FadeIn(msg))
+        self.L(2, [Create(hose), FadeIn(hl_)])
+        self.L(3)
+        self.L(4, FadeOut(hl_), FadeIn(dots, run_time=0.4), dots.animate(run_time=1.4).align_to(hose, RIGHT).shift(LEFT * 0.3))
+        self.L(5)
+        self.L(6, LaggedStart(*[FadeIn(x) for x in a], lag_ratio=0.6, run_time=1.5), FadeIn(la))
+        self.L(7, FadeIn(b), FadeIn(lb))
+        self.L(8)
 
 
-class ParseLine(Sec):
-    SID = "parse_line"
+class Naive(Sec):
+    SID = "naive"
 
     def body(self):
-        t = title("Parsing the request line")
-        c = fit(cpp("http.h", 83, 104, 18))
+        t = title("Naive: one read = one request")
+        ok = chip("one piece: 200 OK", GREEN, 24)
+        l = raw("split", 1)
+        p = tm(l, 26, ENV + "   ./server 8080 naive")
+        fit(stack(ok, p, buff=0.6))
+        hide(p)
         self.add(t)
-        self.L(0, rise(c), Create(b := hl(c.lines[0], BLUE)))
-        self.L(1, swap(b, hl(lines(c, 2, 4), YELLOW)))
-        self.L(2, swap(b, hl(lines(c, 3, 5), RED)))
-        self.L(3, swap(b, hl(lines(c, 9, 15), GREEN)))
-        self.L(4, swap(b, hl(c.lines[15], GREEN)))
-        self.L(5, swap(b, hl(c.lines[18], PURPLE)))
+        self.L(0)
+        self.L(1)
+        self.L(2)
+        self.L(3, up(ok))
+        self.L(4, FadeIn(p), show(p, 1, 4))
+        self.L(5, Create(h := hl(VGroup(*p.lines[1:3]))))
+        self.L(6, FadeOut(h), show(p, 4))
+        self.L(7, show(p, 5))
+        self.L(8, Create(hl(p.lines[5], RED)))
 
 
-class ParseHeaders(Sec):
-    SID = "parse_headers"
+class Swallowed(Sec):
+    SID = "swallowed"
 
     def body(self):
-        t = title("Parsing the headers")
-        c = cpp("http.h", 106, 118, 19)
-        bad = VGroup(*[T(s, 21, RED, mono=True) for s in ("Host : localhost", "X-A: 1\\r\\n  2")])
-        labs = VGroup(T("space before the colon", 18, DIM), T("folded line", 18, DIM))
-        cols = VGroup(*[VGroup(x, l).arrange(DOWN, buff=0.1) for x, l in zip(bad, labs)]).arrange(RIGHT, buff=1.5)
-        fit(VGroup(c, cols).arrange(DOWN, buff=0.35))
+        t = title("Naive: the second request disappears")
+        q = row(box("GET /hello", 4.0, 0.9, BLUE, size=24), box("GET /files/note.txt", 4.6, 0.9, PURPLE, size=24), buff=0)
+        l = raw("pipeline", 1)
+        l = l[:1] + l[2:]              # the long request line is drawn as boxes above
+        p = tm(l, 24, SHORT + "   ./server 8080 naive")
+        fit(stack(q, p, buff=0.55))
+        hide(p)
+        x = T("never answered", 20, RED).next_to(q, DOWN, buff=0.1).set_x(q[1].get_x())
         self.add(t)
-        self.L(0, rise(c), Create(b := hl(lines(c, 4, 7), YELLOW)))
-        self.L(1, swap(b, hl(c.lines[5], RED)), rise(cols[0]))
-        self.L(2, Indicate(bad[0], color=YELLOW))
-        self.L(3, rise(cols[1]))
-        self.L(4, swap(b, hl(c.lines[7], RED)))
-        self.L(5, swap(b, hl(lines(c, 11, 13), GREEN)))
+        self.L(0)
+        self.L(1, up(q), FadeIn(p))
+        self.L(2)
+        self.L(3)
+        self.L(4, show(p, 1, len(l) - 1))
+        self.L(5, FadeIn(x))
+        self.L(6, q[1].animate.set_opacity(0.3))
+        self.L(7, show(p, len(l) - 1), Create(hl(p.lines[len(l) - 1], RED)))
+        self.L(8)
+        self.L(9)
 
 
-class BodyLen(Sec):
-    SID = "body_len"
+class Answers(Sec):
+    SID = "answers"
+
+    def body(self):
+        t = title("Is the letter complete?")
+        pcs = row(*[box(s, w, 0.9, BLUE, size=22) for s, w in (("GET /hel", 2.4), ("lo ... loc", 2.4), ("alhost", 2.0))], buff=0.5)
+        tb = Rectangle(width=9.0, height=1.5, color=DIM, stroke_width=2)
+        tl = T("the table: a buffer", 19, DIM)
+        ans = row(box("need more", 3.9, 1.1, YELLOW, size=25, sub="keep the pieces, wait", subsize=17),
+                  box("done", 3.9, 1.1, GREEN, size=25, sub="take this one off the table", subsize=17),
+                  box("error", 3.9, 1.1, RED, size=25, sub="say so, and stop", subsize=17), buff=0.35)
+        fit(stack(tb, tl, ans, buff=0.45))
+        pcs.move_to(tb)
+        tl.next_to(tb, DOWN, buff=0.12)
+        self.add(t)
+        self.L(0)
+        self.L(1, FadeIn(pcs[0]))
+        self.L(2, [Create(tb), FadeIn(tl)], FadeIn(pcs[1]))
+        self.L(3)
+        self.L(4)
+        self.L(5)
+        self.L(6, up(ans[0]))
+        self.L(7, FadeIn(pcs[2]), up(ans[1]))
+        self.L(8, up(ans[2]))
+        self.L(9)
+        self.L(10)
+
+
+class Head(Sec):
+    SID = "head"
+
+    def body(self):
+        t = title("Step one: find the empty line")
+        c = code(['size_t end = in.find("\\r\\n\\r\\n");', "if (end == in.npos)", "    return in.size() > MAX_HEAD ? fail(431)", "                                : need_more();"],
+                 25, head="demo/http.h, parse() (line breaks added)")
+        full = Rectangle(width=9.0, height=0.6, color=DIM, stroke_width=2)
+        lab = T("bytes on the table", 20, DIM)
+        fit(stack(c, stack(full, lab, buff=0.15), buff=0.8))
+        fill = Rectangle(width=8.9, height=0.5, color=BLUE, fill_color=BLUE, fill_opacity=0.5, stroke_width=0).move_to(full)
+        lim = T("8 KB: stop", 20, RED).next_to(full, UP, buff=0.12).align_to(full, RIGHT)
+        self.add(t)
+        self.L(0, FadeIn(c))
+        self.L(1, Create(h := hl(c.lines[0])))
+        self.L(2, Transform(h, hl(c.lines[3], GREEN)))
+        self.L(3, FadeOut(h))
+        self.L(4, [FadeIn(full), FadeIn(lab)])
+        self.L(5, GrowFromEdge(fill, LEFT, run_time=2.5))
+        self.L(6, FadeIn(lim))
+        self.L(7, Create(hl(c.lines[2], RED)))
+        self.L(8)
+
+
+class Process(Sec):
+    SID = "process"
+
+    def body(self):
+        t = title("Around the parser")
+        c = code(["while (!c.closing && !c.in.empty()) {", "    Request r;", "    Result res = parse(c.in, r);",
+                  "    if (res.state == Result::NeedMore) return;", "    handle(c, r);", "    c.in.erase(0, res.used);", "}"],
+                 25, head="demo/server.cpp, process() (simplified: error handling left out)")
+        b = row(box("request 1", 3.6, 0.8, BLUE, size=22), box("start of request 2", 3.6, 0.8, PURPLE, size=22), buff=0)
+        fit(stack(c, b, buff=0.6))
+        self.add(t)
+        self.L(0, FadeIn(c))
+        self.L(1, FadeIn(b))
+        self.L(2, Create(h := hl(c.lines[2], BLUE)))
+        self.L(3, Transform(h, hl(c.lines[3], YELLOW)))
+        self.L(4, Transform(h, hl(c.lines[4], BLUE)))
+        self.L(5, Transform(h, hl(c.lines[5], GREEN)))
+        self.L(6, FadeOut(b[0]))
+        self.L(7, Indicate(b[1], color=PURPLE))
+
+
+class Fixed(Sec):
+    SID = "fixed"
+
+    def body(self):
+        t = title("The same tests, with a buffer")
+        la, lb = raw("split"), raw("pipeline")
+        lb = lb[:1] + lb[2:]
+        pa, pb = fit(tm(la, 24)), fit(tm(lb, 24, SHORT + "   (request line left out)"))
+        hide(pa, 4)
+        hide(pb)
+        i = at(lb, "hello")
+        self.add(t)
+        self.L(0)
+        self.L(1, FadeIn(pa))
+        self.L(2, show(pa, 4, len(la)))
+        self.L(3, FadeOut(pa), FadeIn(pb))
+        self.L(4, show(pb, 1, i + 1), show(pb, i + 1, len(lb)))
+        self.L(5)
+        self.L(6)
+        self.L(7, Create(h := hl(pb.lines[i], PURPLE)))
+        self.L(8)
+        self.L(9, Create(hl(pb.lines[2], GREEN)))
+
+
+class Body(Sec):
+    SID = "body"
 
     def body(self):
         t = title("Where does the body end?")
-        c = cpp("http.h", 124, 136, 19)
-        two = VGroup(chip("Content-Length: 11", BLUE, 20), chip("Transfer-Encoding: chunked", PURPLE, 20),
-                     chip("both: refuse", RED, 20)).arrange(RIGHT, buff=0.35)
-        fit(VGroup(two, c).arrange(DOWN, buff=0.35))
+        q = box("a body can contain anything", 7.0, 0.8, BLUE, size=22)
+        a = stack(chip("Content-Length: 11", GREEN, 24), T("hello world", 30, FG, mono=True), buff=0.35)
+        ch = stack(*[row(T(n, 28, c, mono=True), T(s, 28, FG, mono=True), buff=0.6) for n, s, c in
+                     (("6", "hello_", PURPLE), ("5", "world ", PURPLE), ("0", "(end)  ", RED))], buff=0.25, aligned_edge=LEFT)
+        b = stack(chip("Transfer-Encoding: chunked", PURPLE, 24), ch, buff=0.35)
+        fit(stack(q, row(a, b, buff=1.6, aligned_edge=UP), buff=0.7))
         self.add(t)
-        self.L(0, rise(c), Create(b := hl(c.lines[0], YELLOW)))
-        self.L(1, rise(two[0]), rise(two[1]))
-        self.L(2, swap(b, hl(c.lines[1], YELLOW)))
-        self.L(3, rise(two[2]), swap(b, hl(lines(c, 2, 4), RED)))
-        self.L(4, swap(b, hl(c.lines[8], BLUE)))
-        self.L(5, swap(b, hl(lines(c, 9, 11), GREEN)))
+        self.L(0)
+        self.L(1, up(q))
+        self.L(2)
+        self.L(3)
+        self.L(4, up(a[0]))
+        self.L(5, FadeIn(a[1]))
+        self.L(6)
+        self.L(7, up(b[0]))
+        self.L(8, FadeIn(ch[0]), FadeIn(ch[1]))
+        self.L(9, FadeIn(ch[2]))
+
+
+class TwoEndings(Sec):
+    SID = "two_endings"
+
+    def body(self):
+        t = title("What if a request uses both?")
+        hd = row(chip("Content-Length", GREEN, 24), chip("chunked", PURPLE, 24), buff=0.8)
+        us = stack(*[box("visitor", 2.2, 0.75, c, size=20) for c in (BLUE, DIM, DIM)], buff=0.25)
+        px, sv = box("proxy", 2.6, 1.2, GREEN, size=26), box("server", 2.6, 1.2, PURPLE, size=26)
+        net = row(us, px, sv, buff=2.2)
+        fit(stack(hd, net, buff=0.8))
+        ar = [arrow(u, px, how="right") for u in us]
+        sh = arrow(px, sv, YELLOW, how="right")
+        sl = T("shared", 19, YELLOW).next_to(sh, UP, buff=0.1)
+        q = T("?", 44, RED, weight="BOLD").next_to(sh, DOWN, buff=0.15)
+        self.add(t)
+        self.L(0, FadeIn(hd))
+        self.L(1)
+        self.L(2)
+        self.L(3)
+        self.L(4)
+        self.L(5, FadeIn(px), FadeIn(sv))
+        self.L(6, [FadeIn(us)] + [GrowArrow(x) for x in ar])
+        self.L(7, [GrowArrow(sh), FadeIn(sl)])
+        self.L(8, FadeIn(q))
 
 
 class Smuggling(Sec):
@@ -234,256 +363,128 @@ class Smuggling(Sec):
 
     def body(self):
         t = title("Request smuggling")
-        u = VGroup(box("attacker", 2.2, 0.8, RED, size=22), box("other user", 2.2, 0.8, GREEN, size=22)).arrange(DOWN, buff=0.5)
-        px = box("proxy", 2.8, 1.2, BLUE, size=24, sub="believes Content-Length")
-        sv = box("server", 2.8, 1.2, PURPLE, size=24, sub="believes chunked")
-        net = VGroup(u, px, sv).arrange(RIGHT, buff=1.6)
-        req = VGroup(box("head: Content-Length AND chunked", 5.0, 0.7, RED, size=18), box("0\\r\\n\\r\\n", 1.5, 0.7, RED, size=18),
-                     box("GET /admin ...", 2.6, 0.7, RED, size=18), box("other user's request", 3.2, 0.7, GREEN, size=18)).arrange(RIGHT, buff=0)
-        lab1 = T("proxy: one attacker request", 18, BLUE)
-        lab2 = T("server: request ends at the 0 chunk; the rest starts the next one", 18, PURPLE)
-        fix = chip("RFC 9112 6.1: reject it, or use Transfer-Encoding alone. Close the connection either way", GREEN, 19)
-        labs = VGroup(lab1, lab2).arrange(DOWN, buff=0.1, aligned_edge=LEFT)
-        fit(VGroup(net, req, labs, fix).arrange(DOWN, buff=0.35))
-        ars = VGroup(arrow(u[0], px, how="right"), arrow(u[1], px, how="right"), arrow(px, sv, how="right"))
-        one = T("one shared connection", 15, DIM).next_to(ars[2], UP, buff=0.1)
+        at_ = box("the attacker's request", 5.2, 0.9, RED, size=22)
+        rest = box("left over", 2.4, 0.9, RED, size=22)
+        ot = box("a stranger's request", 4.0, 0.9, BLUE, size=22)
+        r = row(at_, rest, ot, buff=0)
+        fix = chip("two possible endings: refuse, and hang up", GREEN, 25)
+        lab_p = T("proxy believes Content-Length: ends here", 21, GREEN)
+        lab_s = T("server believes chunked: ends here", 21, PURPLE)
+        fit(VGroup(r))
+        r.set_y(0.35)
+        x1, x2 = rest.get_right()[0], at_.get_right()[0]
+        m1 = Line([x1, 0.9, 0], [x1, 1.35, 0], color=GREEN, stroke_width=6)
+        m2 = Line([x2, -0.2, 0], [x2, -0.65, 0], color=PURPLE, stroke_width=6)
+        lab_p.next_to(m1, UP, buff=0.12)
+        lab_s.next_to(m2, DOWN, buff=0.12)
+        fix.move_to([0, -2.0, 0])
         self.add(t)
-        self.L(0, 0.3)
-        self.L(1, LaggedStart(FadeIn(u), FadeIn(px), FadeIn(sv), lag_ratio=0.3, run_time=1.5), [GrowArrow(a) for a in ars] + [FadeIn(one)])
-        self.L(2, LaggedStart(*[rise(x) for x in req[:3]], lag_ratio=0.3, run_time=1.5), FadeIn(lab1))
-        self.L(3, FadeIn(lab2), rise(req[3]))
-        self.L(4, Create(hl(VGroup(req[2], req[3]), YELLOW)))
-        self.L(5, rise(fix))
+        self.L(0, [FadeIn(at_), FadeIn(rest)])
+        self.L(1, [Create(m1), FadeIn(lab_p)])
+        self.L(2)
+        self.L(3, [Create(m2), FadeIn(lab_s)])
+        self.L(4, Indicate(rest, color=YELLOW))
+        self.L(5, FadeIn(ot))
+        self.L(6, Create(hl(VGroup(rest, ot))))
+        self.L(7)
+        self.L(8, up(fix))
+        self.L(9)
 
 
-class Chunked(Sec):
-    SID = "chunked"
+class Hostile(Sec):
+    SID = "hostile"
 
     def body(self):
-        t = title("Chunked bodies")
-        tm = tpanel(raw("chunked"), 17)
-        c = cpp("http.h", 66, 81, 17)
-        g = fit(VGroup(tm, c).arrange(RIGHT, buff=0.35, aligned_edge=UP))
-        sizes = VGroup(cells(["6", *"hello", "_"], w=0.55, h=0.5, color=BLUE, size=18),
-                       cells(["5", *"world"], w=0.55, h=0.5, color=PURPLE, size=18),
-                       cells(["0"], w=0.55, h=0.5, color=RED, size=18)).arrange(RIGHT, buff=0.3)
-        sizes.next_to(g, DOWN, buff=0.35).set_x(0)
-        fit(VGroup(g, sizes))
+        t = title("Being rude to our server")
+        e = raw("errors")
+        pick = ["Content-Length and chunked", "two Content-Lengths", "Content-Length: -1", "9000-byte", "5000000"]
+        p = fit(tm(e[:1] + [e[at(e, s)] for s in pick], 24))
+        hide(p)
+        cl = VGroup(*[l[-6:] for l in p.lines[1:]])
         self.add(t)
-        self.L(0, rise(tm), Create(b := hl(tm.lines[1], YELLOW)))
-        self.L(1, swap(b, hl(lines(tm, 2, 4), YELLOW)))
-        self.L(2, LaggedStart(*[rise(x) for x in sizes], lag_ratio=0.6, run_time=3))
-        self.L(3, FadeIn(c), swap(b, hl(lines(c, 4, 13), GREEN)))
-        self.L(4, swap(b, hl(lines(tm, 8, 11), GREEN)))
+        self.L(0, FadeIn(p))
+        self.L(1, show(p, 1))
+        self.L(2, show(p, 2, 4))
+        self.L(3)
+        self.L(4, show(p, 4))
+        self.L(5, show(p, 5))
+        self.L(6, Create(hl(cl, RED)))
+        self.L(7)
 
 
-class Process(Sec):
-    SID = "process"
+class Slow(Sec):
+    SID = "slow"
 
     def body(self):
-        t = title("From buffer to answers")
-        c = cpp("server.cpp", 110, 127, 18)
-        inb = box("in", 2.6, 0.9, BLUE, size=24, sub="not parsed yet")
-        pr = box("process", 2.6, 0.9, YELLOW, size=24, sub="parse + handle")
-        ob = box("out", 2.6, 0.9, GREEN, size=24, sub="not sent yet")
-        col = VGroup(inb, pr, ob).arrange(DOWN, buff=0.75)
-        fit(VGroup(c, col).arrange(RIGHT, buff=0.4))
-        a1, a2 = arrow(inb, pr, how="down"), arrow(pr, ob, how="down")
+        t = title("The guest who never finishes")
+        d = row(*[box("header", 1.5, 0.7, RED, size=19) for _ in range(6)], buff=0.5)
+        a = chip("silent for too long?   He never is.", RED, 24)
+        b = chip("whole request in 3 seconds?   No: goodbye.", GREEN, 24)
+        p = tm(raw("slow"), 21, ENV + "   ./server 8080 3")
+        fit(stack(d, a, b, p, buff=0.5))
+        hide(p)
         self.add(t)
-        self.L(0, rise(c))
-        self.L(1, FadeIn(inb), FadeIn(ob))
-        self.L(2, FadeIn(pr), [GrowArrow(a1), GrowArrow(a2)], Create(b := hl(c.lines[2], YELLOW)))
-        self.L(3, swap(b, hl(c.lines[6], BLUE)))
-        self.L(4, swap(b, hl(lines(c, 7, 11), RED)))
-        self.L(5, swap(b, hl(c.lines[15], GREEN)))
-
-
-class RunSplit(Sec):
-    SID = "run_split"
-
-    def body(self):
-        t = title("Three pieces, or two at once")
-        a = tpanel(raw("split"), 18)
-        b = tpanel(raw("pipeline"), 18)
-        fit(a)
-        fit(b)
-        self.add(t)
-        self.L(0, rise(a))
-        h = hl(lines(a, 1, 4), YELLOW)
-        self.L(1, Create(h), swap(h, hl(a.lines[4], GREEN)))
-        h2 = hl(b.lines[1], YELLOW)
-        self.L(2, [FadeOut(a), FadeOut(h), FadeIn(b)], Create(h2))
-        self.L(3, swap(h2, VGroup(hl(b.lines[2], GREEN), hl(b.lines[7], GREEN))))
-        self.L(4, swap(h2, VGroup(hl(b.lines[5], PURPLE), hl(b.lines[7], PURPLE))))
-
-
-class Naive(Sec):
-    SID = "naive"
-
-    def body(self):
-        t = title("The naive server: one read = one request")
-        a = tpanel(raw("split", 1), 18, head=ENV + "  ./server 8080 naive")
-        p = tpanel(raw("pipeline", 1), 18, head=ENV + "  ./server 8080 naive")
-        ok = chip("simple request: 200 OK, so a quick test passes", GREEN, 20)
-        late = chip("fails later: slow connections, large cookies", RED, 20)
-        fit(VGroup(ok, a, p, late).arrange(DOWN, buff=0.22))
-        self.add(t)
-        self.L(0, 0.3)
-        self.L(1, rise(ok))
-        self.L(2, rise(a), Create(b := hl(lines(a, 4, 6), RED)))
-        self.L(3, Indicate(a.lines[5], color=RED))
-        self.L(4, rise(p), swap(b, hl(lines(p, 6, 9), RED)))
-        self.L(5, FadeOut(b), rise(late))
+        self.L(0)
+        self.L(1)
+        self.L(2, LaggedStart(*[FadeIn(x, shift=RIGHT * 0.2) for x in d], lag_ratio=0.8, run_time=2.8))
+        self.L(3)
+        self.L(4)
+        self.L(5)
+        self.L(6)
+        self.L(7, up(a))
+        self.L(8)
+        self.L(9)
+        self.L(10, up(b))
+        self.L(11, FadeIn(p), show(p, 1))
 
 
 class KeepAlive(Sec):
     SID = "keepalive"
 
     def body(self):
-        t = title("Keep-alive")
-        a = tpanel(raw("close"), 17)
-        d = VGroup(box("HTTP/1.1", 3.6, 0.9, GREEN, size=22, sub="open unless Connection: close"),
-                   box("HTTP/1.0", 3.6, 0.9, YELLOW, size=22, sub="closed unless keep-alive")).arrange(DOWN, buff=0.35)
-        r = VGroup(a, d).arrange(RIGHT, buff=0.5)
-        bn = tpanel(out("./bench 8080 2000"), 18)
-        real = chip("a real network adds a round trip per connection, and TLS 1.3 one more", PURPLE, 19)
-        fit(VGroup(r, bn, real).arrange(DOWN, buff=0.25))
-        reveal(bn, 1)
+        t = title("Why keep the line open?")
+        k = 0.036
+
+        def bar(us, c, s):
+            r = Rectangle(width=us * k, height=0.75, color=c, fill_color=c, fill_opacity=0.45, stroke_width=0)
+            return VGroup(T(s, 22, c), r).arrange(DOWN, buff=0.15, aligned_edge=LEFT)
+        a, b = bar(137.9, GREEN, "one open connection"), bar(233.3, RED, "a new connection each time")
+        g = stack(a, b, buff=0.45, aligned_edge=LEFT)
+        n = T("per request, 2000 small requests, on one small VPS", 19, DIM)
+        m = chip("a real network: one extra round trip per new connection", YELLOW, 23)
+        fit(stack(g, n, m, buff=0.4))
+        va = T("138 µs", 26, FG).next_to(a[1], RIGHT, buff=0.25)
+        vb = T("233 µs", 26, FG).next_to(b[1], RIGHT, buff=0.25)
         self.add(t)
-        self.L(0, rise(d[0]))
-        self.L(1, rise(a), Create(b := hl(a.lines[6], YELLOW)))
-        self.L(2, rise(d[1]))
-        self.L(3, FadeOut(b), rise(bn))
-        self.L(4, show(bn, 1, 3), Create(hl(lines(bn, 1, 3), GREEN)))
-        self.L(5, rise(real))
-
-
-class TimeWait(Sec):
-    SID = "timewait"
-
-    def body(self):
-        t = title("What short connections leave behind")
-        a = chip("first try: 10000 requests, and the benchmark hung", RED, 22)
-        row = VGroup(box("client closes", 3.4, 1.1, BLUE, size=22, sub="connection goes to TIME_WAIT"),
-                     box("firewall table", 3.4, 1.1, YELLOW, size=22, sub="nf_conntrack_max = 5632 here"),
-                     box("connect() waits", 3.4, 1.1, RED, size=22, sub="table full: SYN dropped (likely)")).arrange(RIGHT, buff=0.9)
-        k = chip("keep-alive: 2000 requests, 1 connection, 1 table entry", GREEN, 22)
-        fit(VGroup(a, row, k).arrange(DOWN, buff=0.7))
-        a1, a2 = arrow(row[0], row[1], how="right"), arrow(row[1], row[2], how="right")
-        self.add(t)
-        self.L(0, rise(a))
-        self.L(1, rise(row[0]))
-        self.L(2, GrowArrow(a1), rise(row[1]))
-        self.L(3, GrowArrow(a2), rise(row[2]))
-        self.L(4, rise(k))
-
-
-class Errors(Sec):
-    SID = "errors"
-
-    def body(self):
-        t = title("Twelve bad requests")
-        tm = fit(tpanel(raw("errors"), 21))
-        reveal(tm, 1)
-        self.add(t)
-        self.L(0, FadeIn(tm))
-        self.L(1, show(tm, 1, 5), Create(b := hl(lines(tm, 1, 5), RED)))
-        self.L(2, show(tm, 5, 9), swap(b, VGroup(hl(tm.lines[6], YELLOW), hl(tm.lines[8], YELLOW))))
-        self.L(3, show(tm, 9, 11), swap(b, VGroup(hl(tm.lines[7], RED), hl(lines(tm, 9, 11), RED))))
-        self.L(4, show(tm, 11, 13), swap(b, hl(lines(tm, 11, 13), PURPLE)))
-        self.L(5, swap(b, hl(lines(tm, 11, 13), GREEN)))
-
-
-class Traversal(Sec):
-    SID = "traversal"
-
-    def body(self):
-        t = title("Path traversal")
-        c = cpp("server.cpp", 72, 87, 17)
-        tm = tpanel(raw("files"), 17)
-        k = chip("decode once, then check, then open", GREEN, 20)
-        lim = chip("still open: symbolic links. openat2 + RESOLVE_BENEATH", YELLOW, 18)
-        bottom = VGroup(tm, VGroup(k, lim).arrange(DOWN, buff=0.25)).arrange(RIGHT, buff=0.35)
-        fit(VGroup(c, bottom).arrange(DOWN, buff=0.25))
-        self.add(t)
-        self.L(0, rise(tm))
-        self.L(1, Create(b := hl(tm.lines[3], RED)))
-        self.L(2, rise(c), swap(b, hl(lines(c, 11, 13), YELLOW)))
-        self.L(3, swap(b, hl(tm.lines[4], RED)))
-        self.L(4, rise(k), swap(b, hl(tm.lines[2], GREEN)))
-        self.L(5, rise(lim))
-
-
-class Slowloris(Sec):
-    SID = "slowloris"
-
-    def body(self):
-        t = title("The client that never finishes")
-        drip = VGroup(*[box("X-Drip: 1", 1.6, 0.6, RED, size=16) for _ in range(6)]).arrange(RIGHT, buff=0.35)
-        cap = T("one line every 0.5 s, never the empty line", 20, DIM)
-        no = chip("idle timeout: never idle, never fires", RED, 20)
-        c = cpp("server.cpp", 215, 219, 18)
-        tm = tpanel(out("python3 raw.py 8080 slow", server=True), 18)
-        fit(VGroup(VGroup(drip, cap).arrange(DOWN, buff=0.15), no, c, tm).arrange(DOWN, buff=0.28))
-        self.add(t)
-        self.L(0, LaggedStart(*[FadeIn(x, shift=RIGHT * 0.3) for x in drip], lag_ratio=0.8, run_time=3), FadeIn(cap))
-        self.L(1, 0.3)
-        self.L(2, rise(no))
-        self.L(3, rise(c), Create(b := hl(c.lines[2], GREEN)))
-        self.L(4, rise(tm), swap(b, hl(tm.lines[2], YELLOW)))
-        self.L(5, FadeOut(b))
-
-
-class StdClient(Sec):
-    SID = "std_client"
-
-    def body(self):
-        t = title("An independent client")
-        tm = tpanel(out("python3 std_client.py 8080"), 18, head="demo/std_client.py uses Python 3.12's http.client  (small VPS)")
-        cu = chip("on your machine:  curl -v http://127.0.0.1:8080/hello", BLUE, 21)
-        fit(VGroup(tm, cu).arrange(DOWN, buff=0.5))
-        reveal(tm, 1)
-        self.add(t)
-        self.L(0, 0.3)
-        self.L(1, FadeIn(tm))
-        self.L(2, show(tm, 1, 4))
-        self.L(3, Create(b := hl(tm.lines[2], YELLOW)))
-        self.L(4, show(tm, 4, 7), swap(b, hl(lines(tm, 4, 7), GREEN)))
-        self.L(5, FadeOut(b), rise(cu))
-
-
-class Missing(Sec):
-    SID = "missing"
-
-    def body(self):
-        t = title("What is missing")
-        its = [("TLS", RED, "everything is readable on the wire"),
-               ("Expect: 100-continue, compression, ranges, caching", YELLOW, "useful parts of HTTP we skipped"),
-               ("file reads block the loop", YELLOW, "small files only; see net09 for sendfile"),
-               ("parsing restarts at byte 0", YELLOW, "fine with an 8 KiB limit"),
-               ("production: a proven library, and fuzz your own parser", GREEN, "see tools05")]
-        g = VGroup(*[box(a, 9.5, 0.85, c, size=22, sub=s) for a, c, s in its]).arrange(DOWN, buff=0.18)
-        fit(g)
-        self.add(t)
-        self.L(0, 0.3)
-        for k in range(5):
-            self.L(k + 1, rise(g[k]))
+        self.L(0)
+        self.L(1, FadeIn(b[0]))
+        self.L(2)
+        self.L(3, FadeIn(a[0]))
+        self.L(4, FadeIn(n))
+        self.L(5, GrowFromEdge(a[1], LEFT), FadeIn(va))
+        self.L(6, GrowFromEdge(b[1], LEFT), FadeIn(vb))
+        self.L(7)
+        self.L(8, up(m))
 
 
 class Recap(Sec):
     SID = "recap"
 
     def body(self):
-        t = title("Recap")
-        its = [("one read is not one request: NeedMore, Done or Error", BLUE),
-               ("head: first empty line.  body: Content-Length or chunked, never both", BLUE),
-               ("any doubt about the framing: 400, and close", RED),
-               ("limit the head, the body and the time", YELLOW),
-               ("decode a path, then check it", YELLOW),
-               ("next: net10, io_uring for networking", GREEN)]
-        g = VGroup(*[chip(s, c, 23) for s, c in its]).arrange(DOWN, buff=0.25)
-        fit(g)
+        t = title("What to remember")
+        g = stack(*[box(s, 10.5, 0.75, c, size=24) for s, c in (
+            ("one read is not one request", BLUE),
+            ("collect the bytes, and ask: is it complete?", BLUE),
+            ("empty line ends the head, length ends the body", YELLOW),
+            ("two possible endings: refuse", RED),
+            ("put a limit on everything, also on time", GREEN))], buff=0.2)
+        n = T("Next: net 10, io_uring for networking", 22, DIM)
+        fit(stack(g, n, buff=0.35))
         self.add(t)
-        self.L(0, 0.3)
-        for k in range(6):
-            self.L(k + 1, rise(g[k]))
+        self.L(0)
+        for i in range(5):
+            self.L(i + 1, up(g[i]))
+        self.L(6)
+        self.L(7)
+        self.L(8, up(n))
+        self.L(9)
