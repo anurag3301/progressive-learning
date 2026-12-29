@@ -47,6 +47,17 @@ def stroke(b, c):
     return b[0].animate.set_stroke(c)
 
 
+def part(panel, i, src, sub, last=False):
+    """The glyphs of `sub` in line i (src = that line's text). Manim may leave the spaces
+    out of the line's glyphs, so count characters accordingly."""
+    ln = panel.lines[i]
+    k = src.rindex(sub) if last else src.index(sub)
+    a, b = k, k + len(sub)
+    if len(ln) != len(src):
+        a, b = len(src[:a].replace(" ", "")), len(src[:b].replace(" ", ""))
+    return VGroup(*ln[a:b])
+
+
 def frame(g, color=DIM, buff=0.35):
     return SurroundingRectangle(g, color=color, buff=buff, corner_radius=0.15)
 
@@ -138,16 +149,17 @@ class Run(Sec):
 
     def body(self):
         t = title("Same house, two desks")
-        p = term(["$ ./two",
-                  "main:   &shared 0x5f10dc73b014  &mine 0x7ffc79cf854c",
-                  "worker: &shared 0x5f10dc73b014  &mine 0x76b2d37ffea4",
-                  "main:   shared is now 42"], 25, head=ENV + "  # shortened: without the ids")
+        src = ["$ ./two",
+               "main:   &shared 0x5f10dc73b014  &mine 0x7ffc79cf854c",
+               "worker: &shared 0x5f10dc73b014  &mine 0x76b2d37ffea4",
+               "main:   shared is now 42"]
+        p = term(src, 25, head=ENV + "  # shortened: without the ids")
         a, b = chip("one fridge", BLUE, 26), chip("two desks", GREEN, 26)
         fit(stack(p, row(a, b, buff=1.6), buff=0.9))
         hide(p, 3)
         self.add(t)
-        sh = VGroup(*[p.lines[i][8:30] for i in (1, 2)])
-        mi = VGroup(*[p.lines[i][32:] for i in (1, 2)])
+        sh = VGroup(*[part(p, i, src[i], src[i][8:30]) for i in (1, 2)])
+        mi = VGroup(*[part(p, i, src[i], src[i][32:]) for i in (1, 2)])
         self.L(0, FadeIn(p))
         self.L(1, Create(h := hl(sh, BLUE)))
         self.L(2, up(a))
@@ -190,7 +202,8 @@ class Clone(Sec):
 
     def body(self):
         t = title("What does the kernel see?")
-        p = term(["mmap(NULL, 8392704, PROT_NONE, MAP_PRIVATE|MAP_ANONYMOUS|MAP_STACK, -1, 0)",
+        mm = "mmap(NULL, 8392704, PROT_NONE, MAP_PRIVATE|MAP_ANONYMOUS|MAP_STACK, -1, 0)"
+        p = term([mm,
                   "clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|..."], 22,
                  head="$ strace -f -e trace=mmap,mprotect,clone3 ./two  # shortened")
         a = box("CLONE_VM", 4.4, 1.2, BLUE, size=27, sub="share the memory", subsize=21)
@@ -201,8 +214,8 @@ class Clone(Sec):
         self.add(t)
         self.L(0)
         self.L(1, FadeIn(p))
-        self.L(2, show(p, 0), Create(h := hl(p.lines[0][11:18])))
-        self.L(3)
+        self.L(2, show(p, 0), Create(h := hl(part(p, 0, mm, "8392704"))))
+        self.L(3, Transform(h, hl(part(p, 0, mm, "MAP_STACK"))))
         self.L(4, show(p, 1), Transform(h, hl(p.lines[1][:6])))
         self.L(5)
         self.L(6)
@@ -372,7 +385,7 @@ class Gap(Sec):
         self.L(3)
         self.L(4, [GrowArrow(a2), FadeIn(s[2])], up(bad))
         self.L(5, FadeIn(c))
-        self.L(6, Create(hl(c.lines[0][-2:-1])))
+        self.L(6, Create(hl(part(c, 0, "futex(&door, FUTEX_WAIT, 2)", "2"))))
         self.L(7, up(n))
         self.L(8)
         self.L(9)
