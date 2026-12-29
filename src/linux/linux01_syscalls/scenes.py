@@ -1,26 +1,61 @@
-"""linux01 scenes. Terminal text is copied from real runs of demo/run.sh
-(WSL2 Ubuntu 24.04, gcc 13.3, strace 6.8). Long traces are shortened and say so."""
+"""linux01 scenes. Terminal text comes from demo/out.txt (the real run of demo/run.sh on WSL2 Ubuntu
+24.04, kernel 6.18, gcc 13.3, strace 6.8). Long traces and long lines are shortened and say so."""
 from manim import (
-    DOWN, LEFT, RIGHT, UP, Create, DashedLine, FadeIn, FadeOut, GrowArrow,
-    GrowFromEdge, Indicate, LaggedStart, Line, Rectangle, Transform, VGroup, Write,
+    DOWN, LEFT, RIGHT, UP, Create, FadeIn, FadeOut, GrowArrow, GrowFromEdge, Indicate,
+    Line, Rectangle, Transform, VGroup, Write,
 )
 
 from kit import (
-    BLUE, DIM, FG, GREEN, PANEL, PURPLE, RED, YELLOW, Sec, T, arrow, box, chip,
-    code, hl, term, title,
+    BLUE, DIM, FG, GREEN, PURPLE, RED, YELLOW, Sec, T, arrow, box, chip, code, hl, term, title,
 )
 
 ENV = "bash  (WSL2 Ubuntu 24.04, gcc 13.3, strace 6.8)"
+SHORT = ENV + "  # shortened"
+TOP, BOT = 2.55, -2.5
 
 
-def reveal(tm, upto):
-    """Hide terminal lines with index >= upto (they are revealed later)."""
-    for ln in tm.lines[upto:]:
-        ln.set_opacity(0)
+def fit(g, top=TOP, bottom=BOT, w=13.0):
+    """Scale g to fit between the title and the subtitle zone, centred on x = 0."""
+    s = min(1.0, w / g.width, (top - bottom) / g.height)
+    if s < 1:
+        g.scale(s)
+    g.move_to([0, (top + bottom) / 2, 0])
+    return g
 
 
-def show(tm, a, b):
-    return VGroup(*tm.lines[a:b]).animate.set_opacity(1)
+def up(m, **kw):
+    return FadeIn(m, shift=UP * 0.2, **kw)
+
+
+def stack(*ms, buff=0.3, **kw):
+    return VGroup(*ms).arrange(DOWN, buff=buff, **kw)
+
+
+def row(*ms, buff=0.5, **kw):
+    return VGroup(*ms).arrange(RIGHT, buff=buff, **kw)
+
+
+def hide(panel, start=1):
+    for l in panel.lines[start:]:
+        l.set_opacity(0)
+
+
+def show(panel, a, b=None):
+    return VGroup(*panel.lines[a:b or a + 1]).animate.set_opacity(1)
+
+
+def tm(lines, size=22, head=ENV):
+    return term(lines, size, head=head)
+
+
+SLIP = [("what", "1", "write", YELLOW), ("where to", "1", "the screen", BLUE),
+        ("which text", "address", "in memory", BLUE), ("how long", "17", "characters", BLUE)]
+
+
+def slip():
+    """The four values of write(1, text, 17), one column each."""
+    return row(*[stack(T(a, 22, DIM), box(v, 2.3, 0.95, c, size=28), T(d, 20, FG), buff=0.18)
+                 for a, v, d, c in SLIP], buff=0.45)
 
 
 class Intro(Sec):
@@ -28,348 +63,429 @@ class Intro(Sec):
 
     def body(self):
         kick = T("SYSTEMS PROGRAMMING  ·  LINUX  ·  01", 20, BLUE, weight="BOLD")
-        big = T("What a syscall really is", 64, weight="BOLD")
-        card = VGroup(kick, big).arrange(DOWN, buff=0.3).shift(UP * 1.6)
-        bar = Line(LEFT * 3, RIGHT * 3, color=BLUE, stroke_width=6).next_to(card, DOWN, buff=0.3)
-        self.L(0, [FadeIn(kick, shift=DOWN * 0.2), Write(big, run_time=1.5)], GrowFromEdge(bar, LEFT))
-        prog = box("your program", 3.2, 0.9, YELLOW, size=24, sub="user mode")
-        kern = box("kernel", 3.2, 0.9, RED, size=24, sub="kernel mode")
-        row = VGroup(prog, kern).arrange(RIGHT, buff=3.4).shift(DOWN * 0.5)
-        a = arrow(prog, kern, color=FG)
-        lab = T("system call", 22, FG).next_to(a, UP, buff=0.1)
-        self.L(1, LaggedStart(FadeIn(prog), GrowArrow(a), FadeIn(lab), FadeIn(kern), lag_ratio=0.4, run_time=1.6))
-        chips = VGroup(*[chip(s, PURPLE, 20) for s in ("strace", "raw syscalls", "errno", "cost", "vDSO")])
-        chips.arrange(RIGHT, buff=0.3).next_to(row, DOWN, buff=0.6)
-        self.L(2, LaggedStart(*[FadeIn(c, shift=UP * 0.2) for c in chips], lag_ratio=0.25, run_time=2))
-        env = T("Ubuntu 24.04 on WSL 2  ·  GCC 13.3  ·  strace 6.8  ·  x86-64  ·  all output is real", 20, GREEN)
-        env.next_to(chips, DOWN, buff=0.45)
-        self.L(3, FadeIn(env, shift=UP * 0.2))
+        big = T("What a syscall really is", 56, weight="BOLD")
+        bar = Line(LEFT * 3, RIGHT * 3, color=BLUE, stroke_width=6)
+        c = code(['printf("Hello, syscalls!\\n");'], 26, head="demo/hello.c (excerpt)", language="c")
+        r = row(*[chip(s, RED, 24) for s in ("print a line", "read a file", "exit")], buff=0.5)
+        n = chip("system call", GREEN, 28)
+        fit(stack(kick, big, bar, c, r, n, buff=0.42), top=3.3)
+        self.L(0, [FadeIn(kick), Write(big, run_time=1.2)], FadeIn(c))
+        self.L(1, GrowFromEdge(bar, LEFT))
+        self.L(2)
+        self.L(3, up(r))
+        self.L(4)
+        self.L(5, Indicate(c, color=YELLOW))
+        self.L(6, up(n))
+        self.L(7)
 
 
-class Privilege(Sec):
-    SID = "privilege"
+class Bank(Sec):
+    SID = "bank"
 
     def body(self):
-        t = title("Two worlds")
-        user = Rectangle(width=12.4, height=1.9, color=YELLOW, fill_color=PANEL, fill_opacity=1)
-        kern = Rectangle(width=12.4, height=1.9, color=RED, fill_color=PANEL, fill_opacity=1)
-        VGroup(user, kern).arrange(DOWN, buff=0.35).next_to(t, DOWN, buff=0.35)
-        ul = T("user mode", 26, YELLOW, weight="BOLD").move_to(user.get_corner(UP + LEFT) + RIGHT * 1.3 + DOWN * 0.35)
-        kl = T("kernel mode", 26, RED, weight="BOLD").move_to(kern.get_corner(UP + LEFT) + RIGHT * 1.45 + DOWN * 0.35)
+        t = title("A bank with a glass window")
+        you = box("you", 3.0, 1.6, YELLOW, size=28)
+        safe = box("inside", 3.0, 1.6, RED, size=28, sub="the money", subsize=20)
+        r = row(you, safe, buff=5.0)
+        n = chip("a slip goes in, an answer comes out", GREEN, 26)
+        fit(stack(r, n, buff=1.2))
+        glass = Line(UP * 1.4, DOWN * 1.4, color=BLUE, stroke_width=10).move_to([0, r.get_y(), 0])
+        gl = T("window", 20, BLUE).next_to(glass, UP, buff=0.12)
+        y1, y2 = r.get_y() + 0.45, r.get_y() - 0.45
+        s = chip("slip", YELLOW, 22).move_to([-1.5, y1, 0])
+        a = chip("answer", GREEN, 22).move_to([1.5, y2, 0])
         self.add(t)
-        self.L(0, [FadeIn(user), FadeIn(kern)], [FadeIn(ul), FadeIn(kl)])
-        app = box("your program", 2.8, 0.8, YELLOW, size=22).move_to(user).shift(LEFT * 2.5 + DOWN * 0.2)
-        no = T("cannot touch: hardware,\nother processes' memory, page tables", 20, DIM)
-        no.next_to(app, RIGHT, buff=0.4)
-        self.L(1, FadeIn(app), FadeIn(no, shift=LEFT * 0.2))
-        kb = box("kernel", 2.8, 0.8, RED, size=22).move_to(kern).shift(LEFT * 2.5 + DOWN * 0.2)
-        yes = T("everything allowed: devices, all memory, scheduling", 20, DIM).next_to(kb, RIGHT, buff=0.4)
-        self.L(2, FadeIn(kb), FadeIn(yes, shift=LEFT * 0.2))
-        r3 = T("x86: ring 3   ·   ARM: EL0", 20, YELLOW).move_to(user.get_corner(UP + RIGHT) + LEFT * 2.0 + DOWN * 0.35)
-        r0 = T("x86: ring 0   ·   ARM: EL1", 20, RED).move_to(kern.get_corner(UP + RIGHT) + LEFT * 2.0 + DOWN * 0.35)
-        self.L(3, [FadeIn(r3), FadeIn(r0)])
-        gate = box("syscall entry", 2.6, 0.6, GREEN, size=20).move_to((user.get_bottom() + kern.get_top()) / 2)
-        gate.set_x(-5.0)
-        self.L(4, FadeIn(gate, scale=1.2), Indicate(gate, color=GREEN))
+        self.L(0, [Create(glass), FadeIn(gl)])
+        self.L(1, FadeIn(you), FadeIn(safe))
+        self.L(2, Indicate(glass, color=RED))
+        self.L(3)
+        self.L(4, FadeIn(s), s.animate.move_to([1.5, y1, 0]))
+        self.L(5, Indicate(safe, color=RED))
+        self.L(6, FadeIn(a), a.animate.move_to([-1.5, y2, 0]))
+        self.L(7, up(n))
 
 
-class Mechanism(Sec):
-    SID = "mechanism"
+class Worlds(Sec):
+    SID = "worlds"
 
     def body(self):
-        t = title("The x86-64 calling convention for syscalls")
-        regs = [("rax", "1", "number: write"), ("rdi", "1", "fd"), ("rsi", "buf", "pointer"),
-                ("rdx", "17", "length"), ("r10", "-", "arg 4"), ("r8", "-", "arg 5"), ("r9", "-", "arg 6")]
-        cells = VGroup()
-        for r, v, d in regs:
-            name = T(r, 22, DIM, mono=True)
-            val = box(v, 1.3, 0.75, YELLOW if r == "rax" else BLUE, size=24)
-            desc = T(d, 15, DIM)
-            g = VGroup(name, val, desc).arrange(DOWN, buff=0.1)
-            cells.add(g)
-        cells.arrange(RIGHT, buff=0.25).next_to(t, DOWN, buff=0.5)
+        t = title("Two sides")
+        u = box("your program", 4.6, 1.5, YELLOW, size=28, sub="user mode", subsize=22)
+        k = box("the kernel", 4.6, 1.5, RED, size=28, sub="kernel mode", subsize=22)
+        un, kn = T("only its own memory", 24, DIM), T("everything is allowed", 24, DIM)
+        g = row(stack(u, un, buff=0.35), stack(k, kn, buff=0.35), buff=2.6)
+        fit(g, top=2.2, bottom=-1.3)
+        door = arrow(u, k, GREEN, how="right")
+        dl = T("one door", 22, GREEN).next_to(door, UP, buff=0.15)
+        cpu = chip("the CPU enforces this", BLUE, 24).move_to([0, -1.9, 0])
         self.add(t)
-        self.L(0, FadeIn(cells[0], shift=UP * 0.2), FadeIn(T("write(1, buf, 17)", 22, GREEN, mono=True)
-                                                         .next_to(cells, DOWN, buff=0.15).to_edge(LEFT, buff=0.9)))
-        self.L(1, Indicate(cells[0], color=YELLOW))
-        self.L(2, LaggedStart(*[FadeIn(c, shift=UP * 0.2) for c in cells[1:]], lag_ratio=0.2, run_time=1.6))
-        ins = box("syscall", 2.4, 0.8, GREEN, size=26).next_to(cells, DOWN, buff=0.9).to_edge(LEFT, buff=0.6)
-        kern = box("kernel entry", 2.6, 0.8, RED, size=22).next_to(ins, RIGHT, buff=1.0)
-        self.L(3, FadeIn(ins), [GrowArrow(arrow(ins, kern)), FadeIn(kern)])
-        tbl = code(["1   common   write   sys_write"], 18, language="text",
-                   head="arch/x86/entry/syscalls/syscall_64.tbl").next_to(kern, RIGHT, buff=0.4)
-        ret = T("result -> rax", 20, YELLOW).next_to(kern, DOWN, buff=0.25)
-        self.L(4, FadeIn(tbl, shift=LEFT * 0.2), FadeIn(ret))
-        arm = T("arm64:  number in x8,  args in x0-x5,  instruction  svc #0,  result in x0", 19, PURPLE)
-        arm.next_to(VGroup(ins, kern, tbl), DOWN, buff=0.55).set_x(0)
-        self.L(5, FadeIn(arm, shift=UP * 0.2))
+        self.L(0)
+        self.L(1, FadeIn(u))
+        self.L(2, FadeIn(un))
+        self.L(3)
+        self.L(4, FadeIn(k))
+        self.L(5, FadeIn(kn))
+        self.L(6, up(cpu))
+        self.L(7, GrowArrow(door), FadeIn(dl))
+        self.L(8)
 
 
-class Wrappers(Sec):
-    SID = "wrappers"
+class Slip(Sec):
+    SID = "slip"
 
     def body(self):
-        t = title("The C library in between")
-        layers = [("printf(\"...\")", "your code", YELLOW), ("stdio buffer", "glibc", BLUE),
-                  ("write(fd, buf, n)", "glibc wrapper", BLUE), ("syscall", "instruction", GREEN),
-                  ("sys_write", "kernel", RED)]
-        st = VGroup(*[box(a, 4.0, 0.7, c, size=22, sub=b, subsize=14) for a, b, c in layers])
-        st.arrange(DOWN, buff=0.22).next_to(t, DOWN, buff=0.35).to_edge(LEFT, buff=1.2)
-        arrs = VGroup(*[arrow(st[i], st[i + 1], how="down") for i in range(4)])
+        t = title("Filling in the slip")
+        c = code(['write(1, "Hello, syscalls!\\n", 17)'], 26, head="the line we want to print", language="c")
+        s = slip()
+        n = T("each value sits in a register of the CPU", 24, GREEN)
+        fit(stack(c, s, n, buff=0.6))
         self.add(t)
-        self.L(0, LaggedStart(*[FadeIn(s) for s in st], lag_ratio=0.15, run_time=1.2), FadeIn(arrs))
-        b = hl(st[2], YELLOW, buff=0.06)
-        self.L(1, Create(b))
-        self.L(2, Transform(b, hl(VGroup(st[0], st[1]), YELLOW, buff=0.06)))
-        k = T("kernel returns  -2", 26, RED, mono=True).next_to(st[4], RIGHT, buff=0.8)
-        self.L(3, [FadeOut(b), FadeIn(k, shift=LEFT * 0.2)])
-        w = T("wrapper returns  -1\nerrno = 2  (ENOENT)", 26, GREEN, mono=True).next_to(st[2], RIGHT, buff=0.8)
-        up = arrow(k, w, color=GREEN, how="up")
-        self.L(4, GrowArrow(up), FadeIn(w, shift=LEFT * 0.2))
+        self.L(0)
+        self.L(1, FadeIn(c))
+        self.L(2, FadeIn(s[0][0]))
+        self.L(3, FadeIn(s[0][1:]))
+        self.L(4, FadeIn(s[1]))
+        self.L(5, FadeIn(s[2]))
+        self.L(6, FadeIn(s[3]))
+        self.L(7)
+        self.L(8, up(n))
 
 
-TRACE = ['$ strace ./hello            # shortened',
-         'execve("./hello", ["./hello"], 0x7fff27601c20 /* 22 vars */) = 0',
-         'openat(AT_FDCWD, "/etc/ld.so.cache", O_RDONLY|O_CLOEXEC) = 3',
-         'openat(AT_FDCWD, "/lib/x86_64-linux-gnu/libc.so.6", O_RDONLY|O_CLOEXEC) = 3',
-         'mmap(NULL, 2174352, PROT_READ, MAP_PRIVATE|MAP_DENYWRITE, 3, 0) = 0x7cb9dec00000',
-         '...',
-         'arch_prctl(ARCH_SET_FS, 0x7cb9defa2740) = 0',
-         'set_robust_list(0x7cb9defa2a20, 24)     = 0',
-         'mprotect(0x7cb9dee00000, 16384, PROT_READ) = 0',
-         '...',
+class Door(Sec):
+    SID = "door"
+
+    def body(self):
+        t = title("Through the door")
+        p = box("your program", 3.2, 1.2, YELLOW, size=24)
+        i = box("syscall", 2.6, 1.2, GREEN, size=28, sub="one instruction", subsize=16)
+        k = box("the kernel", 3.2, 1.2, RED, size=24)
+        r = row(p, i, k, buff=1.2)
+        tb = row(chip("number 1", YELLOW, 24), chip("write", RED, 24), buff=1.2)
+        out = chip("the text appears on the screen", BLUE, 24)
+        res = chip("the result goes back to the program", GREEN, 24)
+        fit(stack(r, tb, out, res, buff=0.5))
+        tb.set_x(k.get_x() - 1.0)
+        a1, a2 = arrow(p, i, how="right"), arrow(i, k, how="right")
+        ta = arrow(tb[0], tb[1], how="right")
+        self.add(t, p)
+        self.L(0, GrowArrow(a1), FadeIn(i))
+        self.L(1, Indicate(i, color=GREEN))
+        self.L(2, GrowArrow(a2), FadeIn(k))
+        self.L(3, FadeIn(tb[0]))
+        self.L(4, GrowArrow(ta), FadeIn(tb[1]))
+        self.L(5, up(out))
+        self.L(6, up(res))
+        self.L(7, Indicate(p, color=YELLOW))
+        self.L(8)
+
+
+TRACE = ["$ strace ./hello",
+         'execve("./hello", ["./hello"], ...) = 0',
+         "...",
+         'openat(AT_FDCWD, "/lib/x86_64-linux-gnu/libc.so.6", ...) = 3',
+         "mmap(NULL, 2174352, PROT_READ, ...) = 0x71fe34000000",
+         "...",
          'write(1, "Hello, syscalls!\\n", 17) = 17',
-         'exit_group(0)                           = ?',
-         '+++ exited with 0 +++']
+         "exit_group(0)                      = ?"]
 
 
 class Trace(Sec):
     SID = "trace"
 
     def body(self):
-        t = title("strace: watch every syscall")
-        tm = term(TRACE, 18, head=ENV).next_to(t, DOWN, buff=0.35)
+        t = title("strace shows every slip")
+        p = fit(tm(TRACE, 24, SHORT))
+        hide(p)
         self.add(t)
-        self.L(0, FadeIn(tm, shift=UP * 0.2))
-        b = hl(tm.lines[1])
-        self.L(1, Create(b))
-        self.L(2, Transform(b, hl(VGroup(*tm.lines[2:5]))))
-        self.L(3, Transform(b, hl(VGroup(*tm.lines[6:9]))))
-        self.L(4, Transform(b, hl(tm.lines[10], GREEN)))
-        self.L(5, Transform(b, hl(tm.lines[11], RED)))
+        self.L(0)
+        self.L(1, Indicate(t, color=YELLOW))
+        self.L(2, FadeIn(p))
+        self.L(3, show(p, 1, len(TRACE)))
+        self.L(4)
+        self.L(5, Create(h := hl(p.lines[1])))
+        self.L(6, Transform(h, hl(p.lines[3])))
+        self.L(7, Transform(h, hl(p.lines[4])))
+        self.L(8, FadeOut(h))
 
 
-COUNT = ['$ strace -c ./hello        # rows shortened',
-         '% time     seconds  usecs/call     calls    errors syscall',
-         '------ ----------- ----------- --------- --------- ----------------',
-         '  0.00    0.000000           0         1           write',
-         '  0.00    0.000000           0         8           mmap',
-         '  0.00    0.000000           0         3           mprotect',
-         '  0.00    0.000000           0         2           openat',
-         '  0.00    0.000000           0         1         1 access',
-         '  0.00    0.000000           0         1           execve',
-         '  ...     (12 more rows)',
-         '------ ----------- ----------- --------- --------- ----------------',
-         '100.00    0.000000           0        34         1 total']
+class OurLine(Sec):
+    SID = "our_line"
+
+    def body(self):
+        t = title("There it is")
+        p = tm(TRACE[-2:], 27, SHORT)
+        s = slip()
+        n = chip("answer: 17 characters written", GREEN, 24)
+        fit(stack(p, s, n, buff=0.55))
+        self.add(t)
+        self.L(0, FadeIn(p))
+        self.L(1, Create(h := hl(p.lines[0])))
+        self.L(2, FadeIn(s))
+        self.L(3, up(n))
+        self.L(4)
+        self.L(5, Transform(h, hl(p.lines[1], RED)))
+        self.L(6)
+
+
+COUNT = ["$ strace -c ./hello",
+         "% time     seconds  usecs/call     calls    errors syscall",
+         "  0.00    0.000000           0         1           write",
+         "  0.00    0.000000           0         8           mmap",
+         "  0.00    0.000000           0         1         1 access",
+         "  ...",
+         "100.00    0.000000           0        34         1 total"]
 
 
 class Count(Sec):
     SID = "count"
 
     def body(self):
-        t = title("Counting the calls")
-        tm = term(COUNT, 18, head=ENV).next_to(t, DOWN, buff=0.35)
+        t = title("How many calls for one line?")
+        p = tm(COUNT, 21, SHORT)
+        n = T("34", 72, YELLOW, weight="BOLD")
+        fit(stack(p, n, buff=0.4))
+        hide(p)
         self.add(t)
-        self.L(0, FadeIn(tm, shift=UP * 0.2))
-        b = hl(tm.lines[11], YELLOW)
-        self.L(1, Create(b))
-        self.L(2, Transform(b, VGroup(hl(VGroup(*tm.lines[4:7]), BLUE), hl(tm.lines[8], BLUE))))
-        self.L(3, Transform(b, hl(tm.lines[7], RED)))
+        self.L(0)
+        self.L(1, FadeIn(p))
+        self.L(2, [show(p, 1, len(COUNT)), FadeIn(n)])
+        self.L(3)
+        self.L(4, Create(h := hl(p.lines[6])))
+        self.L(5, Transform(h, hl(p.lines[2], GREEN)))
+        self.L(6, Transform(h, hl(p.lines[4], RED)))
+        self.L(7)
+        self.L(8, FadeOut(h))
 
 
-RAW = ['const char msg[] = "via syscall()\\n";',
-       'syscall(SYS_write, 1, msg, sizeof msg - 1);',
-       '',
-       'const char msg2[] = "via raw asm\\n";',
-       'long ret;',
-       '__asm__ volatile ("syscall"',
-       '    : "=a"(ret)',
-       '    : "a"(1L), "D"(1L), "S"(msg2), "d"(sizeof msg2 - 1)',
-       '    : "rcx", "r11", "memory");']
+class Layers(Sec):
+    SID = "layers"
+
+    def body(self):
+        t = title("Who fills in the slip?")
+        b = [box(a, 5.2, 0.85, c, size=26) for a, c in
+             (("your code", YELLOW), ("printf", BLUE), ("write", BLUE), ("the kernel", RED))]
+        g = fit(stack(*b, buff=0.45), bottom=-2.4)
+        lib = T("the C library", 22, BLUE).next_to(VGroup(b[1], b[2]), RIGHT, buff=0.6)
+        w = T("fills in the four values", 22, GREEN).next_to(b[2], LEFT, buff=0.4)
+        a = [arrow(b[i], b[i + 1], how="down", max_tip_length_to_length_ratio=0.5) for i in range(3)]
+        self.add(t)
+        self.L(0)
+        self.L(1, FadeIn(b[0]))
+        self.L(2, [FadeIn(b[1]), FadeIn(b[2]), FadeIn(lib)])
+        self.L(3, GrowArrow(a[0]), GrowArrow(a[1]))
+        self.L(4, FadeIn(w), [GrowArrow(a[2]), FadeIn(b[3])])
+        self.L(5, Create(h := hl(b[2], GREEN)))
+        self.L(6)
+        self.L(7)
+        self.L(8, FadeOut(h))
 
 
 class Direct(Sec):
     SID = "direct"
 
     def body(self):
-        t = title("Skipping the wrapper")
-        c = code(RAW, 19, head="demo/raw.c (excerpt)").next_to(t, DOWN, buff=0.35)
+        t = title("Filling it in by hand")
+        c = code(['const char msg2[] = "via raw asm\\n";',
+                  "long ret;",
+                  '__asm__ volatile ("syscall"',
+                  '    : "=a"(ret)',
+                  '    : "a"(1L), "D"(1L), "S"(msg2), "d"(sizeof msg2 - 1)',
+                  '    : "rcx", "r11", "memory");'], 22, head="demo/raw.c (excerpt)", language="c")
+        p = tm(["$ ./raw", "via raw asm",
+                "$ strace -e trace=write ./raw > /dev/null",
+                'write(1, "via raw asm\\n", 12)           = 12'], 21, SHORT)
+        fit(stack(c, p, buff=0.35))
+        hide(p)
         self.add(t)
-        self.L(0, FadeIn(c, shift=UP * 0.2))
-        b = hl(c.lines[1])
-        self.L(1, Create(b))
-        self.L(2, Transform(b, hl(VGroup(*c.lines[5:9]))))
-        self.L(3, Transform(b, hl(c.lines[8], RED)))
-        tm = term(["$ ./raw", "via syscall()", "via raw asm",
-                   "$ strace -e trace=write ./raw > /dev/null      # shortened",
-                   'write(1, "via syscall()\\n", 14)         = 14',
-                   'write(1, "via raw asm\\n", 12)           = 12'], 19, head=ENV)
-        tm.next_to(t, DOWN, buff=0.35)
-        self.L(4, [FadeOut(c), FadeOut(b)], FadeIn(tm, shift=UP * 0.2), Create(hl(VGroup(*tm.lines[4:6]), GREEN)))
-        note = T("this is all a wrapper really does", 26, YELLOW).next_to(tm, DOWN, buff=0.4)
-        self.L(5, FadeIn(note, shift=UP * 0.2))
+        self.L(0)
+        self.L(1)
+        self.L(2, FadeIn(c))
+        self.L(3, Create(h := hl(c.lines[2], GREEN)))
+        self.L(4, Transform(h, hl(c.lines[4])))
+        self.L(5, FadeOut(h), [FadeIn(p), show(p, 1)])
+        self.L(6)
+        self.L(7, show(p, 2, 4))
+        self.L(8, Create(hl(p.lines[3], GREEN)))
 
 
-OPEN = ['int fd = open("/nope", O_RDONLY);                 // libc wrapper',
-        'long a = syscall(SYS_open, "/nope", O_RDONLY);    // generic helper',
-        '__asm__ volatile ("syscall" : "=a"(ret)           // raw: rax = 2 (open)',
-        '                  : "a"(2L), "D"("/nope"), "S"(0L)',
-        '                  : "rcx", "r11", "memory");']
+FAIL = ["$ ./raw", "open() = -1, errno = 2 (No such file or directory)",
+        "raw open = -2 (that is -ENOENT, ENOENT = 2)"]
 
 
-class Errors(Sec):
-    SID = "errors"
+class Fail(Sec):
+    SID = "fail"
 
     def body(self):
-        t = title("When a syscall fails")
-        c = code(OPEN, 18, head="demo/raw.c (excerpt)").next_to(t, DOWN, buff=0.3)
-        out = term(["$ ./raw                  # last three lines",
-                    "open() = -1, errno = 2 (No such file or directory)",
-                    "syscall(SYS_open) = -1",
-                    "raw open = -2 (that is -ENOENT, ENOENT = 2)"], 19, head=ENV)
-        out.next_to(c, DOWN, buff=0.3)
-        reveal(out, 2)
+        t = title("When the answer is no")
+        c = code(['int fd = open("/nope", O_RDONLY);'], 24, head="demo/raw.c (excerpt)", language="c")
+        p = tm(FAIL[:2], 24, SHORT)
+        r = row(chip("returns -1", RED, 26), chip("errno = 2", YELLOW, 26), buff=1.0)
+        fit(stack(c, p, r, buff=0.6))
+        hide(p)
         self.add(t)
-        self.L(0, FadeIn(c, shift=UP * 0.2))
-        b = hl(out.lines[1], YELLOW)
-        self.L(1, FadeIn(out), Create(b))
-        self.L(2, show(out, 2, 3), Transform(b, hl(out.lines[2], YELLOW)))
-        self.L(3, show(out, 3, 4), Transform(b, hl(out.lines[3], RED)))
-        st = term(['$ strace -e trace=open,openat ./raw > /dev/null      # shortened',
-                   'openat(AT_FDCWD, "/nope", O_RDONLY)     = -1 ENOENT (No such file or directory)',
-                   'open("/nope", O_RDONLY)                 = -1 ENOENT (No such file or directory)',
-                   'open("/nope", O_RDONLY)                 = -1 ENOENT (No such file or directory)'],
-                  18, head=ENV).next_to(t, DOWN, buff=0.3)
-        self.L(4, [FadeOut(c), FadeOut(out), FadeOut(b)], FadeIn(st, shift=UP * 0.2),
-               Create(hl(st.lines[1], GREEN)))
-        rule = chip("always check the return value", YELLOW, 24).next_to(st, DOWN, buff=0.5)
-        self.L(5, FadeIn(rule, shift=UP * 0.2))
+        self.L(0)
+        self.L(1)
+        self.L(2, FadeIn(c))
+        self.L(3, [FadeIn(p), show(p, 1)], up(r[0]))
+        self.L(4, up(r[1]))
+        self.L(5, Create(h := hl(p.lines[1])))
+        self.L(6)
+        self.L(7, FadeOut(h))
+        self.L(8)
 
 
-class Buffering(Sec):
-    SID = "buffering"
+class Errno(Sec):
+    SID = "errno"
 
     def body(self):
-        t = title("Buffering saves syscalls")
-        c = code(["for (int i = 1; i <= 3; i++) {", '    printf("line %d\\n", i);',
-                  "    if (argc > 1) fflush(stdout);", "}"], 19, head="demo/buffered.c (excerpt)")
-        t1 = term(["$ strace -e trace=write ./buffered > out.txt",
-                   'write(1, "line 1\\nline 2\\nline 3\\n", 21) = 21'], 19, head=ENV)
-        t2 = term(["$ strace -e trace=write ./buffered flush > out.txt",
-                   'write(1, "line 1\\n", 7)                 = 7',
-                   'write(1, "line 2\\n", 7)                 = 7',
-                   'write(1, "line 3\\n", 7)                 = 7'], 19, head=ENV)
-        right = VGroup(t1, t2).arrange(DOWN, buff=0.25, aligned_edge=LEFT)
-        both = VGroup(c, right).arrange(RIGHT, buff=0.4, aligned_edge=UP)
-        if both.width > 13.2:
-            both.scale_to_fit_width(13.2)
-        both.next_to(t, DOWN, buff=0.35).set_x(0)
-        reveal(t1, 1)
+        t = title("What the kernel really said")
+        p = tm(FAIL, 23, SHORT)
+        k = box("kernel", 2.6, 1.1, RED, size=24, sub="-2", subsize=26)
+        w = box("C library", 2.8, 1.1, BLUE, size=24)
+        y = box("your code", 3.2, 1.1, YELLOW, size=24, sub="-1, errno = 2", subsize=22)
+        r = row(k, w, y, buff=1.2)
+        n = chip("always check what comes back", GREEN, 26)
+        fit(stack(p, r, n, buff=0.55))
+        a = [arrow(k, w, how="right"), arrow(w, y, how="right")]
+        hide(p, 2)
+        self.add(t, p)
+        self.L(0, show(p, 2))
+        self.L(1, Create(h := hl(p.lines[2], RED)), FadeIn(k))
+        self.L(2)
+        self.L(3, GrowArrow(a[0]), FadeIn(w))
+        self.L(4, GrowArrow(a[1]), FadeIn(y))
+        self.L(5)
+        self.L(6)
+        self.L(7)
+        self.L(8, FadeOut(h), up(n))
+
+
+LOOP = ["for (int i = 1; i <= 3; i++) {", '    printf("line %d\\n", i);', "    if (argc > 1) fflush(stdout);", "}"]
+
+
+class Buffer(Sec):
+    SID = "buffer"
+
+    def body(self):
+        t = title("Three letters, one trip")
+        c = code(LOOP, 22, head="demo/buffered.c (excerpt)", language="c")
+        p = tm(["$ strace -e trace=write ./buffered > out.txt",
+                'write(1, "line 1\\nline 2\\nline 3\\n", 21) = 21'], 23)
+        ls = row(*[chip(f"line {i}", BLUE, 22) for i in (1, 2, 3)], buff=0.3)
+        fit(stack(ls, c, p, buff=0.4))
+        fr = hl(ls, GREEN, buff=0.12)
+        hide(p)
         self.add(t)
-        self.L(0, FadeIn(c, shift=UP * 0.2), FadeIn(t1))
-        self.L(1, show(t1, 1, 2), Create(hl(t1.lines[1], GREEN)))
-        note = T("output is a file:\nstdio uses a full buffer", 22, YELLOW).next_to(c, DOWN, buff=0.4).align_to(c, LEFT)
-        self.L(2, FadeIn(note, shift=LEFT * 0.2))
-        self.L(3, FadeIn(t2, shift=UP * 0.2), Create(hl(c.lines[2], BLUE)))
-        win = chip("fewer syscalls  =  less overhead", GREEN, 22).next_to(note, DOWN, buff=0.4).align_to(c, LEFT)
-        self.L(4, FadeIn(win, shift=LEFT * 0.2))
+        self.L(0)
+        self.L(1, up(ls))
+        self.L(2)
+        self.L(3)
+        self.L(4, FadeIn(c), Create(h := hl(c.lines[1])))
+        self.L(5, FadeOut(h), FadeIn(p))
+        self.L(6)
+        self.L(7, show(p, 1))
+        self.L(8, Create(fr))
+        self.L(9, Create(hl(p.lines[1], GREEN)))
+
+
+class Flush(Sec):
+    SID = "flush"
+
+    def body(self):
+        t = title("Three letters, three trips")
+        c = code(LOOP, 22, head="demo/buffered.c (excerpt)", language="c")
+        p = tm(["$ strace -e trace=write ./buffered flush > out.txt",
+                'write(1, "line 1\\n", 7)                 = 7',
+                'write(1, "line 2\\n", 7)                 = 7',
+                'write(1, "line 3\\n", 7)                 = 7'], 22)
+        fit(stack(c, p, buff=0.5))
+        hide(p)
+        self.add(t, c)
+        self.L(0)
+        self.L(1, Create(h := hl(c.lines[2])))
+        self.L(2, FadeIn(p))
+        self.L(3, show(p, 1, 4))
+        self.L(4, FadeOut(h))
+        self.L(5, Create(hl(VGroup(*p.lines[1:4]), RED)))
+        self.L(6)
+        self.L(7)
+
+
+COST = ["$ ./cost", "function call        :    1.4 ns", "clock_gettime (vDSO) :   20.9 ns",
+        "getppid (syscall)    :  156.5 ns"]
 
 
 class Cost(Sec):
     SID = "cost"
 
     def body(self):
-        t = title("What does a syscall cost?")
-        tm = term(["$ ./cost              # 1,000,000 calls each",
-                   "function call        :    1.7 ns",
-                   "clock_gettime (vDSO) :   20.7 ns",
-                   "getppid (syscall)    :  143.1 ns"], 20, head=ENV)
-        tm.next_to(t, DOWN, buff=0.3).to_edge(LEFT, buff=0.8)
+        t = title("What does one trip cost?")
+        full = 7.0
+        rows = []
+        for i, (n, v, c) in enumerate((("function call", 1.4, GREEN), ("system call", 156.5, RED))):
+            y = 1.7 - i * 1.0
+            lab = T(n, 26, FG)
+            lab.move_to([-3.4 - lab.width / 2, y, 0])
+            b = Rectangle(width=max(full * v / 156.5, 0.05), height=0.55, color=c, fill_color=c, fill_opacity=0.8, stroke_width=0)
+            b.move_to([-3.0 + b.width / 2, y, 0])
+            rows.append((lab, b, T(f"{v} ns", 24, c).next_to(b, RIGHT, buff=0.2)))
+        x = T("about 100 times", 40, YELLOW, weight="BOLD").move_to([0, -0.4, 0])
+        n = chip("measured in a virtual machine: yours will differ", BLUE, 22).move_to([0, -1.7, 0])
         self.add(t)
-        self.L(0, FadeIn(tm, shift=UP * 0.2))
-        scale = 8.0 / 143.1
-        x0 = LEFT * 5.2
-        rows = [("function", 1.7, GREEN), ("syscall", 143.1, RED)]
-        bars = VGroup()
-        for i, (n, v, col) in enumerate(rows):
-            lab = T(n, 22, FG).move_to(x0 + DOWN * (0.2 + 0.8 * i), aligned_edge=RIGHT)
-            bar = Rectangle(width=max(v * scale, 0.04), height=0.45, color=col, fill_color=col, fill_opacity=0.85)
-            bar.next_to(lab, RIGHT, buff=0.3)
-            val = T(f"{v} ns", 20, col).next_to(bar, RIGHT, buff=0.15)
-            bars.add(VGroup(lab, bar, val))
-        bars.next_to(tm, DOWN, buff=0.5).to_edge(LEFT, buff=0.8)
-        self.L(1, FadeIn(bars[0][0]), GrowFromEdge(bars[0][1], LEFT), FadeIn(bars[0][2]))
-        self.L(2, FadeIn(bars[1][0]), GrowFromEdge(bars[1][1], LEFT, run_time=1.2), FadeIn(bars[1][2]))
-        x = T("about 100x", 30, YELLOW, weight="BOLD").next_to(tm, RIGHT, buff=0.8)
-        why = T("mode switch +\nentry/exit mitigations", 20, DIM).next_to(x, DOWN, buff=0.15)
-        self.L(3, FadeIn(x, scale=1.2), FadeIn(why))
-        warn = chip("WSL 2 runs in a VM: measure on your own system", YELLOW, 20)
-        warn.next_to(bars, DOWN, buff=0.45).to_edge(LEFT, buff=0.8)
-        self.L(4, FadeIn(warn, shift=UP * 0.2))
-        st = T("under strace:\n95264.4 ns per getppid", 20, RED, mono=True).next_to(why, DOWN, buff=0.4).align_to(x, LEFT)
-        self.L(5, FadeIn(st, shift=LEFT * 0.2))
+        self.L(0)
+        self.L(1, FadeIn(rows[0][0]))
+        self.L(2, [FadeIn(rows[0][1]), FadeIn(rows[0][2])])
+        self.L(3)
+        self.L(4, FadeIn(rows[1][0]))
+        self.L(5, GrowFromEdge(rows[1][1], LEFT), FadeIn(rows[1][2]))
+        self.L(6, FadeIn(x))
+        self.L(7)
+        self.L(8)
+        self.L(9, up(n))
 
 
 class Vdso(Sec):
     SID = "vdso"
 
     def body(self):
-        t = title("The vDSO: syscalls without the kernel")
-        tm = term(["$ strace -f -c -e trace=clock_gettime,getppid ./cost",
-                   "% time     seconds  usecs/call     calls    errors syscall",
-                   "------ ----------- ----------- --------- --------- ----------------",
-                   "100.00   16.800116          16   1000000           getppid",
-                   "------ ----------- ----------- --------- --------- ----------------",
-                   "100.00   16.800116          16   1000000           total"], 18, head=ENV)
-        tm.next_to(t, DOWN, buff=0.3)
-        self.add(t)
-        v = T("clock_gettime (vDSO) :   20.7 ns", 24, GREEN, mono=True).next_to(t, DOWN, buff=0.4)
-        self.L(0, FadeIn(v, shift=UP * 0.2))
-        hb = hl(tm.lines[3], YELLOW)
-        self.L(1, [FadeOut(v), FadeIn(tm, shift=UP * 0.2)], Create(hb))
-        proc = Rectangle(width=6.0, height=1.9, color=YELLOW, fill_color=PANEL, fill_opacity=1)
-        kern = Rectangle(width=6.0, height=0.9, color=RED, fill_color=PANEL, fill_opacity=1)
-        grp = VGroup(proc, kern).arrange(DOWN, buff=0.3).next_to(t, DOWN, buff=0.4)
-        app = box("your code", 2.2, 0.7, YELLOW, size=20).move_to(proc).shift(LEFT * 1.6)
-        vd = box("[vdso]", 2.2, 0.7, GREEN, size=20, sub="clock_gettime").move_to(proc).shift(RIGHT * 1.6)
-        kl = T("kernel", 20, RED).move_to(kern)
-        self.L(2, [FadeOut(tm), FadeOut(hb), FadeIn(proc), FadeIn(kern), FadeIn(kl)],
-               [FadeIn(app), FadeIn(vd), GrowArrow(arrow(app, vd))])
-        data = T("kernel updates the time data\nin a page shared read-only\nwith every process", 18, DIM).next_to(grp, RIGHT, buff=0.4)
-        self.L(3, FadeIn(data), Indicate(vd, color=GREEN))
-        mp = term(["$ grep vdso /proc/self/maps",
-                   "79879cbc0000-79879cbc2000 r-xp 00000000 00:00 0      [vdso]"], 18, head=ENV)
-        mp.next_to(grp, DOWN, buff=0.35)
-        self.L(4, FadeIn(mp, shift=LEFT * 0.2))
+        t = title("The clock on the wall")
+        p = tm(COST, 22)
+        prog = box("your program", 3.4, 1.1, YELLOW, size=24)
+        lib = box("vDSO", 2.6, 1.1, GREEN, size=26, sub="tiny library", subsize=17)
+        mem = box("the time", 3.4, 1.1, BLUE, size=24, sub="written by the kernel", subsize=17)
+        r = row(prog, lib, mem, buff=1.0)
+        n = T("no trip to the kernel", 26, GREEN)
+        fit(stack(p, r, n, buff=0.5))
+        a = [arrow(prog, lib, how="right"), arrow(lib, mem, how="right")]
+        self.add(t, p)
+        self.L(0)
+        self.L(1, Create(h := hl(p.lines[2])))
+        self.L(2)
+        self.L(3)
+        self.L(4)
+        self.L(5, FadeOut(h))
+        self.L(6, FadeIn(prog))
+        self.L(7, FadeIn(mem))
+        self.L(8, FadeIn(lib), [GrowArrow(a[0]), GrowArrow(a[1])])
+        self.L(9, FadeIn(n))
 
 
 class Recap(Sec):
     SID = "recap"
 
     def body(self):
-        t = title("Recap")
-        rows = [("boundary", "user code asks the kernel through system calls", YELLOW),
-                ("mechanism", "number in rax, args in registers, one instruction", BLUE),
-                ("libc", "wrappers: -1 + errno, and buffering to save calls", PURPLE),
-                ("cost", "~100x a function call here; vDSO skips the kernel", GREEN)]
-        g = VGroup()
-        for n, d, c in rows:
-            r = VGroup(box(n, 2.6, 0.75, c, size=22), T(d, 22, FG))
-            r[1].next_to(r[0], RIGHT, buff=0.4)
-            g.add(r)
-        g.arrange(DOWN, buff=0.3, aligned_edge=LEFT).next_to(t, DOWN, buff=0.4)
+        t = title("What to remember")
+        g = stack(*[box(s, 10.5, 0.8, c, size=24) for s, c in (
+            ("a program has to ask the kernel", YELLOW),
+            ("a number, a few values, one instruction", BLUE),
+            ("the answer is a number: check it", RED),
+            ("every trip costs time: bundle them", GREEN))], buff=0.25)
+        n = T("Next: linux 02, file descriptors", 22, DIM)
+        fit(stack(g, n, buff=0.4))
         self.add(t)
+        self.L(0)
         for i in range(4):
-            self.L(i, FadeIn(g[i], shift=RIGHT * 0.2))
-        nx = chip("Next  ·  linux02: file descriptors", BLUE, 22).next_to(g, DOWN, buff=0.45)
-        self.L(4, FadeIn(nx, shift=UP * 0.2))
+            self.L(i + 1, up(g[i]))
+        self.L(5, Indicate(t, color=YELLOW))
+        self.L(6, up(n))
+        self.L(7)
