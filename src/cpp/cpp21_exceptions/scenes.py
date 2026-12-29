@@ -52,6 +52,17 @@ def stroke(b, c):
     return b[0].animate.set_stroke(c)
 
 
+def part(panel, i, src, sub, last=False):
+    """The glyphs of `sub` in line i (src = that line's text). Manim may leave the spaces
+    out of the line's glyphs, so count characters accordingly."""
+    ln = panel.lines[i]
+    k = src.rindex(sub) if last else src.index(sub)
+    a, b = k, k + len(sub)
+    if len(ln) != len(src):
+        a, b = len(src[:a].replace(" ", "")), len(src[:b].replace(" ", ""))
+    return VGroup(*ln[a:b])
+
+
 class Intro(Sec):
     SID = "intro"
 
@@ -304,19 +315,20 @@ class Table(Sec):
 
     def body(self):
         t = title("The map: eh_frame")
-        p = term(["   LOC           CFA      rbx   ra    ",
-                  "0000000000000000 rsp+8    u     c-8   ",
-                  "0000000000000005 rsp+16   c-16  c-8   ",
-                  "0000000000000015 rsp+8    c-16  c-8   ",
-                  "0000000000000016 rsp+16   c-16  c-8   "], 25,
+        src = ["   LOC           CFA      rbx   ra    ",
+               "0000000000000000 rsp+8    u     c-8   ",
+               "0000000000000005 rsp+16   c-16  c-8   ",
+               "0000000000000015 rsp+8    c-16  c-8   ",
+               "0000000000000016 rsp+16   c-16  c-8   "]
+        p = term(src, 25,
                  head="$ readelf --debug-dump=frames-interp with.o  # shortened: visit only")
         a, b = chip("where are we?", BLUE, 25), chip("how do we leave?", GREEN, 25)
         fit(stack(p, row(a, b, buff=1.4), buff=0.8))
         self.add(t)
         self.L(0, FadeIn(p))
         self.L(1)
-        self.L(2, up(a), Create(h := hl(VGroup(*[p.lines[i][:16] for i in range(1, 5)]), BLUE)))
-        self.L(3, up(b), Transform(h, hl(VGroup(*[p.lines[i][17:] for i in range(1, 5)]), GREEN)))
+        self.L(2, up(a), Create(h := hl(VGroup(*[part(p, i, src[i], src[i][:16]) for i in range(1, 5)]), BLUE)))
+        self.L(3, up(b), Transform(h, hl(VGroup(*[part(p, i, src[i], src[i][17:].rstrip()) for i in range(1, 5)]), GREEN)))
         self.L(4, Transform(h, hl(p.lines[2])))
         self.L(5)
         self.L(6)
