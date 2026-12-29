@@ -28,4 +28,5 @@ EXTRA = [
     (r"\bG\+\+ (\d\d)\b", r"G plus plus \1"),
     (r"\bG\+\+", "G plus plus"),
     (r"\bC\+\+ (\d\d)\b", r"C plus plus \1"),
+    (r"\ba a\b", "A, A"),
 ]
