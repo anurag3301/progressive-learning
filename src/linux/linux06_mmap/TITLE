@@ -1,1 +1,1 @@
-Linux 06: mmap and shared memory (a window onto a file, shared vs private, the page cache, SIGBUS past the end of a file, a shared counter that two processes get wrong, and how to fix it)
+Linux 06: mmap and shared memory (a window onto a file, SIGBUS, and a counter that goes wrong)

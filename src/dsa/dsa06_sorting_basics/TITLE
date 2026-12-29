@@ -1,1 +1,1 @@
-DSA 06: Sorting I, insertion sort and merge sort (sorting like a hand of cards, both sorts replayed from their Rust traces, nearly sorted and reversed input, merging two sorted piles, why ten times the input is a hundred times the work, stability, what Rust's own sort does)
+DSA 06: Sorting I, insertion sort and merge sort (and why stable order matters)

@@ -1,1 +1,1 @@
-Net 07: UDP broadcast and multicast (one packet for many listeners, joining a group, how far it travels, the IP_MULTICAST_ALL surprise, lost messages)
+Net 07: UDP broadcast and multicast (one packet for many listeners, joining a group)

@@ -1,1 +1,1 @@
-Linux 04: Signals (what happens when you stop a program, default actions, handlers and why they must do almost nothing, a real malloc deadlock, blocking, signalfd, clean shutdown on SIGTERM)
+Linux 04: Signals (SIGTERM and SIGKILL, handlers and a real deadlock, signalfd, a clean shutdown)

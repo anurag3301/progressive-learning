@@ -1,1 +1,1 @@
-Linux 09: timerfd, eventfd and signalfd
+Linux 09: timers, wakeups and signals in one loop (timerfd, eventfd, signalfd)

@@ -1,1 +1,1 @@
-DSA 05: Hash tables (a key's home slot, collisions, linear probing replayed from a trace, tombstones, growing, why a full table is slow, a bad hash on patterned keys, hash flooding and Rust's HashMap)
+DSA 05: Hash tables (collisions, linear probing, tombstones, growing, hash flooding)

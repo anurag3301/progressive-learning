@@ -1,1 +1,1 @@
-Rust 05: Traits and generics (a trait as a promise, generic functions and trait bounds checked on both sides, one copy per type, dyn and mixed lists, the vtable, what a dynamic call costs, C++ templates and virtual functions compared)
+Rust 05: Traits and generics (trait bounds, one copy per type, dyn and the vtable)

@@ -1,1 +1,1 @@
-Rust 06: Smart pointers (Box and recursive types, Rc and its counter, RefCell and borrow rules at run time, a folder tree with Weak parent links, the cycle that leaks, a first look at Arc)
+Rust 06: Smart pointers (Box, Rc, RefCell, a folder tree with Weak links, the cycle that leaks)

@@ -1,1 +1,1 @@
-Tools 05: Fuzzing (let the computer break your parser: coverage-guided fuzzing with libFuzzer, a harness in one function, a division by zero and a heap overflow the unit tests missed, shrinking a crash, why sanitizers matter)
+Tools 05: Fuzzing (libFuzzer, coverage, shrinking a crash, why sanitizers matter)

@@ -1,1 +1,1 @@
-C++ 11: Object layout (sizeof, alignof, padding, reordering members, padding bytes, packed, alignas, empty classes, trivially copyable)
+C++ 11: Object layout (alignment, padding, reordering members, garbage in the holes, packed)

@@ -1,1 +1,1 @@
-C++ 12: Virtual functions under the hood (vptr, vtable layout, the cost of a virtual call, devirtualization and final)
+C++ 12: Virtual functions under the hood (the hidden pointer, the vtable, the cost of a call, final)

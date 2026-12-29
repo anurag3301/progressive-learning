@@ -1,1 +1,1 @@
-Tools 07: CMake done right (variable soup vs targets, PRIVATE and PUBLIC in real compile lines, a private header kept out of reach, separate build folders, the build type trap, presets, and using an installed library)
+Tools 07: CMake done right (targets, PRIVATE and PUBLIC, build types, presets)

@@ -1,1 +1,1 @@
-Tools 06: Git internals (a commit built by hand: blobs, trees and commits, why a hash is a fingerprint, a branch is a tiny file, what git add and git commit really do, and why your work is rarely lost)
+Tools 06: Git internals (a commit built by hand: blobs, trees, commits and branches)

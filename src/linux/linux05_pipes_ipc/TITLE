@@ -1,1 +1,1 @@
-Linux 05: Pipes (what the vertical bar really does, ls | wc built by hand with fork, dup2 and exec, end of file and the forgotten close, full pipes, SIGPIPE, named pipes)
+Linux 05: Pipes (ls | wc built by hand, the forgotten close, full pipes, SIGPIPE, named pipes)
