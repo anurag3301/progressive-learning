@@ -1,702 +1,502 @@
-"""cpp15 scenes. Terminal text is copied from real runs of demo/run.sh (small VPS,
-Ubuntu 24.04, g++ 13.3, libstdc++ 13, x86-64). Shortened output says so in the
-panel head. libstdc++ code is from /usr/include/c++/13/bits (GCC 13.3)."""
+"""cpp15 scenes. Terminal text is read from demo/out.txt (the real run of demo/run.sh on a small VPS:
+Ubuntu 24.04, g++ 13.3, libstdc++ 13, x86-64). Code panels are excerpts; shortened ones say so."""
+from pathlib import Path
+
 from manim import (
-    DOWN, LEFT, RIGHT, UP, Create, FadeIn, FadeOut, GrowArrow, GrowFromEdge,
-    Indicate, LaggedStart, Line, Transform, TransformFromCopy, VGroup, Write,
+    DOWN, LEFT, RIGHT, UP, Create, FadeIn, FadeOut, GrowArrow, GrowFromEdge, Indicate, Line,
+    Rectangle, Transform, TransformFromCopy, VGroup, Write,
 )
 
 from kit import (
-    BLUE, DIM, FG, GREEN, PURPLE, RED, YELLOW, Sec, T, arrow, box, cells, chip,
-    code, hl, term, title,
+    BLUE, DIM, FG, GREEN, PANEL, PURPLE, RED, YELLOW, Sec, T, arrow, chip, code, hl, term, title,
 )
 
-ENV = "bash  (small VPS: Ubuntu 24.04, g++ 13.3, libstdc++ 13)"
+ENV = "bash  (small VPS: Ubuntu 24.04, g++ 13.3)"
+SHORT = ENV + "  # shortened"
 TOP, BOT = 2.55, -2.5
 
 
-def fit(g, top=TOP, bottom=BOT, w=13.2):
+def fit(g, top=TOP, bottom=BOT, w=13.0):
     """Scale g to fit between the title and the subtitle zone, centred on x = 0."""
     s = min(1.0, w / g.width, (top - bottom) / g.height)
     if s < 1:
         g.scale(s)
-    g.move_to([0, top - g.height / 2, 0])
+    g.move_to([0, (top + bottom) / 2, 0])
     return g
 
 
-def reveal(tm, upto=0):
-    for ln in tm.lines[upto:]:
-        ln.set_opacity(0)
+def up(m, **kw):
+    return FadeIn(m, shift=UP * 0.2, **kw)
 
 
-def show(tm, a, b):
-    return VGroup(*tm.lines[a:b]).animate.set_opacity(1)
+def stack(*ms, buff=0.4, **kw):
+    return VGroup(*ms).arrange(DOWN, buff=buff, **kw)
 
 
-def swap(b, new):
-    return Transform(b, new)
+def row(*ms, buff=0.5, **kw):
+    return VGroup(*ms).arrange(RIGHT, buff=buff, **kw)
 
 
-# ---------------------------------------------------------------- intro
+def hide(panel, start=1):
+    for l in panel.lines[start:]:
+        l.set_opacity(0)
+
+
+def show(panel, a, b=None):
+    return VGroup(*panel.lines[a:b or a + 1]).animate.set_opacity(1)
+
+
+def cross(m, color=RED):
+    return Line(m.get_corner(UP + LEFT), m.get_corner(DOWN + RIGHT), color=color, stroke_width=6)
+
+
+def intro_card(n, big, size=56):
+    kick = T(f"SYSTEMS PROGRAMMING  ·  C++  ·  {n}", 20, BLUE, weight="BOLD")
+    name = T(big, size, weight="BOLD")
+    bar = Line(LEFT * 3, RIGHT * 3, color=BLUE, stroke_width=6)
+    return kick, name, bar
+
+
+def recap(sec, lines, nxt):
+    """One line per sentence from sentence 1 on; the last sentence shows the next video."""
+    cols = [BLUE, YELLOW, RED, GREEN, PURPLE]
+    rows = stack(*[T(s, 28, c) for s, c in zip(lines, cols)], buff=0.42, aligned_edge=LEFT)
+    n = chip(nxt, BLUE, 24)
+    fit(stack(rows, n, buff=0.6))
+    return rows, n
+
+
+OUT = Path("demo/out.txt").read_text(encoding="utf-8").splitlines()
+
+
+def out(prefix, n=1):
+    """n lines of demo/out.txt from the first one that starts with prefix."""
+    i = next(k for k, l in enumerate(OUT) if l.startswith(prefix))
+    return OUT[i:i + n]
+
+
+def slot(w=0.95, h=0.8, c=DIM):
+    return Rectangle(width=w, height=h, color=c, fill_color=PANEL, fill_opacity=1, stroke_width=2)
+
+
+def book(s, on, c=BLUE, size=24):
+    """One element, drawn on a slot of the shelf."""
+    r = Rectangle(width=on.width, height=on.height, color=c, fill_color=c, fill_opacity=0.25, stroke_width=3)
+    return VGroup(r, T(str(s), size)).move_to(on)
+
+
+def shelf(cap, vals=(), w=0.95, c=BLUE):
+    """(slots, books): an empty shelf with cap slots, and the books standing on it."""
+    s = row(*[slot(w) for _ in range(cap)], buff=0)
+    return s, VGroup(*[book(v, s[i], c) for i, v in enumerate(vals)])
+
+
+def place(s, b, x, y):
+    """Move shelf and books together so that the shelf is centred on (x, y)."""
+    VGroup(s, b).shift([x - s.get_x(), y - s.get_y(), 0])
+
+
+def pin(label, x, y, c, up_=False):
+    """A labelled pointer whose tip is at (x, y)."""
+    d = DOWN if up_ else UP
+    l = Line([x, y + d[1] * 0.75, 0], [x, y, 0], color=c, stroke_width=5).add_tip(tip_length=0.18, tip_width=0.18)
+    return VGroup(l, T(label, 20, c).next_to(l, d, buff=0.1))
+
+
+BUG = ["std::vector<int> v{1, 2, 3, 4};", "int& first = v[0];", "v.push_back(5);"]
+
+
 class Intro(Sec):
     SID = "intro"
 
     def body(self):
-        kick = T("SYSTEMS PROGRAMMING  ·  C++  ·  15", 20, BLUE, weight="BOLD")
-        big = T("std::vector internals", 60, weight="BOLD")
-        card = VGroup(kick, big).arrange(DOWN, buff=0.3)
-        bar = Line(LEFT * 3, RIGHT * 3, color=BLUE, stroke_width=6).next_to(card, DOWN, buff=0.3)
-        prev = VGroup(chip("cpp14: new, delete, allocators", DIM, 20), chip("+ the container that uses them most", GREEN, 20))
-        prev.arrange(RIGHT, buff=0.3).next_to(bar, DOWN, buff=0.4)
-        t1 = VGroup(*[chip(s, PURPLE, 20) for s in ("three pointers", "growth", "invalidation")])
-        t1.arrange(RIGHT, buff=0.25).next_to(prev, DOWN, buff=0.35)
-        t2 = VGroup(*[chip(s, YELLOW, 20) for s in ("reserve / resize", "clear / shrink_to_fit", "a quadratic trap", "vector<bool>")])
-        t2.arrange(RIGHT, buff=0.25).next_to(t1, DOWN, buff=0.2)
-        env = T("small VPS  ·  Ubuntu 24.04  ·  g++ 13.3  ·  libstdc++ 13  ·  all output is real", 20, GREEN)
-        env.next_to(t2, DOWN, buff=0.35)
-        fit(VGroup(card, bar, prev, t1, t2, env), top=3.4)
-        self.L(0, [FadeIn(kick, shift=DOWN * 0.2), Write(big, run_time=1.5)], [GrowFromEdge(bar, LEFT), FadeIn(prev)])
-        self.L(1, Indicate(big, color=BLUE))
-        self.L(2, LaggedStart(*[FadeIn(c, shift=UP * 0.2) for c in t1], lag_ratio=0.3, run_time=1.4))
-        self.L(3, LaggedStart(*[FadeIn(c, shift=UP * 0.2) for c in t2], lag_ratio=0.3, run_time=1.6))
-        self.L(4, FadeIn(env, shift=UP * 0.2))
+        kick, big, bar = intro_card(15, "Inside std::vector")
+        c = code(BUG, 24, head="demo/invalid.cpp  # shortened")
+        p = term(["$ ./invalid"] + [out("before:")[0].split("  ")[0]] + [out("first =")[0].split("   ")[0]], 23, head=SHORT)
+        fit(stack(kick, big, bar, row(c, p, buff=0.6), buff=0.5), top=3.4)
+        hide(p)
+        self.L(0)
+        self.L(1, FadeIn(c))
+        self.L(2, Create(h := hl(c.lines[1])), [FadeIn(p), show(p, 1)])
+        self.L(3, Transform(h, hl(c.lines[2])))
+        self.L(4)
+        self.L(5, show(p, 2), Create(hl(p.lines[2], RED)))
+        self.L(6)
+        self.L(7, FadeOut(h), [FadeIn(kick), Write(big, run_time=1.4)], GrowFromEdge(bar, LEFT))
+        self.L(8)
 
 
-# ---------------------------------------------------------------- contract
-class Contract(Sec):
-    SID = "contract"
+class Shelf(Sec):
+    SID = "shelf"
 
     def body(self):
-        t = title("What a vector promises")
+        t = title("A bookshelf")
+        s, b = shelf(6, (10, 20, 30, 40, 50, 60), 1.1)
+        place(s, b, 0, 1.2)
+        wall = Rectangle(width=0.35, height=1.5, color=RED, fill_color=RED, fill_opacity=0.35, stroke_width=2)
+        wall.next_to(s, RIGHT, buff=0.05)
+        wl = T("wall", 21, RED).next_to(wall, DOWN, buff=0.12)
+        s2, b2 = shelf(12, (10, 20, 30, 40, 50, 60), 1.0, GREEN)
+        place(s2, b2, 0, -1.3)
         self.add(t)
-        self.L(0, 0.3)
-        arr = cells(["v[0]", "v[1]", "v[2]", "v[3]", "v[4]"], w=1.3, h=0.8, color=BLUE, size=20)
-        lab = T("one contiguous block: data() is a plain T*", 22, BLUE).next_to(arr, UP, buff=0.2)
-        rows = VGroup(*[VGroup(box(n, 3.2, 0.7, c, size=22), T(d, 22, FG)) for n, d, c in (
-            ("v[i]", "constant time: start + i", GREEN),
-            ("push_back", "amortized constant time", YELLOW),
-            ("insert / erase", "linear: the tail shifts", RED))])
-        for r in rows:
-            r[1].next_to(r[0], RIGHT, buff=0.4)
-        rows.arrange(DOWN, buff=0.22, aligned_edge=LEFT)
-        note = T("the standard says what; each library decides how", 22, DIM)
-        fit(VGroup(VGroup(lab, arr), rows, note).arrange(DOWN, buff=0.45))
-        self.L(1, FadeIn(arr), FadeIn(lab, shift=DOWN * 0.2))
-        self.L(2, FadeIn(rows[0], shift=RIGHT * 0.2))
-        self.L(3, FadeIn(rows[1], shift=RIGHT * 0.2))
-        self.L(4, FadeIn(rows[2], shift=RIGHT * 0.2))
-        self.L(5, FadeIn(note, shift=UP * 0.2))
+        self.L(0, FadeIn(s))
+        self.L(1, FadeIn(VGroup(*b[:4])))
+        self.L(2)
+        self.L(3, Create(h := hl(b[2], YELLOW, buff=0.03)))
+        self.L(4, FadeOut(h))
+        self.L(5, FadeIn(b[4], shift=DOWN * 0.3))
+        self.L(6, FadeIn(b[5], shift=DOWN * 0.3))
+        self.L(7, FadeIn(wall), FadeIn(wl))
+        self.L(8, FadeIn(s2), TransformFromCopy(b, b2, run_time=1.5))
+        self.L(9)
 
 
-# ---------------------------------------------------------------- layout
-IMPL_SRC = ["struct _Vector_impl_data",
-            "{",
-            "  pointer _M_start;",
-            "  pointer _M_finish;",
-            "  pointer _M_end_of_storage;",
-            "  ...",
-            "};"]
-
-
-class Layout(Sec):
-    SID = "layout"
+class Pointers(Sec):
+    SID = "pointers"
 
     def body(self):
-        t = title("A vector object is three pointers")
-        c = code(IMPL_SRC, 20, head="/usr/include/c++/13/bits/stl_vector.h:92 (excerpt)")
-        buf = cells(["10", "20", "30", " ", " ", " ", " ", " "], w=0.95, h=0.8, color=BLUE, size=22)
-        for i in range(3, 8):
-            buf[i][0].set_stroke(DIM).set_fill(opacity=0.3)
-        heap = T("heap buffer, capacity 8", 18, DIM).next_to(buf, DOWN, buff=0.15)
-        ps = VGroup(chip("start", GREEN, 20), chip("finish", YELLOW, 20), chip("end_of_storage", PURPLE, 20))
-        ps[0].next_to(buf[0], UP, buff=0.9)
-        ps[1].next_to(buf[3], UP, buff=0.9).shift(LEFT * 0.45)
-        ps[2].next_to(buf[7], UP, buff=0.9).shift(RIGHT * 0.6)
-        grp = VGroup(c, VGroup(ps, buf, heap)).arrange(DOWN, buff=0.5)
-        fit(grp)
-        a0 = Line(ps[0].get_bottom(), buf[0].get_corner(UP + LEFT), color=GREEN, stroke_width=4)
-        a1 = Line(ps[1].get_bottom(), buf[3].get_corner(UP + LEFT), color=YELLOW, stroke_width=4)
-        a2 = Line(ps[2].get_bottom(), buf[7].get_corner(UP + RIGHT), color=PURPLE, stroke_width=4)
+        t = title("Three pointers")
+        s, b = shelf(8, (10, 20, 30), 1.25)
+        place(s, b, 0, 0.3)
+        x0, y = s.get_left()[0], s.get_top()[1] + 0.08
+        xs = [x0, x0 + 3 * 1.25, x0 + 8 * 1.25]
+        p = [pin(n, x, y, c) for n, x, c in zip(("start", "end of elements", "end of room"), xs, (YELLOW, BLUE, GREEN))]
+
+        def span(a, b_, yy, s_, c):
+            l = Line([a, yy, 0], [b_, yy, 0], color=c, stroke_width=6)
+            return VGroup(l, T(s_, 23, c).next_to(l, DOWN, buff=0.12))
+        sz = span(xs[0], xs[1], -0.6, "size = 3", BLUE)
+        cp = span(xs[0], xs[2], -1.6, "capacity = 8", GREEN)
         self.add(t)
-        b = hl(VGroup(*c.lines[2:5]))
-        self.L(0, FadeIn(c, shift=UP * 0.2), FadeIn(buf), FadeIn(heap), Create(b))
-        self.L(1, swap(b, hl(c.lines[2], GREEN)), [FadeIn(ps[0]), Create(a0)])
-        self.L(2, swap(b, hl(c.lines[3], YELLOW)), [FadeIn(ps[1]), Create(a1)])
-        self.L(3, swap(b, hl(c.lines[4], PURPLE)), [FadeIn(ps[2]), Create(a2)])
-        eq = VGroup(T("size()     = finish - start", 22, YELLOW, mono=True),
-                    T("capacity() = end_of_storage - start", 22, PURPLE, mono=True)).arrange(DOWN, aligned_edge=LEFT, buff=0.12)
-        eq.next_to(c, RIGHT, buff=0.5)
-        if eq.get_right()[0] > 6.9:
-            eq.shift(LEFT * (eq.get_right()[0] - 6.9))
-        c_shift = max(0, c.get_right()[0] - eq.get_left()[0] + 0.4)
-        self.L(4, FadeOut(b), c.animate.shift(LEFT * c_shift), FadeIn(eq, shift=LEFT * 0.2))
-        raw = T("raw memory: no objects yet", 18, RED).move_to(heap)
-        self.L(5, FadeOut(heap), FadeIn(raw), Indicate(VGroup(*buf[3:8]), color=RED))
+        self.L(0, FadeIn(s), FadeIn(b))
+        self.L(1)
+        for i in range(3):
+            self.L(i + 2, FadeIn(p[i], shift=DOWN * 0.2))
+        self.L(5, FadeIn(sz))
+        self.L(6, FadeIn(cp))
+        self.L(7)
+        self.L(8, Indicate(VGroup(*s[3:]), color=GREEN, scale_factor=1.03))
 
 
-# ---------------------------------------------------------------- layout run
-LAY_OUT = ["$ g++ -std=c++20 -O2 -Wall layout.cpp -o layout && ./layout",
-           "sizeof(std::vector<int>)    = 24",
-           "sizeof(std::vector<double>) = 24",
-           "empty: size=0 capacity=0 data=(nil)",
-           "size=3 capacity=8 data()=0x648cce2712e0",
-           "_M_start          = 0x648cce2712e0",
-           "_M_finish         = 0x648cce2712ec  (start + 3 ints)",
-           "_M_end_of_storage = 0x648cce271300  (start + 8 ints)"]
-LAY_SRC = ["v = {10, 20, 30};",
-           "v.reserve(8);",
-           "void* p[3];",
-           "std::memcpy(p, (void*)&v, sizeof p);   // the object's bytes"]
-
-
-class LayoutRun(Sec):
-    SID = "layout_run"
+class Peek(Sec):
+    SID = "peek"
 
     def body(self):
-        t = title("Checking the layout")
-        c = code(LAY_SRC, 19, head="demo/layout.cpp (excerpt)")
-        tm = term(LAY_OUT, 19, head=ENV)
-        fit(VGroup(c, tm).arrange(DOWN, buff=0.3, aligned_edge=LEFT))
-        reveal(tm, 1)
+        t = title("Looking inside a real one")
+        l = ["$ ./layout"] + out("sizeof(std::vector<int>)", 2) + out("size=3", 4)
+        p = term(l, 23, head=SHORT)
+        fit(p)
+        hide(p)
         self.add(t)
-        self.L(0, FadeIn(c), FadeIn(tm), show(tm, 1, 3))
-        b = hl(tm.lines[3])
-        self.L(1, show(tm, 3, 4), Create(b))
-        self.L(2, swap(b, hl(VGroup(*c.lines[0:2]))))
-        self.L(3, show(tm, 4, 6), swap(b, VGroup(hl(c.lines[3]), hl(VGroup(*tm.lines[4:6]), GREEN))))
-        self.L(4, show(tm, 6, 7), swap(b, hl(tm.lines[6], YELLOW)))
-        self.L(5, show(tm, 7, 8), swap(b, hl(tm.lines[7], PURPLE)))
-        w = chip("learning only: library-specific, never in real code", RED, 20)
-        w.next_to(c, RIGHT, buff=0.4)
-        if w.get_right()[0] > 6.9:
-            w.shift(LEFT * (w.get_right()[0] - 6.9))
-        self.L(6, FadeOut(b), FadeIn(w, shift=LEFT * 0.2))
+        self.L(0, FadeIn(p))
+        self.L(1, show(p, 1))
+        self.L(2, show(p, 2))
+        self.L(3, show(p, 3))
+        self.L(4)
+        self.L(5, show(p, 4), Create(h := hl(p.lines[4])))
+        self.L(6, show(p, 5), Transform(h, hl(p.lines[5], BLUE)))
+        self.L(7, show(p, 6), Transform(h, hl(p.lines[6], GREEN)))
+        self.L(8, FadeOut(h))
 
 
-# ---------------------------------------------------------------- push_back
-PB_SRC = ["void push_back(const value_type& __x)",
-          "{",
-          "  if (_M_impl._M_finish != _M_impl._M_end_of_storage)",
-          "    {",
-          "      _GLIBCXX_ASAN_ANNOTATE_GROW(1);",
-          "      _Alloc_traits::construct(_M_impl, _M_impl._M_finish, __x);",
-          "      ++_M_impl._M_finish;",
-          "      _GLIBCXX_ASAN_ANNOTATE_GREW(1);",
-          "    }",
-          "  else",
-          "    _M_realloc_insert(end(), __x);",
-          "}",
-          "void push_back(value_type&& __x)",
-          "{ emplace_back(std::move(__x)); }"]
-
-
-class PushFast(Sec):
-    SID = "push_fast"
+class Push(Sec):
+    SID = "push"
 
     def body(self):
-        t = title("push_back: a fast path and a slow path")
-        c = code(PB_SRC, 19, head="/usr/include/c++/13/bits/stl_vector.h:1281 (excerpt, this-> removed)")
-        fit(c)
+        t = title("Adding one element")
+        s, b = shelf(5, (10, 20, 30, 40), 1.3)
+        place(s, b, 0, 0.0)
+        x0, y = s.get_left()[0], s.get_top()[1] + 0.08
+        pe = pin("end of elements", x0 + 3 * 1.3, y, BLUE)
+        q = chip("push_back: is there room?", YELLOW, 26).move_to([0, -1.3, 0])
+        yes, no = T("yes: build it here", 24, GREEN).move_to([-2.6, -2.15, 0]), T("no: moving day", 24, RED).move_to([2.8, -2.15, 0])
         self.add(t)
-        self.L(0, FadeIn(c, shift=UP * 0.2))
-        b = hl(c.lines[2], GREEN)
-        self.L(1, Create(b))
-        self.L(2, swap(b, hl(VGroup(*c.lines[5:7]), GREEN)))
-        self.L(3, swap(b, VGroup(hl(c.lines[4], DIM), hl(c.lines[7], DIM))))
-        self.L(4, swap(b, hl(VGroup(*c.lines[9:11]), RED)))
-        self.L(5, swap(b, hl(VGroup(*c.lines[12:14]), BLUE)))
+        self.L(0, FadeIn(s), FadeIn(VGroup(*b[:3], pe)))
+        self.L(1, up(q))
+        self.L(2)
+        self.L(3)
+        self.L(4, FadeIn(yes), FadeIn(b[3], shift=DOWN * 0.3))
+        self.L(5, pe.animate.shift(RIGHT * 1.3))
+        self.L(6)
+        self.L(7, FadeIn(no))
+        self.L(8)
 
 
-# ---------------------------------------------------------------- growth rule
-CL_SRC = ["size_type _M_check_len(size_type __n, const char* __s) const",
-          "{",
-          "  if (max_size() - size() < __n)",
-          "    __throw_length_error(__N(__s));",
-          " ",
-          "  const size_type __len = size() + (std::max)(size(), __n);",
-          "  return (__len < size() || __len > max_size()) ? max_size() : __len;",
-          "}"]
-
-
-class GrowthRule(Sec):
-    SID = "growth_rule"
+class Grow(Sec):
+    SID = "grow"
 
     def body(self):
-        t = title("How much bigger? _M_check_len")
-        c = code(CL_SRC, 19, head="/usr/include/c++/13/bits/stl_vector.h:1896")
-        seq = VGroup(*[chip(str(x), YELLOW, 22) for x in (0, 1, 2, 4, 8, 16, 32)]).arrange(RIGHT, buff=0.25)
-        f1 = T("new capacity = size + max(size, 1)", 24, YELLOW, mono=True)
-        lo = VGroup(f1, seq).arrange(DOWN, buff=0.3)
-        fit(VGroup(c, lo).arrange(DOWN, buff=0.45))
-        self.add(t)
-        self.L(0, FadeIn(c, shift=UP * 0.2))
-        b = hl(c.lines[5], YELLOW)
-        self.L(1, Create(b), FadeIn(f1))
-        self.L(2, LaggedStart(*[FadeIn(x, shift=RIGHT * 0.2) for x in seq], lag_ratio=0.2, run_time=1.6))
-        self.L(3, swap(b, VGroup(hl(c.lines[6], RED), hl(VGroup(*c.lines[2:4]), RED))))
-        n1 = chip("factor 2: libstdc++'s choice. Standard: amortized O(1)", BLUE, 20)
-        n2 = chip("other libraries differ (MSVC: reportedly 1.5x)", DIM, 20)
-        VGroup(n1, n2).arrange(DOWN, buff=0.15).move_to(lo)
-        self.L(4, FadeOut(b), [FadeOut(seq), FadeOut(f1)], FadeIn(n1, shift=UP * 0.2))
-        self.L(5, FadeIn(n2, shift=UP * 0.2))
+        t = title("Watching it move")
+        p = term(["$ ./grow"] + out("push   1:", 9), 21, head=ENV)
+        fit(p)
+        hide(p)
+        self.add(t, p)
+        self.L(0)
+        self.L(1, show(p, 1))
+        self.L(2, show(p, 2), show(p, 3), show(p, 4))
+        self.L(3, show(p, 5, 9))
+        self.L(4, Create(h := hl(VGroup(*[p.lines[i][-14:] for i in range(1, 9)]))))
+        self.L(5)
+        self.L(6, FadeOut(h), show(p, 9), Create(hl(p.lines[9], GREEN)))
+        self.L(7)
 
 
-# ---------------------------------------------------------------- grow run
-GR_OUT = ["$ g++ -std=c++20 -O2 -Wall grow.cpp -o grow && ./grow",
-          "push   1: capacity   0 ->   1, data          (nil) -> 0x59b755bd72b0",
-          "push   2: capacity   1 ->   2, data 0x59b755bd72b0 -> 0x59b755bd82e0",
-          "push   3: capacity   2 ->   4, data 0x59b755bd82e0 -> 0x59b755bd72b0",
-          "push   5: capacity   4 ->   8, data 0x59b755bd72b0 -> 0x59b755bd8300",
-          "push   9: capacity   8 ->  16, data 0x59b755bd8300 -> 0x59b755bd8330",
-          "push  17: capacity  16 ->  32, data 0x59b755bd8330 -> 0x59b755bd8380",
-          "push  33: capacity  32 ->  64, data 0x59b755bd8380 -> 0x59b755bd8410",
-          "push  65: capacity  64 -> 128, data 0x59b755bd8410 -> 0x59b755bd8520",
-          "100 push_backs: 8 reallocations, 127 elements relocated (1.27 per push)"]
-
-
-class GrowRun(Sec):
-    SID = "grow_run"
+class Million(Sec):
+    SID = "million"
 
     def body(self):
-        t = title("Watching it grow: 100 push_backs")
-        tm = term(GR_OUT, 19, head=ENV)
-        fit(tm)
-        reveal(tm, 1)
+        t = title("A million numbers")
+        p = term(["$ ./grow 1000000"] + out("1000000 push", 1), 21, head=ENV)
+        a = Rectangle(width=8.6, height=0.55, color=BLUE, fill_color=BLUE, fill_opacity=0.35, stroke_width=2)
+        b = Rectangle(width=8.6 * 1.048575, height=0.55, color=YELLOW, fill_color=YELLOW, fill_opacity=0.35, stroke_width=2)
+        la, lb = T("numbers added", 21), T("numbers carried", 21)
+        n = chip("cheap on average", GREEN, 27)
+        g = stack(a, b, buff=0.3, aligned_edge=LEFT)
+        fit(stack(p, g, n, buff=0.7))
+        la.move_to(a)
+        lb.move_to(b)
+        hide(p)
         self.add(t)
-        self.L(0, FadeIn(tm))
-        self.L(1, LaggedStart(*[tm.lines[i].animate.set_opacity(1) for i in range(1, 9)], lag_ratio=0.2, run_time=1.8))
-        b = hl(VGroup(*tm.lines[2:9]), BLUE)
-        self.L(2, Create(b))
-        self.L(3, swap(b, VGroup(hl(tm.lines[1], YELLOW), hl(tm.lines[3], YELLOW))))
-        n = chip("freed at push 2, handed back by malloc at push 3", YELLOW, 20)
-        n.next_to(tm, DOWN, buff=0.3)
-        self.L(4, FadeIn(n, shift=UP * 0.2))
-        n2 = chip("a stale pointer may even see live data again", RED, 20).move_to(n)
-        self.L(5, [FadeOut(n), FadeIn(n2)])
-        self.L(6, show(tm, 9, 10), swap(b, hl(tm.lines[9], GREEN)))
+        self.L(0)
+        self.L(1, FadeIn(p), FadeIn(VGroup(a, la)))
+        self.L(2, show(p, 1), Create(h := hl(p.lines[1][:36])))
+        self.L(3, FadeOut(h))
+        self.L(4, FadeIn(VGroup(b, lb)))
+        self.L(5)
+        self.L(6)
+        self.L(7)
+        self.L(8)
+        self.L(9, up(n))
 
 
-# ---------------------------------------------------------------- amortized
-class Amortized(Sec):
-    SID = "amortized"
+class Doubling(Sec):
+    SID = "doubling"
 
     def body(self):
-        t = title("Why doubling is cheap on average")
+        t = title("Why doubling works")
+
+        def line(y, s, c):
+            l = Line([-3.4, y, 0], [6.2, y, 0], color=DIM, stroke_width=4)
+            return VGroup(l, T(s, 23, c).move_to([-5.1, y, 0]))
+        a, b = line(1.2, "ten more", RED), line(-0.8, "twice as big", GREEN)
+
+        def ticks(xs, y, c):
+            return VGroup(*[Line([-3.4 + 9.6 * x, y - 0.3, 0], [-3.4 + 9.6 * x, y + 0.3, 0], color=c, stroke_width=5) for x in xs])
+        ta = ticks([i / 32 for i in range(1, 33)], 1.2, RED)
+        tb = ticks([1 / 32, 2 / 32, 4 / 32, 8 / 32, 16 / 32, 1], -0.8, GREEN)
+        n = T("each mark is one move", 21, DIM).move_to([0, -2.0, 0])
         self.add(t)
-        self.L(0, 0.3)
-        tm = term(["$ ./grow             # 100 pushes, last line",
-                   "100 push_backs: 8 reallocations, 127 elements relocated (1.27 per push)",
-                   "$ ./grow 1000000",
-                   "1000000 push_backs: 21 reallocations, 1048575 elements relocated (1.05 per push)"], 18, head=ENV)
-        sumt = T("1 + 2 + 4 + ... + n/2  <  n", 30, YELLOW, mono=True)
-        bars = VGroup(*[box("", 0.32 * 2 ** (i / 1.25) + 0.2, 0.42, GREEN) for i in range(6)]).arrange(RIGHT, buff=0.1, aligned_edge=DOWN)
-        ar = VGroup(*[box("", 0.55 + 0.42 * i, 0.42, RED) for i in range(6)]).arrange(RIGHT, buff=0.1)
-        gl = T("doubling: total work ~ n", 20, GREEN)
-        al = T("+10 each time: total work ~ n²/20", 20, RED)
-        lg = VGroup(VGroup(gl, bars).arrange(DOWN, buff=0.12), VGroup(al, ar).arrange(DOWN, buff=0.12)).arrange(DOWN, buff=0.3)
-        fit(VGroup(tm, sumt, lg).arrange(DOWN, buff=0.35))
-        reveal(tm, 2)
-        b = hl(tm.lines[1])
-        self.L(1, FadeIn(tm), Create(b))
-        self.L(2, show(tm, 2, 4), swap(b, hl(tm.lines[3], GREEN)))
-        self.L(3, FadeOut(b), FadeIn(sumt, shift=UP * 0.2), FadeIn(VGroup(gl, bars)))
-        self.L(4, FadeIn(VGroup(al, ar), shift=UP * 0.2))
-        n = chip("any factor > 1 works: bigger wastes memory, smaller copies more", BLUE, 20).move_to(sumt)
-        self.L(5, [FadeOut(sumt), FadeIn(n)])
+        self.L(0)
+        self.L(1, FadeIn(a))
+        self.L(2)
+        self.L(3, FadeIn(ta, run_time=1.5), FadeIn(n))
+        self.L(4)
+        self.L(5)
+        self.L(6, FadeIn(b), FadeIn(tb, run_time=1.5))
+        self.L(7)
+        self.L(8)
 
 
-# ---------------------------------------------------------------- realloc steps
-RI_SRC = ["const size_type __len = _M_check_len(size_type(1), ...);",
-          "pointer __new_start(this->_M_allocate(__len));",
-          "// The order of the three operations is dictated by the C++11",
-          "// case, where the moves could alter a new element belonging",
-          "// to the existing vector.",
-          "_Alloc_traits::construct(this->_M_impl,",
-          "    __new_start + __elems_before, std::forward<_Args>(__args)...);",
-          "if (_S_use_relocate())     // trivially relocatable: memmove",
-          "    __new_finish = _S_relocate(__old_start, ...);",
-          "else                       // move if noexcept, else copy (cpp06)",
-          "    __new_finish = std::__uninitialized_move_if_noexcept_a(...);",
-          "... destroy old elements, _M_deallocate(old), set the 3 pointers"]
-
-
-class ReallocSteps(Sec):
-    SID = "realloc_steps"
+class Moving(Sec):
+    SID = "moving"
 
     def body(self):
-        t = title("_M_realloc_insert in four steps")
-        c = code(RI_SRC, 18, head="/usr/include/c++/13/bits/vector.tcc:446 (simplified excerpt)")
-        steps = VGroup(*[chip(s, col, 20) for s, col in (
-            ("1 allocate", BLUE), ("2 build new element", GREEN), ("3 move old ones", YELLOW), ("4 free old buffer", RED))])
-        steps.arrange(RIGHT, buff=0.25)
-        fit(VGroup(steps, c).arrange(DOWN, buff=0.3))
-        self.add(t)
-        self.L(0, FadeIn(c, shift=UP * 0.2), LaggedStart(*[FadeIn(s) for s in steps], lag_ratio=0.25, run_time=1.4))
-        b = hl(VGroup(*c.lines[0:2]), BLUE)
-        self.L(1, Create(b), Indicate(steps[0], color=BLUE))
-        self.L(2, swap(b, hl(VGroup(*c.lines[5:7]), GREEN)), Indicate(steps[1], color=GREEN))
-        self.L(3, swap(b, hl(VGroup(*c.lines[2:5]), GREEN)))
-        self.L(4, swap(b, hl(VGroup(*c.lines[9:11]), YELLOW)), Indicate(steps[2], color=YELLOW))
-        self.L(5, swap(b, hl(VGroup(*c.lines[7:9]), YELLOW)))
-        self.L(6, swap(b, hl(c.lines[11], RED)), Indicate(steps[3], color=RED))
+        t = title("Moving day, step by step")
+        s, b = shelf(4, (1, 2, 3, 4), 1.05)
+        place(s, b, -1.6, 1.2)
+        s2, b2 = shelf(8, (1, 2, 3, 4, 5), 1.05, GREEN)
+        place(s2, b2, 0.5, -0.7)
+        lo, ln = T("old", 23, DIM).move_to([-5.2, 1.2, 0]), T("new", 23, GREEN).move_to([-5.2, -0.7, 0])
+        x0, y = s2.get_left()[0], s2.get_bottom()[1] - 0.08
+        ps = VGroup(*[pin(n, x0 + k * 1.05, y, c, True) for n, k, c in (("start", 0, YELLOW), ("elements", 5, BLUE), ("room", 8, GREEN))])
+        self.add(t, s, b, lo)
+        self.L(0)
+        self.L(1, FadeIn(s2), FadeIn(ln))
+        self.L(2, FadeIn(b2[4], shift=DOWN * 0.3))
+        self.L(3, TransformFromCopy(b, VGroup(*b2[:4]), run_time=1.5))
+        self.L(4, VGroup(s, b).animate.set_opacity(0.2))
+        self.L(5)
+        self.L(6, FadeOut(VGroup(s, b, lo)))
+        self.L(7)
+        self.L(8, FadeIn(ps))
+        self.L(9)
 
 
-# ---------------------------------------------------------------- rules
-class Rules(Sec):
-    SID = "rules"
-
-    def body(self):
-        t = title("Iterator invalidation rules")
-        hd = T("[vector.modifiers], summarized on cppreference", 18, DIM)
-        rows = [("push_back / emplace_back", "capacity changed: ALL", "else: only end()"),
-                ("insert / emplace", "capacity changed: ALL", "else: at or after the position"),
-                ("erase / pop_back", "the erased ones", "and everything after, incl. end()"),
-                ("reserve / shrink_to_fit", "if it reallocates: ALL", ""),
-                ("clear / operator= / assign", "always: ALL", "")]
-        g = VGroup()
-        for op, a, bb in rows:
-            r = VGroup(box(op, 4.4, 0.62, BLUE, size=19), T(a, 20, RED), T(bb, 20, YELLOW))
-            r[1].next_to(r[0], RIGHT, buff=0.35)
-            r[2].next_to(r[1], RIGHT, buff=0.3)
-            g.add(r)
-        g.arrange(DOWN, buff=0.18, aligned_edge=LEFT)
-        tip = chip("you rarely know if it reallocated: assume ALL", RED, 20)
-        fit(VGroup(hd, g, tip).arrange(DOWN, buff=0.3))
-        self.add(t)
-        self.L(0, FadeIn(hd))
-        self.L(1, FadeIn(g[0], shift=RIGHT * 0.2))
-        self.L(2, FadeIn(g[1], shift=RIGHT * 0.2))
-        self.L(3, FadeIn(g[2], shift=RIGHT * 0.2))
-        self.L(4, FadeIn(g[3], shift=RIGHT * 0.2), FadeIn(g[4], shift=RIGHT * 0.2))
-        self.L(5, FadeIn(tip, shift=UP * 0.2))
-
-
-# ---------------------------------------------------------------- dangling run
-DG_SRC = ["std::vector<int> v{1, 2, 3, 4};     // size 4, capacity 4: full",
-          "int& first = v[0];",
-          "v.push_back(5);                     // reallocates: first now dangles",
-          'std::printf("first = %d\\n", first);  // undefined behaviour'
-          ]
-DG_OUT = ["$ g++ -std=c++20 -O2 -Wall invalid.cpp -o invalid && ./invalid",
-          "before: first=1  &v[0]=0x654b5b2622b0",
-          "after:  &v[0]=0x654b5b2632e0",
-          "first = 1421193826   <- reads the freed old buffer"]
-AS_OUT = ["$ g++ -std=c++20 -O1 -g -fsanitize=address invalid.cpp -o invalid_asan",
-          "$ ./invalid_asan            # shortened, paths trimmed",
-          "==237617==ERROR: AddressSanitizer: heap-use-after-free on address 0x502000000010",
-          "READ of size 4 at 0x502000000010 thread T0",
-          "    #0 0x5ccbf7fd5e64 in main .../demo/invalid.cpp:14",
-          "0x502000000010 is located 0 bytes inside of 16-byte region",
-          "freed by thread T0 here:",
-          "    #0 ... in operator delete(void*, unsigned long)",
-          "    #1 ... in std::__new_allocator<int>::deallocate(int*, unsigned long)"]
-
-
-class DanglingRun(Sec):
-    SID = "dangling_run"
+class Bug(Sec):
+    SID = "bug"
 
     def body(self):
-        t = title("A reference that outlives its buffer")
-        c = code(DG_SRC, 19, head="demo/invalid.cpp (excerpt, part 1)")
-        tm = term(DG_OUT, 19, head=ENV)
-        n = chip("no crash, no warning: just a wrong value", RED, 20)
-        fit(VGroup(c, tm, n).arrange(DOWN, buff=0.3, aligned_edge=LEFT))
-        reveal(tm, 1)
+        t = title("The note that went stale")
+        s, b = shelf(4, (1, 2, 3, 4), 1.05)
+        place(s, b, -1.6, 0.8)
+        s2, b2 = shelf(8, (1, 2, 3, 4, 5), 1.05, GREEN)
+        place(s2, b2, 0.5, -1.2)
+        p = pin("first", s[0].get_x(), s.get_top()[1] + 0.08, YELLOW)
+        bad = book("??", s[0], RED)
+        g = T("-1810074370", 27, RED, mono=True).move_to([3.7, 0.8, 0])
         self.add(t)
-        b = hl(VGroup(*c.lines[0:2]))
-        self.L(0, FadeIn(c, shift=UP * 0.2), FadeIn(tm), Create(b))
-        self.L(1, swap(b, hl(c.lines[2], RED)))
-        self.L(2, show(tm, 1, 3), swap(b, VGroup(hl(tm.lines[1]), hl(tm.lines[2]))))
-        self.L(3, show(tm, 3, 4), swap(b, hl(tm.lines[3], RED)))
-        self.L(4, FadeOut(b), FadeIn(n, shift=UP * 0.2))
-        asn = term(AS_OUT, 18, head=ENV)
-        fit(asn)
-        reveal(asn, 7)
-        b2 = hl(VGroup(*asn.lines[2:5]), RED)
-        self.L(5, [FadeOut(c), FadeOut(tm), FadeOut(n)], FadeIn(asn), Create(b2))
-        self.L(6, show(asn, 7, 9), swap(b2, hl(VGroup(*asn.lines[6:9]), YELLOW)))
+        self.L(0)
+        self.L(1, FadeIn(s), FadeIn(b))
+        self.L(2, FadeIn(p, shift=DOWN * 0.2))
+        self.L(3)
+        self.L(4, FadeIn(s2), [TransformFromCopy(b, VGroup(*b2[:4])), FadeIn(b2[4])], FadeOut(b))
+        self.L(5, Indicate(b2[0], color=GREEN))
+        self.L(6)
+        self.L(7, Indicate(p, color=YELLOW))
+        self.L(8, FadeIn(bad))
+        self.L(9, FadeIn(g))
 
 
-# ---------------------------------------------------------------- shift run
-SH_SRC = ["std::vector<int> w{10, 20, 30};",
-          "w.reserve(8);",
-          "int* p = &w[1];",
-          "w.insert(w.begin(), 5);     // fits: no reallocation",
-          " ",
-          "std::vector<int> s{7, 8, 9};",
-          "s.shrink_to_fit();          // capacity 3: full",
-          "s.push_back(s[0]);          // its own element: safe"]
-SH_OUT = ["$ ./invalid x                # parts 2 and 3",
-          "p=0x56a42381c2d4 *p=20",
-          "p=0x56a42381c2d4 *p=10  (same address, different element)",
-          "s: size=3 capacity=3",
-          "s.push_back(s[0]) -> back()=7, capacity=6"]
-
-
-class ShiftRun(Sec):
-    SID = "shift_run"
+class Asan(Sec):
+    SID = "asan"
 
     def body(self):
-        t = title("Valid pointer, wrong element")
-        c = code(SH_SRC, 19, head="demo/invalid.cpp (excerpt, parts 2 and 3)")
-        tm = term(SH_OUT, 19, head=ENV)
-        fit(VGroup(c, tm).arrange(DOWN, buff=0.3, aligned_edge=LEFT))
-        reveal(tm, 1)
+        t = title("A tool that finds it")
+        c = term(["$ g++ -std=c++20 -O1 -g -fsanitize=address invalid.cpp -o invalid_asan"], 20, head=ENV)
+        p = term(["ERROR: AddressSanitizer: heap-use-after-free", "READ of size 4", "    #0 in main invalid.cpp:14", "freed by thread T0 here:",
+                  "    #1 in std::__new_allocator<int>::deallocate"], 22, head="./invalid_asan  # shortened")
+        fit(stack(c, p, buff=0.6))
+        hide(p, 0)
         self.add(t)
-        self.L(0, FadeIn(c, shift=UP * 0.2), FadeIn(tm))
-        b = hl(VGroup(*c.lines[0:4]))
-        self.L(1, Create(b))
-        self.L(2, show(tm, 1, 3), swap(b, VGroup(hl(tm.lines[1]), hl(tm.lines[2], YELLOW))))
-        n = chip("still \"invalidated\" by the standard", YELLOW, 20)
-        n.next_to(c, RIGHT, buff=0.3).align_to(c, UP).shift(DOWN * 0.6)
-        if n.get_right()[0] > 6.9:
-            n.shift(LEFT * (n.get_right()[0] - 6.9))
-        self.L(3, FadeIn(n, shift=LEFT * 0.2))
-        self.L(4, FadeOut(n), swap(b, hl(VGroup(*c.lines[5:8]), GREEN)))
-        self.L(5, show(tm, 3, 5), swap(b, hl(VGroup(*tm.lines[3:5]), GREEN)))
+        self.L(0)
+        self.L(1)
+        self.L(2, FadeIn(c))
+        self.L(3, FadeIn(p), show(p, 0))
+        self.L(4, Create(h := hl(p.lines[0], RED)))
+        self.L(5, show(p, 1, 3), Transform(h, hl(p.lines[2])))
+        self.L(6, show(p, 3, 5), Transform(h, hl(VGroup(*p.lines[3:5]), BLUE)))
+        self.L(7)
+        self.L(8)
 
 
-# ---------------------------------------------------------------- erase loop
-ER_SRC = ["// wrong: erase invalidates it, then ++it uses it",
-          "for (auto it = e.begin(); it != e.end(); ++it)",
-          "    if (*it % 2 == 0) e.erase(it);",
-          " ",
-          "// right: continue from what erase returns",
-          "for (auto it = e.begin(); it != e.end();)",
-          "    it = (*it % 2 == 0) ? e.erase(it) : it + 1;",
-          " ",
-          "// C++20: one call, returns the number removed",
-          "auto n = std::erase_if(f, [](int x) { return x % 2 == 0; });"]
-
-
-class EraseLoop(Sec):
-    SID = "erase_loop"
+class Rule(Sec):
+    SID = "rule"
 
     def body(self):
-        t = title("Erasing while iterating")
-        c = code(ER_SRC, 19, head="demo/invalid.cpp part 4 (the wrong loop is hand-written, not run)")
-        tm = term(["$ ./invalid x                # last line",
-                   "erase loop: 1 3 5   erase_if removed 3: 1 3 5"], 19, head=ENV)
-        n = chip("erase_if: each survivor shifts once", BLUE, 20)
-        fit(VGroup(c, tm, n).arrange(DOWN, buff=0.25, aligned_edge=LEFT))
+        t = title("If it might grow, let go")
+        a = stack(*[chip(s, RED, 25) for s in ("old pointers", "old references", "old iterators")], buff=0.35)
+        b = stack(chip("remember the number:  v[2]", GREEN, 25), chip("or ask again:  &v[2]", GREEN, 25), buff=0.35)
+        r = row(a, b, buff=1.6)
+        fit(r)
+        xs = [cross(m) for m in a]
         self.add(t)
-        self.L(0, FadeIn(c, shift=UP * 0.2))
-        b = hl(VGroup(*c.lines[0:3]), RED)
-        self.L(1, Create(b))
-        self.L(2, swap(b, hl(VGroup(*c.lines[4:7]), GREEN)))
-        self.L(3, swap(b, hl(VGroup(*c.lines[8:10]), GREEN)))
-        self.L(4, FadeIn(tm, shift=UP * 0.2), swap(b, hl(tm.lines[1], GREEN)))
-        self.L(5, FadeIn(n, shift=LEFT * 0.2))
+        self.L(0)
+        self.L(1, FadeIn(a[0]), Create(xs[0]))
+        self.L(2, FadeIn(a[1]), [FadeIn(a[2]), Create(xs[1]), Create(xs[2])])
+        self.L(3)
+        self.L(4)
+        self.L(5, up(b[0]))
+        self.L(6)
+        self.L(7, up(b[1]))
 
 
-# ---------------------------------------------------------------- reserve vs resize
-RR_OUT = ["$ ./reserve                  # first lines",
-          "reserve(5): size=0 capacity=5",
-          "resize(5):  size=5 capacity=5  b[4]=0"]
-OOB_SRC = ["std::vector<int> v;",
-           "v.reserve(5);",
-           "v[0] = 42;                   // bug: size() is 0"]
-OOB_OUT = ["$ g++ -std=c++20 -O2 -Wall oob.cpp -o oob && ./oob",
-           "v[0] = 42, size = 0",
-           "$ g++ -std=c++20 -O2 -Wall -D_GLIBCXX_ASSERTIONS oob.cpp -o oob && ./oob",
-           "/usr/include/c++/13/bits/stl_vector.h:1128: ... operator[](size_type) ...:",
-           "  Assertion '__n < this->size()' failed.",
-           "Aborted (core dumped)"]
-
-
-class ReserveResize(Sec):
-    SID = "reserve_resize"
+class Shift(Sec):
+    SID = "shift"
 
     def body(self):
-        t = title("reserve is room, resize is elements")
-        r1 = term(RR_OUT, 19, head=ENV)
-        c = code(OOB_SRC, 19, head="demo/oob.cpp (excerpt)")
-        r2 = term(OOB_OUT, 18, head=ENV + "  (assertion line shortened)")
-        fit(VGroup(r1, c, r2).arrange(DOWN, buff=0.25, aligned_edge=LEFT))
-        reveal(r1, 1)
-        reveal(r2, 0)
+        t = title("The pointer stays, the books move")
+        s, b = shelf(8, (10, 20, 30), 1.15)
+        place(s, b, 0, 0.9)
+        n = book(5, s[0], GREEN)
+        p = pin("p", s[1].get_x(), s.get_bottom()[1] - 0.08, YELLOW, True)
+        l = ["$ ./invalid x"] + out("p=", 2)
+        o = term(l, 21, head=SHORT).move_to([0, -1.75, 0])
+        fit(o, top=-0.95, bottom=-2.5)
+        hide(o)
         self.add(t)
-        self.L(0, FadeIn(r1))
-        b = hl(r1.lines[1], YELLOW)
-        self.L(1, show(r1, 1, 2), Create(b))
-        self.L(2, show(r1, 2, 3), swap(b, hl(r1.lines[2], GREEN)))
-        self.L(3, FadeIn(c, shift=UP * 0.2), swap(b, hl(c.lines[2], RED)))
-        self.L(4, FadeIn(r2), show(r2, 0, 2), swap(b, hl(r2.lines[1], RED)))
-        self.L(5, show(r2, 2, 6), swap(b, hl(VGroup(*r2.lines[3:6]), GREEN)))
+        self.L(0)
+        self.L(1, FadeIn(s), FadeIn(b))
+        self.L(2, FadeIn(p), [FadeIn(o), show(o, 1)])
+        self.L(3)
+        self.L(4, b.animate.shift(RIGHT * 1.15), FadeIn(n, shift=DOWN * 0.3))
+        self.L(5, Indicate(p, color=YELLOW))
+        self.L(6, show(o, 2))
+        self.L(7)
+        self.L(8)
+        self.L(9)
 
 
-# ---------------------------------------------------------------- reserve trap
-TR_SRC = ["for (std::size_t i = 0; i < n; ++i) {",
-          "    if (mode == 1) v.reserve(v.size() + 1);   // exact: defeats growth",
-          "    v.push_back(int(i));",
-          "}"]
-TR_OUT = ["$ ./reserve                  # last lines",
-          "plain push_back:           30000 pushes:    16 reallocations,    0.264 ms",
-          "reserve(size()+1) each:    30000 pushes: 30000 reallocations,  106.092 ms"]
-RS_SRC = ["if (this->capacity() < __n) {",
-          "    ... allocate __n, relocate, free old ...",
-          "    this->_M_impl._M_end_of_storage = this->_M_impl._M_start + __n;",
-          "}"]
-
-
-class ReserveTrap(Sec):
-    SID = "reserve_trap"
+class Reserve(Sec):
+    SID = "reserve"
 
     def body(self):
-        t = title("The reserve-in-a-loop trap")
-        rs = code(RS_SRC, 18, head="/usr/include/c++/13/bits/vector.tcc:72 reserve() (simplified)")
-        c = code(TR_SRC, 19, head="demo/reserve.cpp (excerpt)")
-        tm = term(TR_OUT, 18, head=ENV + "  (measured on a small VPS)")
-        fit(VGroup(rs, c, tm).arrange(DOWN, buff=0.25, aligned_edge=LEFT))
-        reveal(tm, 1)
+        t = title("Room, or elements?")
+        s, _ = shelf(5, (), 0.95)
+        s2, b2 = shelf(5, (0, 0, 0, 0, 0), 0.95)
+        place(s, _, 3.4, 1.7)
+        place(s2, b2, 3.4, 0.4)
+        a, b = chip("a.reserve(5)", GREEN, 25).move_to([-3.2, 1.7, 0]), chip("b.resize(5)", BLUE, 25).move_to([-3.2, 0.4, 0])
+        p = term(["$ ./reserve"] + out("reserve(5)", 2), 22, head=SHORT)
+        fit(p, top=-0.6)
+        hide(p)
         self.add(t)
-        b = hl(rs.lines[2], YELLOW)
-        self.L(0, FadeIn(rs, shift=UP * 0.2), Create(b))
-        self.L(1, FadeIn(c, shift=UP * 0.2), swap(b, hl(c.lines[1], RED)))
-        self.L(2, Indicate(c.lines[1], color=RED))
-        self.L(3, FadeIn(tm), show(tm, 1, 2), swap(b, hl(tm.lines[1], GREEN)))
-        self.L(4, show(tm, 2, 3), swap(b, hl(tm.lines[2], RED)))
-        n = chip("reserve once, with the final size", GREEN, 20)
-        n.next_to(c, RIGHT, buff=0.3)
-        if n.get_right()[0] > 6.9:
-            n.shift(LEFT * (n.get_right()[0] - 6.9))
-            n.align_to(c, DOWN)
-        self.L(5, FadeOut(b), FadeIn(n, shift=LEFT * 0.2))
+        self.L(0)
+        self.L(1, FadeIn(a))
+        self.L(2, FadeIn(s))
+        self.L(3, FadeIn(p), show(p, 1))
+        self.L(4, FadeIn(b))
+        self.L(5, [FadeIn(s2), FadeIn(b2)], show(p, 2))
+        self.L(6)
+        self.L(7, Create(hl(s[0], RED, buff=0.02)))
+        self.L(8)
+        self.L(9)
 
 
-# ---------------------------------------------------------------- timing
-TM_OUT = ["$ ./timing && ./timing && ./timing",
-          "push_back, no reserve     112.24 ms",
-          "reserve(n) + push_back     56.17 ms",
-          "resize(n) + v[i] = i       38.77 ms",
-          "push_back, no reserve     138.90 ms",
-          "reserve(n) + push_back     52.57 ms",
-          "resize(n) + v[i] = i       41.98 ms",
-          "push_back, no reserve     127.79 ms",
-          "reserve(n) + push_back     53.55 ms",
-          "resize(n) + v[i] = i       42.70 ms"]
-
-
-class Timing(Sec):
-    SID = "timing"
+class Trap(Sec):
+    SID = "trap"
 
     def body(self):
-        t = title("Ten million ints, three ways")
-        tm = term(TM_OUT, 20, head=ENV + "  (measured on a small VPS)")
-        fit(tm)
-        reveal(tm, 1)
+        t = title("Too careful")
+        c = code(["v.reserve(v.size() + 1);", "v.push_back(int(i));"], 25, head="demo/reserve.cpp: inside the loop  # shortened")
+        p = term(["$ ./reserve"] + out("plain push_back", 2), 21, head=SHORT)
+        n = chip("reserve once, before the loop", GREEN, 26)
+        fit(stack(c, p, n, buff=0.6))
+        hide(p)
         self.add(t)
-        self.L(0, FadeIn(tm))
-        self.L(1, show(tm, 1, 10))
-        b = VGroup(*[hl(tm.lines[i], RED) for i in (1, 4, 7)])
-        self.L(2, Create(b))
-        self.L(3, swap(b, VGroup(*[hl(tm.lines[i], YELLOW) for i in (2, 5, 8)])))
-        self.L(4, swap(b, VGroup(*[hl(tm.lines[i], GREEN) for i in (3, 6, 9)])))
-        n = chip("one machine; the order is what matters", DIM, 20).next_to(tm, DOWN, buff=0.25)
-        self.L(5, FadeOut(b), FadeIn(n, shift=UP * 0.2))
+        self.L(0)
+        self.L(1, FadeIn(c), Create(h := hl(c.lines[0], RED)))
+        self.L(2)
+        self.L(3)
+        self.L(4, FadeOut(h))
+        self.L(5, FadeIn(p))
+        self.L(6, show(p, 1))
+        self.L(7, show(p, 2), Create(hl(p.lines[2], RED)))
+        self.L(8, up(n))
 
 
-# ---------------------------------------------------------------- clear / shrink
-CS_OUT = ["$ ./reserve                  # middle lines",
-          "after clear():         size=0 capacity=1000000",
-          "after shrink_to_fit(): size=0 capacity=0"]
-SW_SRC = ["c.clear();                          // capacity unchanged",
-          "c.shrink_to_fit();                  // non-binding request (C++11)",
-          "std::vector<int>().swap(c);         // the pre-C++11 idiom"]
-
-
-class ClearShrink(Sec):
-    SID = "clear_shrink"
+class Clear(Sec):
+    SID = "clear"
 
     def body(self):
-        t = title("Giving memory back")
-        c = code(SW_SRC, 20, head="example (hand-written)")
-        tm = term(CS_OUT, 20, head=ENV)
-        n = chip("clear + refill in a loop: no allocator calls", GREEN, 20)
-        fit(VGroup(c, tm, n).arrange(DOWN, buff=0.3, aligned_edge=LEFT))
-        reveal(tm, 1)
+        t = title("Emptying a vector")
+        s, b = shelf(8, (1, 1, 1, 1, 1, 1, 1, 1), 1.05)
+        place(s, b, 0, 1.2)
+        p = term(["$ ./reserve"] + out("after clear()", 2), 23, head=SHORT)
+        fit(p, top=0.3)
+        hide(p)
         self.add(t)
-        self.L(0, FadeIn(c, shift=UP * 0.2), FadeIn(tm))
-        b = VGroup(hl(c.lines[0]), hl(tm.lines[1]))
-        self.L(1, show(tm, 1, 2), Create(b))
-        self.L(2, FadeIn(n, shift=UP * 0.2))
-        self.L(3, FadeOut(n), swap(b, hl(c.lines[1], YELLOW)))
-        self.L(4, show(tm, 2, 3), swap(b, VGroup(hl(c.lines[1], GREEN), hl(tm.lines[2], GREEN))))
-        self.L(5, swap(b, hl(c.lines[2], DIM)))
+        self.L(0, FadeIn(s), FadeIn(b))
+        self.L(1, FadeIn(p), FadeOut(b))
+        self.L(2, show(p, 1), Create(h := hl(p.lines[1])))
+        self.L(3, Indicate(s, color=BLUE, scale_factor=1.03))
+        self.L(4)
+        self.L(5, FadeOut(h))
+        self.L(6, show(p, 2))
+        self.L(7, FadeOut(s))
+        self.L(8)
 
 
-# ---------------------------------------------------------------- vector<bool>
-VB_SRC = ["std::vector<bool> vb(1000);",
-          "std::vector<char> vc(1000);",
-          "auto r = vb[3];                 // not a bool&: a proxy object",
-          "r = true;                       // sets the bit inside vb",
-          "// bool* p = &vb[3];            // error: no bool to point at"]
-VB_OUT = ["$ g++ -std=c++20 -O2 -Wall vbool.cpp -o vbool && ./vbool",
-          "vector<bool>(1000): capacity=1024, packed into 16 words of 8 bytes",
-          "vector<char>(1000): capacity=1000 bytes",
-          "decltype(vb[3]) is bool&? 0   sizeof proxy = 16",
-          "after r = true: vb[3] = 1"]
-
-
-class VectorBool(Sec):
-    SID = "vector_bool"
-
-    def body(self):
-        t = title("vector<bool> is not a vector of bools")
-        c = code(VB_SRC, 19, head="demo/vbool.cpp (excerpt)")
-        tm = term(VB_OUT, 19, head=ENV)
-        n = chip("need real bools: vector<char>, or std::bitset<N>", GREEN, 20)
-        fit(VGroup(c, tm, n).arrange(DOWN, buff=0.25, aligned_edge=LEFT))
-        reveal(tm, 1)
-        self.add(t)
-        b = hl(c.lines[0])
-        self.L(0, FadeIn(c, shift=UP * 0.2), FadeIn(tm), Create(b))
-        self.L(1, Indicate(c.lines[0], color=BLUE))
-        self.L(2, show(tm, 1, 3), swap(b, VGroup(hl(tm.lines[1], GREEN), hl(tm.lines[2]))))
-        self.L(3, show(tm, 3, 4), swap(b, VGroup(hl(c.lines[2], RED), hl(tm.lines[3], RED))))
-        self.L(4, show(tm, 4, 5), swap(b, VGroup(hl(VGroup(*c.lines[3:5]), YELLOW), hl(tm.lines[4], YELLOW))))
-        self.L(5, FadeOut(b), FadeIn(n, shift=UP * 0.2))
-
-
-# ---------------------------------------------------------------- checklist
-class Checklist(Sec):
-    SID = "checklist"
-
-    def body(self):
-        t = title("Practical rules")
-        items = [("no pointers or iterators across growth: keep an index", RED),
-                 ("know the size? reserve once. Never reserve(size()+1)", YELLOW),
-                 ("resize for elements, reserve for room", BLUE),
-                 ("element types: noexcept move constructor", GREEN),
-                 ("erase via the returned iterator or std::erase_if;\ndebug with -D_GLIBCXX_ASSERTIONS and ASan", PURPLE)]
-        g = VGroup(*[VGroup(T("•", 28, col), T(s, 23, FG)).arrange(RIGHT, buff=0.25, aligned_edge=UP) for s, col in items])
-        fit(g.arrange(DOWN, buff=0.32, aligned_edge=LEFT))
-        self.add(t)
-        self.L(0, 0.3)
-        for i in range(5):
-            self.L(i + 1, FadeIn(g[i], shift=RIGHT * 0.2))
-
-
-# ---------------------------------------------------------------- recap
 class Recap(Sec):
     SID = "recap"
 
     def body(self):
-        t = title("Recap")
-        rows = [("layout", "three pointers: start, finish, end_of_storage", BLUE),
-                ("push_back", "compare + construct; full: capacity doubles", YELLOW),
-                ("amortized", "geometric growth: ~1 relocation per push", GREEN),
-                ("invalidation", "reallocation: all; insert/erase: from there on", RED),
-                ("capacity", "reserve exact, once; clear keeps; shrink may free", PURPLE)]
-        g = VGroup()
-        for n, d, col in rows:
-            r = VGroup(box(n, 2.8, 0.7, col, size=22), T(d, 22, FG))
-            r[1].next_to(r[0], RIGHT, buff=0.4)
-            g.add(r)
-        g.arrange(DOWN, buff=0.22, aligned_edge=LEFT)
-        nx = chip("Next  ·  cpp16: templates, instantiation and nm -C", BLUE, 22)
-        fit(VGroup(g, nx).arrange(DOWN, buff=0.4))
+        t = title("What to remember")
+        r, n = recap(self, ["three pointers, one row of elements", "full? move to a place twice as big",
+                            "after a move, old pointers are dead", "reserve: room      resize: elements",
+                            "reserve once, before the loop"], "next: templates")
         self.add(t)
+        self.L(0)
         for i in range(5):
-            self.L(i, FadeIn(g[i], shift=RIGHT * 0.2))
-        self.L(5, FadeIn(nx, shift=UP * 0.2))
+            self.L(i + 1, FadeIn(r[i], shift=RIGHT * 0.2))
+        self.L(6)
+        self.L(7, up(n))
