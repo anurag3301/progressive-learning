@@ -386,7 +386,7 @@ class Chain(Sec):
 
         def red(*k):
             return [g[x][0].animate.set_stroke(RED) for x in k]
-        n = chip("one hash vouches for everything below", GREEN, 21).move_to([4.2, -1.8, 0])
+        n = chip("one hash covers all below", GREEN, 20).move_to([-5.0, 0, 0])
         self.L(0)
         self.L(1, Indicate(g["hello"], color=RED))
         self.L(2, red("hello"))
