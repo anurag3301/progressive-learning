@@ -1,0 +1,77 @@
+$ gcc --version | head -1; uname -r; nproc
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+6.8.0-31-generic
+2
+
+--- 1. two threads, one process
+$ gcc -O2 -Wall -Wextra two.c -o two
+
+$ ./two
+main:   pid 1029185  tid 1029185  &shared 0x5f10dc73b014  &mine 0x7ffc79cf854c
+worker: pid 1029185  tid 1029186  &shared 0x5f10dc73b014  &mine 0x76b2d37ffea4
+main:   shared is now 42
+
+$ gcc -O2 -Wall -Wextra forked.c -o forked
+
+$ ./forked
+parent: shared is now 0
+
+--- 2. what the kernel is asked for
+$ strace -f -e trace=mmap,mprotect,clone3 ./two 2>&1 | tail -n 14
+mmap(0x796e31806000, 52624, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_ANONYMOUS, -1, 0) = 0x796e31806000
+mmap(NULL, 12288, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x796e3193c000
+mprotect(0x796e31800000, 16384, PROT_READ) = 0
+mprotect(0x56cf648d6000, 4096, PROT_READ) = 0
+mprotect(0x796e3197f000, 8192, PROT_READ) = 0
+mmap(NULL, 8392704, PROT_NONE, MAP_PRIVATE|MAP_ANONYMOUS|MAP_STACK, -1, 0) = 0x796e30c00000
+mprotect(0x796e30c01000, 8388608, PROT_READ|PROT_WRITE) = 0
+clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x796e31400990, parent_tid=0x796e31400990, exit_signal=0, stack=0x796e30c00000, stack_size=0x7fff80, tls=0x796e314006c0} => {parent_tid=[1029202]}, 88) = 1029202
+strace: Process 1029202 attached
+[pid 1029202] +++ exited with 0 +++
+main:   pid 1029201  tid 1029201  &shared 0x56cf648d7014  &mine 0x7ffdf679987c
+worker: pid 1029201  tid 1029202  &shared 0x56cf648d7014  &mine 0x796e313ffea4
+main:   shared is now 42
++++ exited with 0 +++
+
+--- 3. a lock that nobody fights over
+$ gcc -O2 -Wall -Wextra quiet.c -o quiet
+
+$ ./quiet
+locked 1000000 times
+
+$ strace -f -e trace=futex ./quiet
+locked 1000000 times
++++ exited with 0 +++
+
+--- 4. a lock that somebody has to wait for
+$ gcc -O2 -Wall -Wextra wait.c -o wait
+
+$ strace -f -r -e trace=futex,write,clock_nanosleep ./wait
+     0.000000 clock_nanosleep(CLOCK_REALTIME, 0, {tv_sec=1, tv_nsec=0}, strace: Process 1029227 attached
+ <unfinished ...>
+[pid 1029227]      0.003292 futex(0x58f3582fd040, FUTEX_WAIT_PRIVATE, 2, NULL <unfinished ...>
+[pid 1029226]      0.997112 <... clock_nanosleep resumed>0x7ffd1546ace0) = 0
+[pid 1029226]      0.000287 futex(0x58f3582fd040, FUTEX_WAKE_PRIVATE, 1) = 1
+[pid 1029226]      0.000214 futex(0x70d8da400990, FUTEX_WAIT_BITSET|FUTEX_CLOCK_REALTIME, 1029227, NULL, FUTEX_BITSET_MATCH_ANY <unfinished ...>
+[pid 1029227]      0.000599 <... futex resumed>) = 0
+[pid 1029227]      0.000072 futex(0x58f3582fd040, FUTEX_WAKE_PRIVATE, 1) = 0
+[pid 1029226]      0.000903 <... futex resumed>) = 0
+[pid 1029227]      0.000028 +++ exited with 0 +++
+     0.000042 write(1, "main: giving the lock back\nworke"..., 48main: giving the lock back
+worker: got the lock
+) = 48
+     0.000926 +++ exited with 0 +++
+
+--- 5. our own mutex
+$ gcc -O2 -Wall -Wextra mini.c -o mini
+
+$ ./mini nolock; ./mini nolock; ./mini nolock
+without a lock: count = 1115263
+without a lock: count = 1163231
+without a lock: count = 1146942
+
+$ ./mini; ./mini; ./mini
+with our lock: count = 2000000
+with our lock: count = 2000000
+with our lock: count = 2000000
+
