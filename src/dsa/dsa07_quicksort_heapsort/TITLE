@@ -1,1 +1,1 @@
-DSA 07: Sorting II, quicksort, heapsort and introsort
+DSA 07: Sorting II, quicksort, heapsort and introsort (partitioning replayed from its trace, why sorted input ruins a bad pivot, the heap as a tree inside an array, heapsort step by step, heapsort as a safety net, Rust's sort_unstable)
