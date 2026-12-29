@@ -1,613 +1,514 @@
-"""tools06 scenes. Every terminal panel is copied from demo/out.txt (the real run of
-demo/run.sh on a small VPS: Ubuntu 24.04, git 2.43.0). Long command lines are cut at the
-right edge and the panel head says so."""
+"""tools06 scenes. Terminal panels are copied from demo/out.txt (the real run of demo/run.sh on a
+small VPS: Ubuntu 24.04, git 2.43.0). The object ids on the diagrams are the real ones, cut to six digits."""
 from pathlib import Path
 
 from manim import (
-    DOWN, LEFT, RIGHT, UP, Create, FadeIn, FadeOut, GrowArrow, GrowFromEdge, Indicate,
-    LaggedStart, Line, Transform, VGroup, Write,
+    DOWN, LEFT, RIGHT, UP, Create, FadeIn, FadeOut, GrowArrow, GrowFromEdge, Indicate, Line,
+    Rectangle, Transform, VGroup, Write,
 )
 
-from kit import (
-    BLUE, DIM, FG, GREEN, PURPLE, RED, YELLOW, Sec, T, arrow, box, chip, hl, term, title, cells,
-)
+from kit import BLUE, DIM, FG, GREEN, PURPLE, RED, YELLOW, Sec, T, arrow, box, chip, hl, term, title
 
 ENV = "bash  (small VPS: Ubuntu 24.04, git 2.43.0)"
-CUTH = ENV + "  (shortened: long lines cut at the right)"
+SHORT = ENV + "  # shortened"
 TOP, BOT = 2.55, -2.5
 OUT = Path("demo/out.txt").read_text(encoding="utf-8").splitlines()
 
 
-def fit(g, top=TOP, bottom=BOT, w=13.2):
+def fit(g, top=TOP, bottom=BOT, w=13.0):
     """Scale g to fit between the title and the subtitle zone, centred on x = 0."""
     s = min(1.0, w / g.width, (top - bottom) / g.height)
     if s < 1:
         g.scale(s)
-    g.move_to([0, top - g.height / 2, 0])
+    g.move_to([0, (top + bottom) / 2, 0])
     return g
 
 
-def run(cmd, after=None):
-    """Lines printed by `$ cmd` in demo/out.txt (up to the next blank line); with
-    after=, the first occurrence that follows the command `after`."""
-    k = OUT.index("$ " + cmd, OUT.index("$ " + after) if after else 0)
-    res = []
-    for i in range(k + 1, len(OUT)):
-        l = OUT[i]
+def cmd(prefix, nth=0):
+    """The nth command of demo/out.txt that starts with prefix, plus its output (blank lines dropped)."""
+    k = [i for i, l in enumerate(OUT) if l.startswith("$ " + prefix)][nth]
+    res = [OUT[k]]
+    for l in OUT[k + 1:]:
         if l.startswith("$ "):
             break
-        if l == "" and (i + 1 == len(OUT) or OUT[i + 1].startswith("$ ")):
-            break          # a blank line inside the output (commit message) is kept
-        res.append(l)
+        if l.strip():
+            res.append(l.replace("\t", "  "))
     return res
 
 
-def cut(l, n=80):
-    l = l.replace("\t", "  ")
-    return l if len(l) <= n else l[:n - 3] + "..."
+def tm(lines, size=22, head=ENV):
+    return term(lines, size, head=head)
 
 
-def cmd(c, n=80, keep=None, after=None):
-    """['$ c', output...] with long lines cut to n chars."""
-    out = run(c, after)
-    if keep is not None:
-        out = out[:keep]
-    return [cut("$ " + c, n)] + [cut(l, n) for l in out]
+def up(m, **kw):
+    return FadeIn(m, shift=UP * 0.2, **kw)
 
 
-def tm(lines, size=18, head=ENV, **kw):
-    return term(lines, size, head=head, **kw)
+def stack(*ms, buff=0.3, **kw):
+    return VGroup(*ms).arrange(DOWN, buff=buff, **kw)
 
 
-def reveal(t, upto=0):
-    for ln in t.lines[upto:]:
-        ln.set_opacity(0)
+def row(*ms, buff=0.5, **kw):
+    return VGroup(*ms).arrange(RIGHT, buff=buff, **kw)
 
 
-def show(t, a, b):
-    return VGroup(*t.lines[a:b]).animate.set_opacity(1)
+def hide(panel, start=1):
+    for l in panel.lines[start:]:
+        l.set_opacity(0)
 
 
-def chips(items, color=BLUE, size=21, buff=0.18):
-    return VGroup(*[chip(s, color, size) for s in items]).arrange(DOWN, buff=buff)
+def show(panel, a, b=None):
+    return VGroup(*panel.lines[a:b or a + 1]).animate.set_opacity(1)
 
 
-def up(m):
-    return FadeIn(m, shift=UP * 0.2)
+def ticket(s, color=YELLOW, size=26):
+    return chip(s, color, size)
 
 
-# ---------------------------------------------------------------- intro
 class Intro(Sec):
     SID = "intro"
 
     def body(self):
         kick = T("SYSTEMS PROGRAMMING  ·  TOOLS  ·  06", 20, BLUE, weight="BOLD")
-        big = T("Git internals", 64, weight="BOLD")
-        card = VGroup(kick, big).arrange(DOWN, buff=0.3)
-        bar = Line(LEFT * 3, RIGHT * 3, color=BLUE, stroke_width=6).next_to(card, DOWN, buff=0.3)
-        prev = chip("what git add and git commit write to disk", DIM, 20).next_to(bar, DOWN, buff=0.4)
-        t1 = chip("a commit built by hand, with plumbing commands only", BLUE, 22).next_to(prev, DOWN, buff=0.3)
-        t2 = VGroup(*[chip(s, YELLOW, 20) for s in ("hash a blob ourselves", "zlib objects", "tree", "commit", "ref")]).arrange(RIGHT, buff=0.2)
-        t2.next_to(t1, DOWN, buff=0.2)
-        t3 = VGroup(*[chip(s, PURPLE, 20) for s in ("git gc", "packfiles", "a 17-byte delta")]).arrange(RIGHT, buff=0.25)
-        t3.next_to(t2, DOWN, buff=0.2)
-        env = T("small VPS  ·  Ubuntu 24.04  ·  git 2.43  ·  every hash is real", 20, GREEN).next_to(t3, DOWN, buff=0.35)
-        fit(VGroup(card, bar, prev, t1, t2, t3, env), top=3.4)
-        self.L(0, [FadeIn(kick, shift=DOWN * 0.2), Write(big, run_time=1.0)], [GrowFromEdge(bar, LEFT), FadeIn(prev)])
-        self.L(1, up(t1))
-        self.L(2, LaggedStart(*[up(c) for c in t2], lag_ratio=0.3, run_time=1.6))
-        self.L(3, LaggedStart(*[up(c) for c in t3], lag_ratio=0.3, run_time=1.2))
-        self.L(4, up(env))
+        big = T("What git commit really does", 52, weight="BOLD")
+        bar = Line(LEFT * 3, RIGHT * 3, color=BLUE, stroke_width=6)
+        c = box("git commit", 3.6, 1.2, BLUE, size=28)
+        q = box("?", 2.2, 1.2, YELLOW, size=40)
+        r = row(c, q, buff=2.0)
+        p = row(*[chip(s, col, 24) for s, col in (("content", BLUE), ("names", GREEN), ("snapshot", PURPLE), ("label", YELLOW))], buff=0.4)
+        fit(stack(kick, big, bar, r, p, buff=0.5), top=3.3)
+        a = arrow(c, q, how="right")
+        self.L(0, FadeIn(c))
+        self.L(1, GrowArrow(a, run_time=0.8), FadeIn(q, run_time=0.6))
+        self.L(2)
+        self.L(3, [FadeIn(kick), Write(big, run_time=1.2), GrowFromEdge(bar, LEFT)])
+        self.L(4)
+        self.L(5, FadeIn(p))
+        self.L(6)
+        self.L(7)
 
 
-# ---------------------------------------------------------------- the model
-class Model(Sec):
-    SID = "model"
-
-    def body(self):
-        t = title("The whole model")
-        store = box("object store", 3.6, 1.0, BLUE, size=26, sub="key -> bytes")
-        refs = box("refs", 3.6, 1.0, PURPLE, size=26, sub="name -> hash")
-        two = VGroup(store, refs).arrange(RIGHT, buff=2.0)
-        b = box("some bytes", 2.6, 0.8, FG, size=22)
-        h = box("SHA-1", 1.8, 0.8, YELLOW, size=22)
-        k = box("key: 40 hex digits", 3.4, 0.8, GREEN, size=22)
-        row = VGroup(b, h, k).arrange(RIGHT, buff=0.8)
-        same = chip("same content -> same key, on every machine", GREEN, 21)
-        never = chip("never edited in place: a changed file is a new object", YELLOW, 21)
-        ref = chip("refs/heads/main: a file holding one hash", PURPLE, 21)
-        rest = chip("history, branches, merges: all built from these two", BLUE, 21)
-        low = VGroup(same, never, ref, rest).arrange(DOWN, buff=0.15)
-        fit(VGroup(two, row, low).arrange(DOWN, buff=0.4))
-        a1, a2 = arrow(b, h), arrow(h, k)
-        self.add(t)
-        self.L(0, [FadeIn(store), FadeIn(refs)])
-        self.L(1, FadeIn(b), GrowArrow(a1), FadeIn(h), GrowArrow(a2), FadeIn(k))
-        self.L(2, up(same))
-        self.L(3, up(never))
-        self.L(4, up(ref), Indicate(refs, color=PURPLE))
-        self.L(5, up(rest))
-
-
-class Types(Sec):
-    SID = "types"
+class Cloakroom(Sec):
+    SID = "cloakroom"
 
     def body(self):
-        t = title("Four kinds of object")
-        bs = VGroup(box("blob", 2.9, 1.5, GREEN, size=28, sub="file contents\nno name, no mode"),
-                    box("tree", 2.9, 1.5, YELLOW, size=28, sub="directory listing\nmode type hash name"),
-                    box("commit", 2.9, 1.5, BLUE, size=28, sub="tree + parents\nauthor, message"),
-                    box("tag", 2.9, 1.5, PURPLE, size=28, sub="annotated tag\nnames an object")).arrange(RIGHT, buff=0.3)
-        note = chip("we build the first three by hand, in that order", GREEN, 22)
-        fit(VGroup(bs, note).arrange(DOWN, buff=0.8), top=1.8)
+        t = title("A cloakroom for bytes")
+        a = box("your coat", 3.0, 1.3, BLUE, size=26)
+        b = box("cloakroom", 3.6, 1.3, PURPLE, size=26)
+        c = box("ticket", 3.0, 1.3, YELLOW, size=26)
+        r = row(a, b, c, buff=1.4)
+        r2 = row(box("bytes", 3.0, 1.0, BLUE, size=26), box("git", 3.6, 1.0, PURPLE, size=26), box("hash", 3.0, 1.0, YELLOW, size=26), buff=1.4)
+        n = chip("same content, same ticket, on every computer", GREEN, 25)
+        fit(stack(r, r2, n, buff=0.6))
+        ar = [arrow(x, y, how="right") for x, y in ((a, b), (b, c), (r2[0], r2[1]), (r2[1], r2[2]))]
         self.add(t)
-        self.L(0, 0.2)
-        for i in range(4):
-            self.L(i + 1, up(bs[i]))
-        self.L(5, up(note), Create(x := hl(VGroup(*bs[:3]), GREEN)))
-
-
-# ---------------------------------------------------------------- blobs
-C_INIT = "git init -q -b main repo && ls repo/.git"
-C_HASH = "echo 'hello' | git hash-object -w --stdin"
-C_SHA = "printf 'blob 6\\0hello\\n' | sha1sum"
+        self.L(0, FadeIn(b))
+        self.L(1, FadeIn(a), GrowArrow(ar[0]))
+        self.L(2, GrowArrow(ar[1]), FadeIn(c))
+        self.L(3)
+        self.L(4, FadeIn(r2[1]))
+        self.L(5, [FadeIn(r2[0]), GrowArrow(ar[2])], [GrowArrow(ar[3]), FadeIn(r2[2])])
+        self.L(6)
+        self.L(7, Create(h := hl(r2[2])))
+        self.L(8, Transform(h, hl(r2[0], BLUE)))
+        self.L(9, FadeOut(h))
+        self.L(10, up(n))
+        self.L(11)
 
 
 class Blob(Sec):
     SID = "blob"
 
     def body(self):
-        t = title("A blob, hashed by hand")
-        init = tm(cmd(C_INIT), 16)
-        hsh = tm(cmd(C_HASH), 18)
-        hdr = VGroup(*[box(s, w, 0.7, c, size=20) for s, w, c in (
-            ("blob", 1.1, YELLOW), ("space", 1.1, DIM), ("6", 0.6, YELLOW), ("\\0", 0.7, RED),
-            ("hello", 1.2, GREEN), ("\\n", 0.7, GREEN))]).arrange(RIGHT, buff=0.04)
-        hl_ = T("what Git hashes: header, then content", 18, DIM).next_to(hdr, UP, buff=0.12)
-        sha = tm(cmd(C_SHA), 18)
-        right = VGroup(hsh, VGroup(hl_, hdr), sha).arrange(DOWN, buff=0.35, aligned_edge=LEFT)
-        fit(VGroup(init, right).arrange(RIGHT, buff=0.5, aligned_edge=UP))
-        reveal(hsh, 1)
-        reveal(sha, 1)
+        t = title("The first coat: hello")
+        p = tm(cmd("echo 'hello' | git hash-object"), 23)
+        b = box("blob", 4.4, 1.5, BLUE, size=30, sub="hello", subsize=26)
+        k = ticket("ce0136", size=30)
+        r = row(k, b, buff=1.2)
+        fit(stack(p, r, buff=1.0))
+        a = arrow(k, b, how="right")
+        hide(p)
         self.add(t)
-        self.L(0, FadeIn(init))
-        self.L(1, FadeIn(hsh))
-        self.L(2, show(hsh, 1, 2), Create(x := hl(hsh.lines[1], GREEN)))
-        self.L(3, FadeIn(hl_), FadeIn(hdr[:4], lag_ratio=0.2))
-        self.L(4, LaggedStart(*[Indicate(c, color=YELLOW) for c in hdr], lag_ratio=0.3, run_time=2.0), FadeIn(hdr[4:]))
-        self.L(5, FadeIn(sha), show(sha, 1, 2), Transform(x, hl(VGroup(hsh.lines[1], sha.lines[1]), GREEN)))
+        self.L(0)
+        self.L(1)
+        self.L(2)
+        self.L(3, FadeIn(p))
+        self.L(4, show(p, 1))
+        self.L(5, Create(h := hl(p.lines[1][:6])))
+        self.L(6, FadeOut(h), FadeIn(k))
+        self.L(7)
+        self.L(8, GrowArrow(a, run_time=0.8), FadeIn(b))
+        self.L(9)
+        self.L(10)
 
 
-C_FIND = "find .git/objects -type f"
-C_INF = "python3 ../inflate.py .git/objects/ce/013625030ba8dba906f756967f9e9ca394464a"
-C_CT = "git cat-file -t ce0136"
-C_CP = "git cat-file -p ce0136"
-
-
-class Loose(Sec):
-    SID = "loose"
+class Hash(Sec):
+    SID = "hash"
 
     def body(self):
-        t = title("A loose object on disk")
-        f = tm(cmd(C_FIND), 18)
-        path = VGroup(chip(".git/objects/", DIM, 22), chip("ce/", YELLOW, 22), chip("013625030ba8...464a", BLUE, 22)).arrange(RIGHT, buff=0.1)
-        lab = VGroup(T("first 2 hex digits: a directory", 18, YELLOW), T("other 38: the file name", 18, BLUE)).arrange(RIGHT, buff=0.8)
-        lab.next_to(path, DOWN, buff=0.12)
-        z = chip("zlib-compressed: starts with bytes 78 01", PURPLE, 21)
-        inf = tm(cmd(C_INF), 17, head=ENV)
-        ct = tm(cmd(C_CT) + cmd(C_CP), 18)
-        pre = chip("any unique prefix of a hash is a name: ce0136", GREEN, 21)
-        g = VGroup(f, VGroup(path, lab), z, inf, VGroup(ct, pre).arrange(RIGHT, buff=0.4)).arrange(DOWN, buff=0.28)
-        fit(g)
+        t = title("Checking the fingerprint")
+        lab, con = box("blob 6", 3.0, 1.1, YELLOW, size=30), box("hello", 3.0, 1.1, BLUE, size=30)
+        r = VGroup(lab, con).arrange(RIGHT, buff=0.08)
+        a = tm(cmd("echo 'hello' | git hash-object"), 22)
+        b = tm(cmd("printf 'blob 6"), 22)
+        fit(stack(r, b, a, buff=0.65))
+        l1 = T("label", 20, YELLOW).next_to(lab, DOWN, buff=0.12)
+        l2 = T("content", 20, BLUE).next_to(con, DOWN, buff=0.12)
+        hide(b)
         self.add(t)
-        self.L(0, FadeIn(f))
-        self.L(1, FadeIn(path), FadeIn(lab))
-        self.L(2, up(z))
-        self.L(3, FadeIn(inf), Create(x := hl(inf.lines[2], GREEN)))
-        self.L(4, FadeIn(ct), FadeOut(x))
-        self.L(5, up(pre))
+        self.L(0)
+        self.L(1, [FadeIn(con), FadeIn(l2)])
+        self.L(2, [FadeIn(lab), FadeIn(l1)])
+        self.L(3, Indicate(lab, color=YELLOW))
+        self.L(4, Create(h := hl(r, GREEN, 0.12)))
+        self.L(5, FadeOut(h), FadeIn(b))
+        self.L(6, show(b, 1), FadeIn(a))
+        self.L(7, [Create(hl(a.lines[1], GREEN)), Create(hl(VGroup(*b.lines[1][:40]), GREEN))])
+        self.L(8)
+        self.L(9)
 
 
-# ---------------------------------------------------------------- index
-C_UI = "git update-index --add --cacheinfo 100644,ce013625030ba8dba906f756967f9e9ca394464a,hello.txt"
-C_LS = "git ls-files --stage"
-C_XXD = "xxd .git/index | head -2"
-
-
-class Index(Sec):
-    SID = "index"
+class Disk(Sec):
+    SID = "disk"
 
     def body(self):
-        t = title("The index (staging area)")
-        idea = chip("a blob has no name: the index gives it a path", YELLOW, 22)
-        ent = VGroup(box("path", 2.2, 0.7, FG, size=20), box("mode", 1.6, 0.7, PURPLE, size=20),
-                     box("blob hash", 2.4, 0.7, GREEN, size=20)).arrange(RIGHT, buff=0.04)
-        el = T(".git/index: one entry per path of the next commit", 18, DIM).next_to(ent, UP, buff=0.12)
-        ui = tm(cmd(C_UI, 92), 16, head=CUTH)
-        ls = tm(cmd(C_LS), 18)
-        stg = chip("stage 0 normally; 1, 2, 3 = base, ours, theirs in a merge conflict", BLUE, 20)
-        xx = tm(cmd(C_XXD), 18)
-        g = VGroup(idea, VGroup(el, ent), ui, ls, stg, xx).arrange(DOWN, buff=0.25)
-        fit(g)
+        t = title("Where it lives on disk")
+        p = tm(cmd("find .git/objects"), 23)
+        f = row(box("ce", 1.8, 1.0, YELLOW, size=28, sub="folder", subsize=17), box("013625...", 4.2, 1.0, BLUE, size=28, sub="file", subsize=17), buff=0.4)
+        q = tm(cmd("git cat-file -p ce0136"), 23)
+        fit(stack(p, f, q, buff=0.55))
+        hide(p)
+        hide(q)
         self.add(t)
-        self.L(0, up(idea))
-        self.L(1, FadeIn(el), FadeIn(ent))
-        self.L(2, FadeIn(ui))
-        self.L(3, FadeIn(ls), Create(x := hl(ls.lines[1], GREEN)))
-        self.L(4, up(stg), FadeOut(x))
-        lab = VGroup(T("D I R C", 18, YELLOW), T("version 2", 18, YELLOW), T("1 entry", 18, YELLOW)).arrange(RIGHT, buff=0.5)
-        lab.next_to(xx, RIGHT, buff=0.3)
-        if lab.get_right()[0] > 6.9:
-            lab.next_to(xx, LEFT, buff=0.3)
-        self.L(5, FadeIn(xx), Create(y := hl(xx.lines[1], YELLOW)), FadeIn(lab))
-
-
-# ---------------------------------------------------------------- trees
-C_WT = "git write-tree"
-C_CPT = "git cat-file -p aaa96c"
-C_MK1 = "printf '100644 blob ce013625030ba8dba906f756967f9e9ca394464a\\thello.txt\\n' | git mktree"
+        self.L(0, FadeIn(p))
+        self.L(1)
+        self.L(2, show(p, 1))
+        self.L(3, Create(h := hl(p.lines[1])))
+        self.L(4, FadeOut(h), FadeIn(f[0]), FadeIn(f[1]))
+        self.L(5)
+        self.L(6)
+        self.L(7, FadeIn(q))
+        self.L(8, show(q, 1), Create(hl(q.lines[1], GREEN)))
+        self.L(9)
+        self.L(10)
 
 
 class Tree(Sec):
     SID = "tree"
 
     def body(self):
-        t = title("A tree: names and modes")
-        a = tm(cmd(C_WT) + cmd(C_CPT), 18)
-        modes = VGroup(*[chip(s, c, 19) for s, c in (
-            ("100644  file", GREEN), ("100755  executable", GREEN), ("120000  symlink", BLUE),
-            ("040000  tree (directory)", YELLOW), ("160000  submodule", PURPLE))]).arrange(DOWN, buff=0.12, aligned_edge=LEFT)
-        chm = chip("chmod +x is noticed; a change of owner is not", RED, 20)
-        mk = tm(cmd(C_MK1, 92), 16, head=CUTH)
-        left = VGroup(a, mk).arrange(DOWN, buff=0.4, aligned_edge=LEFT)
-        right = VGroup(modes, chm).arrange(DOWN, buff=0.3)
-        fit(VGroup(left, right).arrange(RIGHT, buff=0.4, aligned_edge=UP))
-        reveal(a, 2)
-        reveal(mk, 1)
+        t = title("A tree gives it a name")
+        p = tm(cmd("git update-index"), 20)
+        w = tm(cmd("git write-tree"), 20)
+        c = tm(cmd("git cat-file -p aaa96c"), 20)
+        tr = box("tree", 3.6, 1.0, GREEN, size=26, sub="hello.txt", subsize=19)
+        bl = box("blob", 3.6, 1.0, BLUE, size=26, sub="hello", subsize=19)
+        r = row(tr, bl, buff=2.0)
+        fit(stack(r, stack(p, w, c, buff=0.22, aligned_edge=LEFT), buff=0.35))
+        a = arrow(tr, bl, how="right")
+        hide(w)
+        hide(c)
         self.add(t)
-        self.L(0, FadeIn(a), show(a, 0, 2), Create(x := hl(a.lines[1], GREEN)))
-        self.L(1, show(a, 2, 4), Transform(x, hl(a.lines[3], YELLOW)))
-        self.L(2, FadeOut(x), LaggedStart(*[up(m) for m in modes], lag_ratio=0.3, run_time=2.0))
-        self.L(3, up(chm))
-        self.L(4, FadeIn(mk))
-        self.L(5, show(mk, 1, 2), Create(y := hl(VGroup(a.lines[1], mk.lines[1]), GREEN)))
-
-
-C_MK2 = "printf '040000 tree aaa96ced2d9a1c8e72c56b253a0e2fe78393feb7\\tdocs\\n100644 blob ce013625030ba8dba906f756967f9e9ca394464a\\thello.txt\\n' | git mktree"
-C_LT = "git ls-tree -r -t 584d64"
-
-
-class Nested(Sec):
-    SID = "nested"
-
-    def body(self):
-        t = title("A subdirectory is another tree")
-        mk = tm(cmd(C_MK2, 92), 16, head=CUTH)
-        lt = tm(cmd(C_LT), 16)
-        root = box("tree 584d64", 2.8, 0.8, YELLOW, size=20)
-        docs = box("tree aaa96c", 2.8, 0.8, YELLOW, size=20, sub="docs/")
-        blob = box("blob ce0136", 2.8, 0.8, GREEN, size=20, sub="hello")
-        dia = VGroup(root, VGroup(docs, blob).arrange(RIGHT, buff=2.2)).arrange(DOWN, buff=0.6)
-        shared = chip("unchanged directories are shared the same way", BLUE, 20)
-        unused = chip("no commit uses this tree: gc will throw it away", RED, 20)
-        notes = VGroup(shared, unused).arrange(DOWN, buff=0.15)
-        lower = VGroup(dia, notes).arrange(RIGHT, buff=0.5)
-        fit(VGroup(mk, lt, lower).arrange(DOWN, buff=0.3))
-        a1, a2, a3 = arrow(root, docs), arrow(root, blob), arrow(docs, blob, how="right")
-        l1 = T("docs", 16, DIM).next_to(a1, LEFT, buff=0.05)
-        l2 = T("hello.txt", 16, DIM).next_to(a2, RIGHT, buff=0.05)
-        l3 = T("hello.txt", 16, DIM).next_to(a3, UP, buff=0.05)
-        self.add(t)
-        self.L(0, FadeIn(root), FadeIn(docs), GrowArrow(a1), FadeIn(l1))
-        self.L(1, FadeIn(mk))
-        self.L(2, FadeIn(lt))
-        self.L(3, Create(x := hl(VGroup(*lt.lines[2:4]), GREEN)), FadeIn(blob), [GrowArrow(a2), GrowArrow(a3), FadeIn(l2), FadeIn(l3)])
-        self.L(4, up(shared))
-        self.L(5, up(unused), FadeOut(x))
-
-
-# ---------------------------------------------------------------- commits
-C_CTREE = "echo 'first commit, by hand' | git commit-tree aaa96c"
-C_CPC = "git cat-file -p 0e705a"
-C_WC = "git cat-file commit 0e705a | wc -c"
-C_HO = "git cat-file commit 0e705a | git hash-object -t commit --stdin"
+        self.L(0, FadeIn(bl))
+        self.L(1)
+        self.L(2)
+        self.L(3, FadeIn(tr))
+        self.L(4, GrowArrow(a))
+        self.L(5, FadeIn(p))
+        self.L(6, FadeIn(w))
+        self.L(7, show(w, 1))
+        self.L(8, FadeIn(c, run_time=0.8))
+        self.L(9, show(c, 1))
+        self.L(10, Create(h := hl(VGroup(*c.lines[1][10:50])), run_time=0.8))
+        self.L(11, Transform(h, hl(VGroup(*c.lines[1][-9:]), GREEN), run_time=0.8))
+        self.L(12, FadeOut(h))
+        self.L(13)
 
 
 class Commit(Sec):
     SID = "commit"
 
     def body(self):
-        t = title("A commit, by hand")
-        a = tm(cmd(C_CTREE) + cmd(C_CPC), 18)
-        b = tm(cmd(C_WC) + cmd(C_HO), 18)
-        unix = chip("1797391800 = Unix seconds;  +0530 = time zone", YELLOW, 20)
-        root = chip("no parent line: a root commit", PURPLE, 20)
-        g = VGroup(a, VGroup(unix, root).arrange(DOWN, buff=0.15), b).arrange(DOWN, buff=0.3)
-        fit(g)
-        reveal(a, 1)
+        t = title("The commit: a small note")
+        p = tm(cmd("echo 'first commit"), 21)
+        c = tm(cmd("git cat-file -p 0e705a"), 21, SHORT.replace("shortened", "blank line dropped"))
+        n = chip("not a list of changes, but a complete picture", GREEN, 24)
+        fit(stack(p, c, n, buff=0.4))
+        hide(p)
+        hide(c)
         self.add(t)
-        self.L(0, FadeIn(a))
-        self.L(1, show(a, 1, 2), Create(x := hl(a.lines[1], GREEN)))
-        self.L(2, show(a, 2, len(a.lines)), Transform(x, hl(VGroup(*a.lines[3:]), BLUE)))
-        self.L(3, Transform(x, hl(VGroup(*a.lines[4:6]), YELLOW)), up(unix))
-        self.L(4, FadeOut(x), up(root))
-        self.L(5, FadeIn(b), Create(y := hl(VGroup(b.lines[1], b.lines[3]), GREEN)))
+        self.L(0)
+        self.L(1)
+        self.L(2)
+        self.L(3)
+        self.L(4, FadeIn(p))
+        self.L(5, show(p, 1))
+        self.L(6, FadeIn(c, run_time=0.8))
+        self.L(7, show(c, 1, 5))
+        self.L(8, Create(h := hl(c.lines[1])))
+        self.L(9, Transform(h, hl(c.lines[2])))
+        self.L(10, Transform(h, hl(c.lines[4])))
+        self.L(11, FadeOut(h))
+        self.L(12)
+        self.L(13, up(n))
+        self.L(14)
 
 
-# ---------------------------------------------------------------- refs
-C_LOGM = "git log --oneline main"
-C_UR1 = "git update-ref refs/heads/main 0e705a"
-C_CAT = "cat .git/HEAD .git/refs/heads/main"
-C_LOG = "git log --oneline"
-
-
-class Refs(Sec):
-    SID = "refs"
+class Lost(Sec):
+    SID = "lost"
 
     def body(self):
-        t = title("Refs: a branch is a file")
-        a = tm(cmd(C_LOGM, 60, keep=1) + cmd(C_UR1, 60) + cmd(C_CAT, 60), 17, head=CUTH + ", 2 lines of hints left out")
-        log = run(C_LOG)
-        b = tm(["$ " + C_LOG, log[0]] if log else ["$ " + C_LOG], 17)
-        left = VGroup(a, b).arrange(DOWN, buff=0.3, aligned_edge=LEFT)
-        hd = box("HEAD", 2.6, 0.8, BLUE, size=22, sub="ref: refs/heads/main")
-        mn = box("refs/heads/main", 3.2, 0.8, PURPLE, size=22, sub="41 bytes: hash + newline")
-        cm = box("commit 0e705a", 2.8, 0.8, GREEN, size=22)
-        dia = VGroup(hd, mn, cm).arrange(DOWN, buff=0.6)
-        cheap = chip("a new branch = a new tiny file; nothing is copied", GREEN, 20)
-        right = VGroup(dia, cheap).arrange(DOWN, buff=0.4)
-        fit(VGroup(left, right).arrange(RIGHT, buff=0.4, aligned_edge=UP))
-        reveal(a, 2)
-        a1, a2 = arrow(hd, mn, how="down"), arrow(mn, cm, how="down")
+        t = title("Where is my commit?")
+        p = tm(cmd("git log --oneline main")[:2], 19, SHORT)
+        room = box("cloakroom", 7.0, 1.7, PURPLE, size=22, sub=" ", subsize=34)
+        lab = box("main ?", 2.6, 1.0, YELLOW, size=28)
+        r = row(lab, room, buff=1.6)
+        fit(stack(p, r, buff=1.0))
+        room[1][0].move_to([room.get_x(), room.get_top()[1] - 0.35, 0])
+        room[1].remove(room[1][1])
+        cm = chip("commit 0e705a", BLUE, 26).move_to([room.get_x(), room.get_y() - 0.25, 0])
+        hide(p)
         self.add(t)
-        self.L(0, FadeIn(a), show(a, 0, 2), Create(x := hl(a.lines[1], RED)))
-        self.L(1, show(a, 2, 3), Transform(x, hl(a.lines[2], YELLOW)))
-        self.L(2, show(a, 3, 5), Transform(x, hl(a.lines[4], BLUE)), FadeIn(hd), GrowArrow(a1), FadeIn(mn))
-        self.L(3, show(a, 5, 6), Transform(x, hl(a.lines[5], PURPLE)), GrowArrow(a2), FadeIn(cm))
-        self.L(4, FadeIn(b), Transform(x, hl(b.lines[-1], GREEN)))
-        self.L(5, up(cheap))
+        self.L(0, FadeIn(p))
+        self.L(1, show(p, 1))
+        self.L(2)
+        self.L(3, FadeIn(room), FadeIn(cm))
+        self.L(4)
+        self.L(5, Indicate(cm, color=YELLOW))
+        self.L(6)
+        self.L(7)
+        self.L(8, up(lab))
+        self.L(9)
 
 
-# ---------------------------------------------------------------- second commit
-C_BYE = "echo 'bye' | git hash-object -w --stdin"
-C_MK3 = "printf '100644 blob b023018cabc396e7692c70bbf5784a93d3f738ab\\tbye.txt\\n100644 blob ce013625030ba8dba906f756967f9e9ca394464a\\thello.txt\\n' | git mktree"
-C_CT2 = "echo 'add bye.txt' | git commit-tree 02671c -p main"
-C_CP2 = "git cat-file -p e0f762"
-C_UR2 = "git update-ref refs/heads/main e0f762"
+class Branch(Sec):
+    SID = "branch"
+
+    def body(self):
+        t = title("A branch is a tiny file")
+        u = tm(cmd("git update-ref refs/heads/main 0e705a") + cmd("git log --oneline", 1), 21)
+        c = tm(cmd("cat .git/HEAD"), 21)
+        m, k = box("main", 2.8, 0.9, YELLOW, size=26), box("commit 0e705a", 4.0, 0.9, BLUE, size=26)
+        r = row(m, k, buff=2.0)
+        fit(stack(r, u, c, buff=0.4))
+        a = arrow(m, k, YELLOW, how="right")
+        hide(u)
+        hide(c)
+        self.add(t)
+        self.L(0, FadeIn(m), FadeIn(k))
+        self.L(1, FadeIn(u), GrowArrow(a))
+        self.L(2, show(u, 1, 3))
+        self.L(3, FadeIn(c))
+        self.L(4)
+        self.L(5, show(c, 2))
+        self.L(6)
+        self.L(7, Create(h := hl(c.lines[2])))
+        self.L(8, FadeOut(h))
+        self.L(9)
+        self.L(10)
+        self.L(11, show(c, 1))
+        self.L(12, Create(hl(c.lines[1], GREEN)))
 
 
 class Second(Sec):
     SID = "second"
 
     def body(self):
-        t = title("A second commit, with a parent")
-        a = tm(cmd(C_BYE, 70) + cmd(C_MK3, 70) + cmd(C_CT2, 70), 16, head=CUTH)
-        b = tm(cmd(C_CP2, 70), 16)
-        c = tm(cmd(C_UR2, 70) + cmd(C_LOG, 70, after=C_UR2), 16)
-        reuse = chip("hello.txt -> ce0136 again: only one new blob", GREEN, 20)
-        g = VGroup(a, reuse, VGroup(b, c).arrange(RIGHT, buff=0.3, aligned_edge=UP)).arrange(DOWN, buff=0.25)
+        t = title("A second commit")
+        w = tm(cmd("git cat-file -p main^{tree}"), 20)
+        c = tm(cmd("git cat-file -p e0f762"), 20, SHORT.replace("shortened", "blank line dropped"))
+        b = chip("new file: bye", BLUE, 24)
+        fit(stack(b, w, c, buff=0.35))
+        hide(w)
+        hide(c)
+        self.add(t)
+        self.L(0)
+        self.L(1, up(b))
+        self.L(2)
+        self.L(3, FadeIn(w), show(w, 1, 3))
+        self.L(4, Create(h := hl(w.lines[2])))
+        self.L(5)
+        self.L(6, FadeOut(h), FadeIn(c), show(c, 1))
+        self.L(7, show(c, 2), Create(h2 := hl(c.lines[2], GREEN)))
+        self.L(8)
+        self.L(9, show(c, 3, 6))
+        self.L(10)
+
+
+def graph():
+    """main -> commit 2 -> commit 1, their trees, and the shared blobs."""
+    g = {
+        "main": box("main", 2.0, 0.8, YELLOW, size=24).move_to([-5.4, 1.7, 0]),
+        "c2": box("commit 2", 2.8, 0.8, PURPLE, size=23).move_to([-1.6, 1.7, 0]),
+        "c1": box("commit 1", 2.8, 0.8, PURPLE, size=23).move_to([3.2, 1.7, 0]),
+        "t2": box("tree 2", 2.8, 0.8, GREEN, size=23).move_to([-1.6, 0.0, 0]),
+        "t1": box("tree 1", 2.8, 0.8, GREEN, size=23).move_to([3.2, 0.0, 0]),
+        "bye": box("bye", 2.4, 0.8, BLUE, size=23).move_to([-3.4, -1.8, 0]),
+        "hello": box("hello", 2.4, 0.8, BLUE, size=23).move_to([0.8, -1.8, 0]),
+    }
+    a = {
+        "m": arrow(g["main"], g["c2"], YELLOW, how="right"),
+        "p": arrow(g["c2"], g["c1"], how="right"),
+        "ct2": arrow(g["c2"], g["t2"], how="down"), "ct1": arrow(g["c1"], g["t1"], how="down"),
+        "tb": arrow(g["t2"], g["bye"], how="down"),
+        "th2": arrow(g["t2"], g["hello"], how="down"), "th1": arrow(g["t1"], g["hello"], how="down"),
+    }
+    return g, a
+
+
+class Picture(Sec):
+    SID = "picture"
+
+    def body(self):
+        t = title("What we have built")
+        g, a = graph()
+        pl = T("parent", 18, DIM).next_to(a["p"], UP, buff=0.08)
+        self.add(t)
+        self.L(0)
+        self.L(1, FadeIn(g["main"]), [GrowArrow(a["m"]), FadeIn(g["c2"])])
+        self.L(2, [GrowArrow(a["p"]), FadeIn(pl), FadeIn(g["c1"])])
+        self.L(3, [FadeIn(g["t2"]), FadeIn(g["t1"]), GrowArrow(a["ct2"]), GrowArrow(a["ct1"])])
+        self.L(4, [FadeIn(g["hello"]), GrowArrow(a["th2"]), GrowArrow(a["th1"])], [FadeIn(g["bye"]), GrowArrow(a["tb"])])
+        self.L(5)
+        self.L(6, Indicate(g["hello"], color=BLUE))
+        self.L(7)
+        self.L(8, Indicate(g["main"], color=YELLOW), Indicate(g["c2"], color=PURPLE), Indicate(g["c1"], color=PURPLE))
+        self.L(9)
+
+
+class Chain(Sec):
+    SID = "chain"
+
+    def body(self):
+        t = title("Falling dominoes")
+        g, a = graph()
+        self.add(t, *g.values(), *a.values())
+
+        def red(*k):
+            return [g[x][0].animate.set_stroke(RED) for x in k]
+        n = chip("one hash vouches for everything below", GREEN, 21).move_to([4.2, -1.8, 0])
+        self.L(0)
+        self.L(1, Indicate(g["hello"], color=RED))
+        self.L(2, red("hello"))
+        self.L(3, red("t1", "t2"))
+        self.L(4)
+        self.L(5, red("c1"), red("c2"))
+        self.L(6)
+        self.L(7, up(n))
+        self.L(8)
+        self.L(9)
+        self.L(10)
+
+
+class Everyday(Sec):
+    SID = "everyday"
+
+    def body(self):
+        t = title("The commands you know")
+        l = cmd("echo 'hello' > hello.txt")
+        p = tm(l, 22)
+        by = T("by hand:  " + next(x for x in OUT if x.startswith("tree 02671c"))[5:], 21, DIM, mono=True)
+        a = box("git add", 5.6, 1.3, BLUE, size=26, sub="store the content, note the name", subsize=18)
+        c = box("git commit", 5.6, 1.3, GREEN, size=26, sub="write tree, write commit, move branch", subsize=18)
+        fit(stack(p, by, row(a, c, buff=0.8), buff=0.55))
+        hide(p)
+        self.add(t)
+        self.L(0)
+        self.L(1)
+        self.L(2, FadeIn(p))
+        self.L(3, show(p, 1))
+        self.L(4, FadeIn(by))
+        self.L(5, Create(hl(p.lines[1], GREEN)))
+        self.L(6, up(a))
+        self.L(7)
+        self.L(8, up(c))
+        self.L(9)
+        self.L(10)
+        self.L(11)
+
+
+class Pack(Sec):
+    SID = "pack"
+
+    def body(self):
+        t = title("Doesn't that get huge?")
+        old, new = box("old version", 4.6, 1.2, BLUE, size=24, sub="2,000 lines", subsize=18), box("new version", 4.6, 1.2, GREEN, size=24, sub="one line changed", subsize=18)
+        r = row(old, new, buff=1.4)
+        g = T("git gc", 30, YELLOW, mono=True)
+        nb = Rectangle(width=9.0, height=0.55, color=GREEN, fill_color=GREEN, fill_opacity=0.4)
+        ob = Rectangle(width=0.07, height=0.55, color=BLUE, fill_color=BLUE, fill_opacity=0.9)
+        nl, ol = T("new", 22, GREEN), T("old", 22, BLUE)
+        bars = stack(nb, ob, buff=0.3, aligned_edge=LEFT)
+        fit(stack(r, g, bars, buff=0.55))
+        nl.next_to(nb, LEFT, buff=0.25)
+        ol.next_to(ob, LEFT, buff=0.25)
+        nt = T("4,235 bytes in the pack", 20, FG).move_to(nb)
+        ot = T("29 bytes", 22, FG).next_to(ob, RIGHT, buff=0.25)
+        self.add(t)
+        self.L(0)
+        self.L(1)
+        self.L(2, FadeIn(old))
+        self.L(3, FadeIn(new))
+        self.L(4)
+        self.L(5)
+        self.L(6)
+        self.L(7)
+        self.L(8, up(g))
+        self.L(9, [GrowFromEdge(nb, LEFT), FadeIn(nl)], FadeIn(nt))
+        self.L(10, [FadeIn(ob, run_time=0.6), FadeIn(ol, run_time=0.6)])
+        self.L(11, FadeIn(ot))
+        self.L(12)
+
+
+class Safe(Sec):
+    SID = "safe"
+
+    def body(self):
+        t = title("Rarely lost for good")
+        m = box("main", 2.4, 1.0, YELLOW, size=26)
+        c1, c2 = box("older commit", 3.6, 1.0, PURPLE, size=23), box("your work", 3.6, 1.0, BLUE, size=23)
+        r = row(c1, c2, buff=1.6)
+        d = chip("git reflog: where your labels have been", GREEN, 26)
+        g = stack(m, r, d, buff=0.85)
         fit(g)
-        reveal(a, 0)
-        self.add(t)
-        self.L(0, FadeIn(a), show(a, 0, 2))
-        self.L(1, show(a, 2, 4))
-        self.L(2, up(reuse))
-        self.L(3, show(a, 4, 6), Create(x := hl(a.lines[5], GREEN)))
-        self.L(4, FadeIn(b), Transform(x, hl(b.lines[2], PURPLE)))
-        self.L(5, FadeIn(c), Transform(x, hl(VGroup(*c.lines[2:4]), GREEN)))
-
-
-# ---------------------------------------------------------------- the graph
-class Dag(Sec):
-    SID = "dag"
-
-    def body(self):
-        t = title("What we built")
-        mn = box("main", 1.8, 0.8, PURPLE, size=22)
-        c2 = box("commit e0f762", 2.8, 0.8, BLUE, size=20, sub="add bye.txt")
-        c1 = box("commit 0e705a", 2.8, 0.8, BLUE, size=20, sub="first commit")
-        t2 = box("tree 02671c", 2.4, 0.8, YELLOW, size=20)
-        t1 = box("tree aaa96c", 2.4, 0.8, YELLOW, size=20)
-        by = box("blob b02301", 2.4, 0.8, GREEN, size=20, sub="bye")
-        he = box("blob ce0136", 2.4, 0.8, GREEN, size=20, sub="hello")
-        mn.move_to([-5.6, 1.6, 0]); c2.move_to([-2.3, 1.6, 0]); c1.move_to([-2.3, -0.4, 0])
-        t2.move_to([1.2, 1.6, 0]); t1.move_to([1.2, -0.4, 0]); by.move_to([4.9, 2.1, 0]); he.move_to([4.9, 0.6, 0])
-        a0 = arrow(mn, c2, how="right")
-        ap = arrow(c2, c1, how="down")
-        lp = T("parent", 16, DIM).next_to(ap, LEFT, buff=0.08)
-        at2, at1 = arrow(c2, t2, how="right"), arrow(c1, t1, how="right")
-        ab, ah2, ah1 = arrow(t2, by, how="right"), arrow(t2, he, how="right"), arrow(t1, he, how="right")
-        merk = chip("a Merkle tree: one commit hash vouches for all history behind it", PURPLE, 20).move_to([0, -1.55, 0])
-        reb = chip("rebase or amend an old commit: every later commit gets a new hash", RED, 20).move_to([0, -2.15, 0])
-        self.add(t)
-        self.L(0, [FadeIn(c1), FadeIn(c2)])
-        self.L(1, FadeIn(mn), GrowArrow(a0), [GrowArrow(ap), FadeIn(lp)])
-        self.L(2, [FadeIn(t2), FadeIn(t1), GrowArrow(at2), GrowArrow(at1)], [FadeIn(by), FadeIn(he), GrowArrow(ab), GrowArrow(ah2), GrowArrow(ah1)], Indicate(he, color=GREEN))
-        self.L(3, LaggedStart(*[x[0].animate.set_stroke(RED) for x in (he, t1, t2, c1, c2)], lag_ratio=0.6, run_time=3.0))
-        self.L(4, up(merk))
-        self.L(5, up(reb))
-
-
-# ---------------------------------------------------------------- porcelain
-C_CO = "git checkout -q main -- . && ls"
-C_ADD = "echo 'hello' > hello.txt && git add hello.txt && git write-tree"
-
-
-class Porcelain(Sec):
-    SID = "porcelain"
-
-    def body(self):
-        t = title("Porcelain does the same steps")
-        pl = chip("plumbing: hash-object, update-index, write-tree, commit-tree, update-ref", DIM, 20)
-        a = tm(cmd(C_CO), 18)
-        b = tm(cmd(C_ADD), 18)
-        same = chip("= the tree we built with mktree", GREEN, 20)
-        r1 = VGroup(chip("git add", BLUE, 22), T("~", 28, DIM), chip("hash-object -w  +  update-index", YELLOW, 21)).arrange(RIGHT, buff=0.25)
-        r2 = VGroup(chip("git commit", BLUE, 22), T("~", 28, DIM), chip("write-tree  +  commit-tree -p HEAD  +  update-ref", YELLOW, 21)).arrange(RIGHT, buff=0.25)
-        r2b = T("plus hooks, the editor and the reflog", 18, DIM)
-        msg = chip("error messages speak this language: objects, trees, refs", PURPLE, 20)
-        g = VGroup(pl, VGroup(a, VGroup(b, same).arrange(DOWN, buff=0.15)).arrange(RIGHT, buff=0.4, aligned_edge=UP),
-                   r1, VGroup(r2, r2b).arrange(DOWN, buff=0.1), msg).arrange(DOWN, buff=0.3)
-        fit(g)
-        self.add(t)
-        self.L(0, up(pl))
-        self.L(1, FadeIn(a))
-        self.L(2, FadeIn(b), Create(x := hl(b.lines[1], GREEN)), up(same))
-        self.L(3, up(r1))
-        self.L(4, up(r2), FadeIn(r2b))
-        self.L(5, up(msg))
-
-
-# ---------------------------------------------------------------- packing
-C_SEQ = "seq 1 2000 > numbers.txt && git add numbers.txt && git commit -q -m 'numbers' && git rev-parse --short HEAD"
-C_SED = "sed -i 's/^1000$/one thousand/' numbers.txt && git commit -q -am 'edit one line' && git rev-parse --short HEAD"
-C_CNT = "git count-objects -v"
-C_GC = "git gc -q --prune=now && git count-objects -v"
-
-
-def count_before():
-    k = OUT.index("$ " + C_SED)
-    k = OUT.index("$ " + C_CNT, k)
-    res = []
-    for l in OUT[k + 1:]:
-        if l == "":
-            break
-        res.append(l)
-    return res
-
-
-class Packs(Sec):
-    SID = "packs"
-
-    def body(self):
-        t = title("git gc: from loose objects to a pack")
-        why = chip("one zlib file per object is wasteful for big histories", YELLOW, 20)
-        a = tm(cmd(C_SEQ, 66) + cmd(C_SED, 66) + ["$ " + C_CNT] + count_before()[:4], 15, head=CUTH + ", last 4 lines left out")
-        full = chip("each version stored in full, though they differ by one line", RED, 19)
-        b = tm(cmd(C_GC, 66, keep=5), 15, head=ENV + "  (last 3 lines left out)")
-        pr = chip("12, not 13: the unused docs tree was pruned", GREEN, 19)
-        auto = chip("git gc --auto: above 6700 loose objects or 50 packs", BLUE, 19)
-        left = VGroup(a, full).arrange(DOWN, buff=0.2)
-        right = VGroup(b, pr, auto).arrange(DOWN, buff=0.2)
-        fit(VGroup(why, VGroup(left, right).arrange(RIGHT, buff=0.35, aligned_edge=UP)).arrange(DOWN, buff=0.3))
-        reveal(a, 0)
-        self.add(t)
-        self.L(0, up(why))
-        self.L(1, FadeIn(a), show(a, 0, 4))
-        self.L(2, show(a, 4, len(a.lines)), Create(x := hl(VGroup(*a.lines[5:7]), YELLOW)))
-        self.L(3, up(full))
-        self.L(4, FadeIn(b), Transform(x, hl(VGroup(*b.lines[1:6]), GREEN)))
-        self.L(5, up(pr))
-        self.L(6, up(auto))
-
-
-C_LSP = "ls .git/objects/pack"
-
-
-class Packfiles(Sec):
-    SID = "packfiles"
-
-    def body(self):
-        t = title("Inside the pack directory")
-        a = tm(cmd(C_LSP), 18)
-        files = VGroup(box(".pack", 2.0, 0.9, BLUE, size=24, sub="the objects, compressed"),
-                       box(".idx", 2.0, 0.9, YELLOW, size=24, sub="sorted hash -> offset"),
-                       box(".rev", 2.0, 0.9, PURPLE, size=24, sub="offset -> hash")).arrange(RIGHT, buff=0.3)
-        for f in files:
-            f[0].stretch_to_fit_width(3.6)
-        files.arrange(RIGHT, buff=0.3)
-        whole = box("stored whole", 3.0, 0.8, GREEN, size=22)
-        delta = box("delta", 3.0, 0.8, RED, size=22, sub="rebuild from a base object")
-        wd = VGroup(whole, T("or", 22, DIM), delta).arrange(RIGHT, buff=0.4)
-        kinds = VGroup(chip("REF_DELTA: base named by hash", RED, 20), chip("OFS_DELTA: base at an earlier offset", RED, 20)).arrange(RIGHT, buff=0.3)
-        fit(VGroup(a, files, wd, kinds).arrange(DOWN, buff=0.35))
-        self.add(t)
-        self.L(0, FadeIn(a))
-        for i in range(3):
-            self.L(i + 1, up(files[i]))
-        self.L(4, up(wd))
-        self.L(5, up(kinds))
-
-
-C_VP = "git verify-pack -v .git/objects/pack/pack-*.idx | grep blob"
-C_VS = "git verify-pack -s .git/objects/pack/pack-*.idx"
-
-
-class Delta(Sec):
-    SID = "delta"
-
-    def body(self):
-        t = title("A 17-byte delta")
-        a = tm(cmd(C_VP, 100), 16)
-        cols = T("hash  ·  type  ·  size  ·  size in pack  ·  offset  ·  [depth  ·  base]", 19, DIM)
-        whole = chip("edited file: 8901 bytes, 4235 in the pack, stored whole", GREEN, 20)
-        dl = chip("original: a 17-byte delta (29 in the pack) against the edited file", RED, 20)
-        newer = chip("newer kept whole, older is the delta (Pro Git: recent versions are read most)", PURPLE, 19)
-        s = tm(cmd(C_VS), 18)
-        fit(VGroup(a, cols, whole, dl, newer, s).arrange(DOWN, buff=0.25))
-        self.add(t)
-        self.L(0, FadeIn(a))
-        self.L(1, FadeIn(cols))
-        self.L(2, Create(x := hl(a.lines[3], GREEN)), up(whole))
-        self.L(3, Transform(x, hl(a.lines[4], RED)), up(dl))
-        self.L(4, Indicate(dl, color=RED))
-        self.L(5, up(newer))
-        self.L(6, FadeOut(x), FadeIn(s))
-
-
-# ---------------------------------------------------------------- SHA-1
-class Hashing(Sec):
-    SID = "hashing"
-
-    def body(self):
-        t = title("SHA-1, and what comes next")
-        items = chips(["2017, SHAttered: two different PDFs with the same SHA-1",
-                       "git 2.13+: hardened SHA-1, detects that attack and refuses the input",
-                       "2018: SHA-256 picked as successor;  git init --object-format=sha256",
-                       "SHA-1 is still the default: the formats do not mix easily with existing tools",
-                       "either way: name = hash(type, space, length, zero byte, content)"], BLUE, 21)
-        for c, col in zip(items, (RED, GREEN, YELLOW, DIM, PURPLE)):
-            c[0].set_stroke(col)
-        fit(items)
-        self.add(t)
-        self.L(0, 0.2)
-        for i in range(5):
-            self.L(i + 1, up(items[i]))
-
-
-class Practical(Sec):
-    SID = "practical"
-
-    def body(self):
-        t = title("What follows from the model")
-        items = chips(["reset or bad rebase: only refs move; objects stay until gc prunes them",
-                       "git reflog: where branches pointed;  git fsck --lost-found: unreachable objects",
-                       "git add alone already wrote a blob",
-                       "a big file committed once lives in every clone, until history is rewritten",
-                       "snapshots are cheap: shared by hash, and packs delta-compress the rest"], BLUE, 20)
-        for c, col in zip(items, (GREEN, GREEN, GREEN, RED, PURPLE)):
-            c[0].set_stroke(col)
-        fit(items)
-        self.add(t)
-        self.L(0, 0.2)
-        for i in range(5):
-            self.L(i + 1, up(items[i]))
+        m.set_x(c2.get_x())
+        a2 = arrow(m, c2, YELLOW, how="down")
+        ap = arrow(c2, c1, how="right")
+        self.add(t, c1, c2, ap, m, a2)
+        self.L(0)
+        self.L(1, FadeOut(a2))
+        m2 = m.copy().set_x(c1.get_x())
+        a1 = arrow(m2, c1, YELLOW, how="down")
+        self.L(2, m.animate.set_x(c1.get_x()), GrowArrow(a1, run_time=0.6))
+        self.L(3, Indicate(c2, color=BLUE))
+        self.L(4)
+        self.L(5)
+        self.L(6, up(d))
+        self.L(7)
+        self.L(8, Create(h := hl(c2, GREEN)))
+        self.L(9)
+        self.L(10, FadeOut(h))
+        self.L(11)
 
 
 class Recap(Sec):
     SID = "recap"
 
     def body(self):
-        t = title("Recap")
-        items = chips(["object store + refs;  name = SHA-1(type space length \\0 content)",
-                       "blob: contents   tree: names and modes   commit: tree, parents, who, message",
-                       "hash-object, update-index, write-tree, mktree, commit-tree, update-ref",
-                       "a branch is a file with one hash; HEAD points at a branch",
-                       "loose zlib objects -> git gc -> packfile with deltas, newest kept whole"], BLUE, 20)
-        nxt = chip("next in tools: tools07, CMake done right", PURPLE, 22)
-        fit(VGroup(items, nxt).arrange(DOWN, buff=0.35))
+        t = title("What to remember")
+        g = stack(*[box(s, 10.5, 0.8, c, size=24) for s, c in (
+            ("the ticket is made from the content", YELLOW),
+            ("blob = content, tree = names", BLUE),
+            ("commit = snapshot + message + parent", PURPLE),
+            ("branch = a label that points at a commit", GREEN))], buff=0.25)
+        n = T("Next: tools 07, CMake kept simple", 22, DIM)
+        fit(stack(g, n, buff=0.4))
         self.add(t)
-        self.L(0, 0.2)
-        for i in range(5):
-            self.L(i + 1, up(items[i]))
-        self.L(6, up(nxt))
+        self.L(0)
+        self.L(1, up(g[0]))
+        self.L(2)
+        self.L(3, up(g[1]))
+        self.L(4, up(g[2]))
+        self.L(5, up(g[3]))
+        self.L(6)
+        self.L(7, up(n))
