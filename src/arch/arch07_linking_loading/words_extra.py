@@ -14,6 +14,8 @@ EXTRA = [
     (r"\bLD_LIBRARY_PATH\b", "L D library path"),
     (r"\bLD_PRELOAD\b", "L D preload"),
     (r"\bLD_DEBUG\b", "L D debug"),
+    (r"\bls\b", "L S"),
+    (r"\bputs\b", "put S"),
     (r"\bLD_BIND_NOW\b", "L D bind now"),
     (r"\bBIND_NOW\b", "bind now"),
     (r"\bJUMP_SLOT\b", "jump slot"),
