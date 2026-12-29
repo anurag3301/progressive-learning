@@ -1,147 +1,122 @@
-"""net06 scenes. Terminal panels are cut from demo/out.txt, the real run of demo/run.sh on
-a small VPS (public addresses and MACs masked by demo/mask.py, as the commands show).
-Panels from demo/lpm.py are a model and say so. Tabs in `ip rule` are shown as spaces."""
+"""net06 scenes. Terminal panels are cut from demo/out.txt (real run on a small VPS: Ubuntu 24.04,
+kernel 6.8; public addresses and MACs masked by demo/mask.py). Lines from demo/lpm.py are a model
+and the panel head says so. Dropped lines are marked "shortened"."""
 from pathlib import Path
 
 from manim import (
-    DOWN, LEFT, RIGHT, UP, Create, Cross, DashedLine, FadeIn, FadeOut, GrowArrow,
-    GrowFromEdge, Indicate, LaggedStart, Line, Rectangle, Succession, Transform, VGroup,
-    Write,
+    DOWN, LEFT, RIGHT, UP, Create, FadeIn, FadeOut, GrowArrow, GrowFromEdge, Indicate, Line,
+    Rectangle, Transform, VGroup, Write,
 )
 
 from kit import (
-    BLUE, DIM, FG, GREEN, PANEL, PURPLE, RED, YELLOW, Sec, T, arrow, box, chip, code, hl,
-    term, title,
+    BLUE, DIM, FG, GREEN, PURPLE, RED, YELLOW, Sec, T, arrow, box, chip, hl, term, title,
 )
 
 ENV = "bash  (small VPS: Ubuntu 24.04, kernel 6.8; addresses masked)"
+SHORT = ENV + "  # shortened"
 MODEL = "python3 lpm.py  (a hand-written model, not the kernel)"
 TOP, BOT = 2.55, -2.5
 OUT = Path("demo/out.txt").read_text(encoding="utf-8").splitlines()
 
 
-def fit(g, top=TOP, bottom=BOT, w=13.2):
+def fit(g, top=TOP, bottom=BOT, w=13.0):
+    """Scale g to fit between the title and the subtitle zone, centred there."""
     s = min(1.0, w / g.width, (top - bottom) / g.height)
     if s < 1:
         g.scale(s)
-    g.move_to([0, top - g.height / 2, 0])
+    g.move_to([0, (top + bottom) / 2, 0])
     return g
 
 
 def block(cmd):
-    """'$ cmd' and its output from demo/out.txt, up to the blank line (tabs -> spaces)."""
+    """'$ cmd' and its output from demo/out.txt, up to the blank line."""
     k = OUT.index("$ " + cmd)
-    lines = []
-    for l in OUT[k:]:
-        if not l:
-            break
-        lines.append(l.expandtabs(4).rstrip())
-    return lines
+    j = next(i for i in range(k, len(OUT)) if not OUT[i])
+    return [l.rstrip() for l in OUT[k:j]]
 
 
 def model(start, n):
     """n lines of lpm.py output, starting at the first line that starts with `start`."""
     k = OUT.index("$ python3 lpm.py")
-    body = OUT[k + 1:]
-    i = next(j for j, l in enumerate(body) if l.startswith(start))
-    return body[i:i + n]
+    i = next(j for j in range(k + 1, len(OUT)) if OUT[j].startswith(start))
+    return OUT[i:i + n]
 
 
-def tm(lines, size=18, head=ENV, **kw):
-    return term(lines, size, head=head, **kw)
+def tm(lines, size=22, head=ENV):
+    return term(lines, size, head=head)
 
 
-def reveal(p, upto=0):
-    for ln in p.lines[upto:]:
-        ln.set_opacity(0)
+def up(m, **kw):
+    return FadeIn(m, shift=UP * 0.2, **kw)
 
 
-def show(p, a, b):
-    return VGroup(*p.lines[a:b]).animate.set_opacity(1)
+def stack(*ms, buff=0.3, **kw):
+    return VGroup(*ms).arrange(DOWN, buff=buff, **kw)
 
 
-def bullets(items, color=BLUE, size=22):
-    return VGroup(*[chip(s, color, size) for s in items]).arrange(DOWN, buff=0.2, aligned_edge=LEFT)
+def row(*ms, buff=0.5, **kw):
+    return VGroup(*ms).arrange(RIGHT, buff=buff, **kw)
 
 
-# ---------------------------------------------------------------- intro
+def hide(panel, start=1):
+    for l in panel.lines[start:]:
+        l.set_opacity(0)
+
+
+def show(panel, a, b=None):
+    return VGroup(*panel.lines[a:b or a + 1]).animate.set_opacity(1)
+
+
 class Intro(Sec):
     SID = "intro"
 
     def body(self):
         kick = T("SYSTEMS PROGRAMMING  ·  NETWORKING  ·  06", 20, BLUE, weight="BOLD")
-        big = T("IP, routing and the MTU", 58, weight="BOLD")
-        card = VGroup(kick, big).arrange(DOWN, buff=0.3)
-        bar = Line(LEFT * 3, RIGHT * 3, color=BLUE, stroke_width=6).next_to(card, DOWN, buff=0.3)
-        prev = chip("net03: UDP, DNS and Wireshark", DIM, 20).next_to(bar, DOWN, buff=0.4)
-        qs = VGroup(*[chip(s, YELLOW, 20) for s in ("where does it go?", "whose MAC?", "how big may it be?")]).arrange(RIGHT, buff=0.25)
-        qs.next_to(prev, DOWN, buff=0.3)
-        topics = VGroup(*[chip(s, PURPLE, 20) for s in ("prefixes + routes", "ARP + neighbours", "MTU, fragments, PMTUD")]).arrange(RIGHT, buff=0.25)
-        topics.next_to(qs, DOWN, buff=0.2)
-        env = T("small VPS  ·  Ubuntu 24.04  ·  normal user  ·  public addresses masked", 20, GREEN).next_to(topics, DOWN, buff=0.3)
-        mdl = T("no root: a small Python model where root would be needed, labelled", 18, DIM).next_to(env, DOWN, buff=0.15)
-        fit(VGroup(card, bar, prev, qs, topics, env, mdl), top=3.4)
-        self.L(0, [FadeIn(kick, shift=DOWN * 0.2), Write(big, run_time=1.2)], [GrowFromEdge(bar, LEFT), FadeIn(prev)])
-        self.L(1, LaggedStart(*[FadeIn(c, shift=UP * 0.2) for c in qs], lag_ratio=0.3, run_time=1.5))
-        self.L(2, LaggedStart(*[FadeIn(c, shift=UP * 0.2) for c in topics], lag_ratio=0.3, run_time=1.5))
-        self.L(3, FadeIn(env, shift=UP * 0.2))
-        self.L(4, FadeIn(mdl, shift=UP * 0.2))
+        big = T("How a packet finds its way", 56, weight="BOLD")
+        bar = Line(LEFT * 3, RIGHT * 3, color=BLUE, stroke_width=6)
+        a, b = chip("small things: fine", GREEN, 26), chip("big things: hang forever", RED, 26)
+        r = row(box("you", 2.4, 1.0, BLUE), box("the internet", 3.4, 1.0, DIM), box("server", 2.4, 1.0, GREEN), buff=1.3)
+        fit(stack(kick, big, bar, r, row(a, b, buff=0.7), buff=0.5), top=3.3)
+        a1, a2 = arrow(r[0], r[1], how="right"), arrow(r[1], r[2], how="right")
+        self.L(0, FadeIn(kick))
+        self.L(1, FadeIn(r), [GrowArrow(a1), GrowArrow(a2)])
+        self.L(2, up(a))
+        self.L(3, up(b))
+        self.L(4)
+        self.L(5, Indicate(r[1], color=RED))
+        self.L(6, Write(big, run_time=1.2))
+        self.L(7, GrowFromEdge(bar, LEFT))
 
 
-# ---------------------------------------------------------------- addresses
-def bits_row(addr, prefix):
-    octs = [int(x) for x in addr.split(".")]
-    bits = "".join(f"{o:08b}" for o in octs)
-    cells = VGroup()
-    for k, b in enumerate(bits):
-        r = Rectangle(width=0.34, height=0.48, stroke_width=1.5, stroke_color=DIM, fill_color=PANEL, fill_opacity=1)
-        cells.add(VGroup(r, T(b, 18, FG, mono=True).move_to(r)))
-    groups = VGroup(*[VGroup(*cells[8 * i:8 * i + 8]).arrange(RIGHT, buff=0) for i in range(4)]).arrange(RIGHT, buff=0.15)
-    labs = VGroup(*[T(str(o), 22, YELLOW, mono=True).next_to(groups[i], UP, buff=0.15) for i, o in enumerate(octs)])
-    return cells, groups, labs
-
-
-class Addresses(Sec):
-    SID = "addresses"
+class Address(Sec):
+    SID = "address"
 
     def body(self):
-        t = title("An IPv4 address and its prefix")
-        cells, groups, labs = bits_row("192.0.2.77", 24)
-        dotted = T("192.0.2.77/24", 30, FG, mono=True)
-        top = VGroup(dotted, VGroup(labs, groups)).arrange(DOWN, buff=0.3)
-        net_b = hl(VGroup(*cells[:24]), BLUE, buff=0.05)
-        host_b = hl(VGroup(*cells[24:]), GREEN, buff=0.05)
-        sizes = VGroup(chip("/24: 8 host bits = 256 addresses", BLUE, 20), chip("/23: 9 host bits = 512", BLUE, 20)).arrange(RIGHT, buff=0.3)
-        ends = VGroup(chip("/32: exactly one host", PURPLE, 20), chip("/0: every address", PURPLE, 20)).arrange(RIGHT, buff=0.3)
-        cidr = chip("CIDR, RFC 4632 (replaced classes A, B, C)", DIM, 20)
-        res = VGroup(*[chip(s, YELLOW, 18) for s in ("127.0.0.0/8 loopback", "10.0.0.0/8 private", "192.0.2.0/24 documentation")]).arrange(RIGHT, buff=0.25)
-        fit(VGroup(top, sizes, ends, cidr, res).arrange(DOWN, buff=0.3))
-        nl = T("network: 24 bits", 18, BLUE).next_to(net_b, DOWN, buff=0.1)
-        hl_ = T("host", 18, GREEN).next_to(host_b, DOWN, buff=0.1)
+        t = title("A street and a house number")
+        a = T("192.0.2.", 60, BLUE, mono=True)
+        b = T("7", 60, YELLOW, mono=True)
+        s = T("/24", 60, PURPLE, mono=True)
+        ad = row(a, b, s, buff=0.12, aligned_edge=DOWN)
+        n = chip("prefix = the street part", BLUE, 26)
+        ba = Rectangle(width=7.5, height=0.7, color=BLUE, fill_color=BLUE, fill_opacity=0.35, stroke_width=2)
+        bb = Rectangle(width=2.5, height=0.7, color=YELLOW, fill_color=YELLOW, fill_opacity=0.35, stroke_width=2)
+        bits = row(ba, bb, buff=0)
+        fit(stack(ad, bits, n, buff=1.0))
+        s.align_to(a, UP)
+        la = T("the street", 24, BLUE).next_to(a, UP, buff=0.2)
+        lb = T("the house", 24, YELLOW).next_to(b, UP, buff=0.2).align_to(b, LEFT)
+        ta, tb = T("24 bits", 22).move_to(ba), T("8 bits", 22).move_to(bb)
+        room = T("256 addresses", 22, YELLOW).next_to(bb, DOWN, buff=0.15)
         self.add(t)
-        self.L(0, FadeIn(dotted), FadeIn(labs), FadeIn(groups))
-        self.L(1, Create(net_b), Create(host_b), FadeIn(nl), FadeIn(hl_))
-        self.L(2, FadeIn(sizes, shift=UP * 0.2))
-        self.L(3, FadeIn(ends, shift=UP * 0.2))
-        self.L(4, FadeIn(cidr, shift=UP * 0.2))
-        self.L(5, LaggedStart(*[FadeIn(c, shift=UP * 0.2) for c in res], lag_ratio=0.3, run_time=1.5))
-
-
-class IpAddr(Sec):
-    SID = "ip_addr"
-
-    def body(self):
-        t = title("The VPS's addresses")
-        p = tm(block("ip -br addr | python3 mask.py"), 20)
-        note = chip("mask.py: first two bytes -> 10.20, prefix length kept", YELLOW, 20)
-        share = chip("a /23: 512 addresses, shared with other customers", BLUE, 20)
-        fit(VGroup(p, note, share).arrange(DOWN, buff=0.35))
-        self.add(t)
-        self.L(0, FadeIn(p))
-        self.L(1, Create(b := hl(p.lines[1], YELLOW)))
-        self.L(2, Transform(b, hl(p.lines[2], YELLOW)), FadeIn(note, shift=UP * 0.2))
-        self.L(3, Indicate(p.lines[2], color=PURPLE))
-        self.L(4, FadeOut(b), FadeIn(share, shift=UP * 0.2))
+        self.L(0, FadeIn(a), FadeIn(b))
+        self.L(1)
+        self.L(2, FadeIn(la), FadeIn(lb))
+        self.L(3)
+        self.L(4, FadeIn(s))
+        self.L(5, [FadeIn(ba), FadeIn(ta)])
+        self.L(6, [FadeIn(bb), FadeIn(tb)])
+        self.L(7, FadeIn(room))
+        self.L(8, up(n))
 
 
 class Routes(Sec):
@@ -149,378 +124,373 @@ class Routes(Sec):
 
     def body(self):
         t = title("The routing table")
-        p = tm(block("ip route | python3 mask.py"), 19)
-        r = tm(block("ip rule"), 19)
-        fit(VGroup(p, r).arrange(DOWN, buff=0.4))
-        r.set_opacity(0)
-        rule = chip("on my link? send directly. otherwise: the gateway", GREEN, 21)
-        rule.next_to(p, DOWN, buff=0.4)
+        p = tm(block("ip route | python3 mask.py"), 21)
+        me = box("our server", 2.6, 0.95, BLUE, size=22)
+        gw = box("gateway", 2.6, 0.95, YELLOW, size=22, sub="10.20.204.1", subsize=16)
+        w = box("the world", 2.6, 0.95, DIM, size=22)
+        r = row(me, gw, w, buff=1.5)
+        ln = T("our street: 10.20.204.0/23", 20, GREEN)
+        fit(stack(p, r, ln, buff=0.55))
+        a1, a2 = arrow(me, gw, how="right"), arrow(gw, w, how="right")
+        ln.set_x((me.get_x() + gw.get_x()) / 2)
+        hide(p)
+        self.add(t)
+        self.L(0, FadeIn(me))
+        self.L(1, FadeIn(p))
+        self.L(2, show(p, 1, 3))
+        self.L(3)
+        self.L(4)
+        self.L(5, Create(h := hl(p.lines[2], GREEN)), up(ln))
+        self.L(6, Transform(h, hl(p.lines[1], YELLOW)), FadeIn(w))
+        self.L(7, FadeIn(gw), GrowArrow(a1))
+        self.L(8, GrowArrow(a2))
+        self.L(9)
+
+
+class NextStep(Sec):
+    SID = "next_step"
+
+    def body(self):
+        t = title("Everybody just knows the next step")
+        q = box("Is this address on my street?", 7.0, 0.9, BLUE, size=26)
+        y = box("yes: deliver it myself", 5.0, 0.85, GREEN, size=23)
+        n = box("no: give it to the gateway", 5.0, 0.85, YELLOW, size=23)
+        hops = row(*[box(s, 2.0, 0.8, c, size=20) for s, c in
+                     (("you", BLUE), ("gateway", YELLOW), ("router", YELLOW), ("router", YELLOW), ("server", GREEN))], buff=0.75)
+        fit(stack(q, row(y, n, buff=0.8), hops, buff=0.75))
+        ar = [arrow(a, b, how="right") for a, b in zip(hops, hops[1:])]
+        self.add(t)
+        self.L(0)
+        self.L(1, up(q))
+        self.L(2, up(y))
+        self.L(3, up(n))
+        self.L(4, [FadeIn(hops[0]), FadeIn(hops[4])])
+        self.L(5)
+        self.L(6, [GrowArrow(ar[0]), FadeIn(hops[1])])
+        self.L(7, [GrowArrow(ar[1]), FadeIn(hops[2])], [GrowArrow(ar[2]), FadeIn(hops[3])])
+        self.L(8, GrowArrow(ar[3]))
+        self.L(9)
+        self.L(10)
+
+
+class Ask(Sec):
+    SID = "ask"
+
+    def body(self):
+        t = title("Ask the kernel")
+        a = tm(block("ip route get 1.1.1.1 | python3 mask.py")[:2], 23, SHORT)
+        b = tm(block("ip route get 127.0.0.2")[:2], 23, SHORT)
+        n = chip("ip route get <address>", BLUE, 26)
+        fit(stack(n, a, b, buff=0.55, aligned_edge=LEFT))
+        n.set_x(0)
+        hide(a)
+        hide(b)
+        self.add(t)
+        self.L(0)
+        self.L(1, up(n))
+        self.L(2, FadeIn(a))
+        self.L(3, show(a, 1), Create(hl(a.lines[1], YELLOW)))
+        self.L(4, FadeIn(b))
+        self.L(5, show(b, 1), Create(hl(b.lines[1], GREEN)))
+        self.L(6)
+        self.L(7, Indicate(n, color=BLUE))
+
+
+class Specific(Sec):
+    SID = "specific"
+
+    def body(self):
+        t = title("Which sign do you follow?")
+        g = stack(box("all other directions", 9.0, 0.95, DIM, size=26), box("city center", 6.5, 0.95, BLUE, size=26),
+                  box("the hospital", 4.0, 0.95, GREEN, size=26), buff=0.35)
+        n = chip("the most specific line wins", GREEN, 26)
+        fit(stack(g, n, buff=0.7))
+        self.add(t)
+        self.L(0)
+        self.L(1)
+        self.L(2)
+        self.L(3, up(g[0]))
+        self.L(4, up(g[1]))
+        self.L(5, up(g[2]))
+        self.L(6)
+        self.L(7, Create(hl(g[2], YELLOW)))
+        self.L(8, up(n))
+
+
+class Lookup(Sec):
+    SID = "lookup"
+
+    def body(self):
+        t = title("Four lines fit, one wins")
+        l = model("route get 10.8.3.7", 5)
+        p = tm(l, 23, MODEL + "  # shortened")
+        n = chip("the longest prefix wins", GREEN, 26)
+        fit(stack(p, n, buff=0.7))
+        hide(p)
         self.add(t)
         self.L(0, FadeIn(p))
-        self.L(1, Create(b := hl(p.lines[1], BLUE)))
-        self.L(2, Transform(b, hl(p.lines[2], GREEN)))
-        self.L(3, Indicate(p.lines[2], color=YELLOW))
-        self.L(4, FadeOut(b), FadeIn(rule, shift=UP * 0.2))
-        self.L(5, FadeOut(rule), r.animate.set_opacity(1))
+        self.L(1, show(p, 1, 5))
+        self.L(2, Create(h := hl(p.lines[1])))
+        self.L(3, Transform(h, hl(p.lines[2])))
+        self.L(4, Transform(h, hl(p.lines[3])))
+        self.L(5, Transform(h, hl(p.lines[4])))
+        self.L(6, Transform(h, hl(p.lines[4], GREEN)), up(n))
+        self.L(7)
+        self.L(8)
 
 
-# ---------------------------------------------------------------- longest prefix match
-ROUTES = ["0.0.0.0/0       via 203.0.113.1   dev eth0   # default",
-          "203.0.113.0/24  directly connected dev eth0   # our LAN",
-          "10.0.0.0/8      via 203.0.113.254 dev eth0   # corporate",
-          "10.8.0.0/16     directly connected dev wg0    # VPN",
-          "10.8.3.7/32     via 10.8.0.1      dev wg0    # one host"]
-
-
-class Lpm(Sec):
-    SID = "lpm"
-
-    def body(self):
-        t = title("Longest prefix match", "the most specific route wins")
-        rt = code(ROUTES, 18, language="text", head="demo/lpm.py: the model's ROUTES (condensed)")
-        a = tm(model("route get 10.8.3.7", 6), 18, head=MODEL)
-        b = tm(model("route get 10.8.9.9", 5), 18, head=MODEL)
-        fit(rt, top=2.3)
-        for x in (a, b):
-            fit(x, top=rt.get_bottom()[1] - 0.25)
-        reveal(a)
-        trie = chip("Linux: routes in a compressed trie, not a list", DIM, 20).move_to([0, -2.1, 0])
-        self.add(t)
-        self.L(0, 0.4)
-        self.L(1, FadeIn(rt))
-        self.L(2, FadeIn(a), show(a, 0, 5))
-        self.L(3, show(a, 5, 7), Create(x := hl(a.lines[4], GREEN)))
-        self.L(4, [FadeOut(a), FadeOut(x)], FadeIn(b), Create(y := hl(b.lines[3], GREEN)))
-        self.L(5, [FadeOut(b), FadeOut(y)], FadeIn(trie, shift=UP * 0.2))
-
-
-class LpmMore(Sec):
-    SID = "lpm_more"
-
-    def body(self):
-        t = title("Next hop: the gateway or the host itself")
-        a = tm(model("route get 10.1.2.3", 4) + model("route get 203.0.113.50", 4) + model("route get 8.8.8.8", 3), 18, head=MODEL)
-        fit(a)
-        reveal(a)
-        same = chip("the destination IP never changes; only the next hop does", GREEN, 21)
-        same.move_to([0, -2.15, 0])
-        self.add(t)
-        self.L(0, [FadeIn(a), show(a, 0, 1)])
-        self.L(1, show(a, 1, 4), Create(x := hl(a.lines[3], BLUE)))
-        self.L(2, show(a, 4, 12), Transform(x, hl(VGroup(a.lines[9], a.lines[10]), BLUE)))
-        self.L(3, Transform(x, hl(VGroup(a.lines[3], a.lines[7], a.lines[10]), YELLOW)))
-        self.L(4, FadeOut(x), FadeIn(same, shift=UP * 0.2))
-
-
-class RouteGet(Sec):
-    SID = "route_get"
-
-    def body(self):
-        t = title("ip route get: ask the kernel")
-        a = tm(block("ip route get 1.1.1.1 | python3 mask.py") + block("ip route get 192.0.2.1 | python3 mask.py"), 19)
-        b = tm(block("ip route get 127.0.0.2") + block("ip route show table local dev lo"), 19)
-        fit(a)
-        fit(b)
-        reveal(a)
-        first = chip("rule 0: the local table is consulted first", GREEN, 21).move_to([0, -2.1, 0])
-        self.add(t)
-        self.L(0, FadeIn(a), show(a, 0, 1))
-        self.L(1, show(a, 1, 3), Create(x := hl(a.lines[1], BLUE)))
-        self.L(2, show(a, 3, 6), Transform(x, hl(a.lines[4], BLUE)))
-        self.L(3, [FadeOut(a), FadeOut(x)], FadeIn(b), Create(y := hl(b.lines[1], GREEN)))
-        self.L(4, Transform(y, hl(VGroup(*b.lines[4:7]), YELLOW)))
-        self.L(5, FadeIn(first, shift=UP * 0.2))
-
-
-# ---------------------------------------------------------------- ARP
 class Arp(Sec):
     SID = "arp"
 
     def body(self):
-        t = title("ARP: from an IP address to a MAC")
-        me = box("this VPS", 2.6, 0.8, BLUE, size=20, sub="10.20.205.48")
-        gw = box("gateway", 2.6, 0.8, GREEN, size=20, sub="10.20.204.1")
-        row = VGroup(me, gw).arrange(RIGHT, buff=5.0)
-        q = T("broadcast: who has 10.20.204.1? tell 10.20.205.48", 18, YELLOW)
-        a_ = T("reply: 10.20.204.1 is at 02:00:00:00:a3:43", 18, GREEN)
-        p = tm(block("ip neigh show dev eth0 | python3 mask.py"), 18)
-        g = VGroup(row, p).arrange(DOWN, buff=1.2)
-        fit(g)
-        ar1 = arrow(me, gw, color=YELLOW).shift(UP * 0.15)
-        ar2 = arrow(gw, me, color=GREEN).shift(DOWN * 0.15)
-        q.next_to(row, UP, buff=0.1)
-        a_.next_to(row, DOWN, buff=0.1)
+        t = title("Shouting down the street: ARP")
+        me = box("our server", 2.8, 1.1, BLUE, size=24)
+        ns = stack(*[box(s, 3.0, 0.8, c, size=21) for s, c in (("neighbor", DIM), ("gateway", YELLOW), ("neighbor", DIM))], buff=0.45)
+        r = row(me, ns, buff=5.6)
+        fit(r, bottom=-1.2)
+        q = T("who has 10.20.204.1?", 24, BLUE).move_to([(me.get_right()[0] + ns.get_left()[0]) / 2, r.get_top()[1] + 0.1, 0])
+        ar = [arrow(me, x, BLUE, how="right") for x in ns]
+        back = arrow(ns[1], me, YELLOW, how="right")
+        ans = T("me: 02:00:00:00:a3:43", 24, YELLOW).move_to([0, -1.85, 0])
+        ip = T("IP address: known", 18, DIM).next_to(ns[1], RIGHT, buff=0.2)
+        if ip.get_right()[0] > 6.9:
+            ip.next_to(ns, DOWN, buff=0.2)
+        mac = T("MAC address: ?", 24, RED).move_to([me.get_x(), me.get_bottom()[1] - 0.4, 0])
         self.add(t)
-        self.L(0, FadeIn(row))
-        self.L(1, GrowArrow(ar1), FadeIn(q))
-        self.L(2, GrowArrow(ar2), FadeIn(a_))
-        self.L(3, FadeIn(p, shift=UP * 0.2))
-        self.L(4, Create(x := hl(p.lines[3], GREEN)), 0.5, Transform(x, hl(VGroup(p.lines[1], p.lines[2], p.lines[5]), DIM)))
-        self.L(5, Transform(x, hl(p.lines[4], RED)))
+        self.L(0, FadeIn(me))
+        self.L(1, FadeIn(ns[1]))
+        self.L(2, FadeIn(ip))
+        self.L(3, FadeIn(mac))
+        self.L(4)
+        self.L(5, [FadeIn(ns[0]), FadeIn(ns[2])])
+        self.L(6, [GrowArrow(x) for x in ar] + [FadeIn(q)])
+        self.L(7, [FadeOut(x) for x in ar], GrowArrow(back))
+        self.L(8, FadeIn(ans), FadeOut(mac))
+        self.L(9)
 
 
-class NeighStates(Sec):
-    SID = "neigh_states"
+class Neighbors(Sec):
+    SID = "neighbors"
 
     def body(self):
-        t = title("Neighbour states")
-        p = tm(block("cat /proc/sys/net/ipv4/neigh/eth0/base_reachable_time_ms /proc/sys/net/ipv4/neigh/eth0/gc_stale_time"), 18)
-        r = box("REACHABLE", 2.6, 0.75, GREEN, size=20, sub="confirmed recently")
-        s = box("STALE", 2.6, 0.75, YELLOW, size=20, sub="known, unconfirmed")
-        c = box("check", 2.6, 0.75, BLUE, size=20, sub="on the next send")
-        f = box("FAILED", 2.6, 0.75, RED, size=20, sub="no answer")
-        row = VGroup(r, s, c).arrange(RIGHT, buff=1.0)
-        f.next_to(c, DOWN, buff=0.7)
-        diag = VGroup(row, f)
-        rnd = chip("arp(7): valid for a random time between 0.5x and 1.5x base_reachable_time", DIM, 18)
-        nd = chip("IPv6: Neighbor Discovery over ICMPv6, not ARP", PURPLE, 20)
-        fit(VGroup(p, diag, rnd, nd).arrange(DOWN, buff=0.35))
-        a1, a2 = arrow(r, s), arrow(s, c)
-        a3 = arrow(c, f, how="down")
-        back = DashedLine(c.get_top() + UP * 0.05, r.get_top() + UP * 0.05, color=GREEN, path_arc=-0.6)
+        t = title("The table of neighbors")
+        l = block("ip neigh show dev eth0 | python3 mask.py")[:6]
+        p = fit(tm(l, 25, SHORT))
+        hide(p)
         self.add(t)
-        self.L(0, FadeIn(r))
-        self.L(1, FadeIn(p), FadeIn(rnd))
-        self.L(2, LaggedStart(GrowArrow(a1), FadeIn(s), GrowArrow(a2), FadeIn(c), Create(back), FadeIn(f), GrowArrow(a3),
-                              lag_ratio=0.5, run_time=5.0))
-        self.L(3, Indicate(p.lines[2], color=YELLOW))
-        self.L(4, FadeIn(nd, shift=UP * 0.2))
+        self.L(0)
+        self.L(1)
+        self.L(2, FadeIn(p), show(p, 1, 6))
+        self.L(3, Create(h := hl(p.lines[3], GREEN)))
+        self.L(4)
+        self.L(5, Transform(h, VGroup(hl(VGroup(*p.lines[1:3])), hl(p.lines[5]))))
+        self.L(6)
+        self.L(7, Transform(h, hl(p.lines[4], RED)))
+        self.L(8)
+        self.L(9)
+        self.L(10)
+        self.L(11)
 
 
-# ---------------------------------------------------------------- MTU
-def layout(parts, total_w=11.0, total=1500):
-    g = VGroup()
-    for name, n, col in parts:
-        w = max(0.9, total_w * n / total)
-        r = Rectangle(width=w, height=0.6, stroke_color=col, stroke_width=2.5, fill_color=PANEL, fill_opacity=1)
-        g.add(VGroup(r, T(f"{name} {n}", 18, col).move_to(r)))
-    return g.arrange(RIGHT, buff=0)
-
-
-class Mtu(Sec):
-    SID = "mtu"
+class Envelope(Sec):
+    SID = "envelope"
 
     def body(self):
-        t = title("MTU: the largest packet a link carries")
-        a = tm(block("ip -d link show eth0 | grep -o 'mtu [0-9]*\\|minmtu [0-9]*\\|maxmtu [0-9]*'"), 18)
-        b = tm(block("ip link show lo | head -1"), 16)
-        rfc = chip("RFC 791: every IPv4 module forwards 68 bytes unfragmented", DIM, 19)
-        u = layout([("IPv4", 20, BLUE), ("UDP", 8, PURPLE), ("payload", 1472, GREEN)])
-        tc = layout([("IPv4", 20, BLUE), ("TCP", 20, PURPLE), ("data (MSS)", 1460, GREEN)])
-        ul = T("1500 = 20 + 8 + 1472", 18, DIM)
-        tl = T("1500 = 20 + 20 + 1460", 18, DIM)
-        bars = VGroup(VGroup(u, ul).arrange(DOWN, buff=0.1), VGroup(tc, tl).arrange(DOWN, buff=0.1)).arrange(DOWN, buff=0.25)
-        top = VGroup(a, rfc).arrange(RIGHT, buff=0.4)
-        fit(VGroup(top, b, bars).arrange(DOWN, buff=0.3))
+        t = title("Same letter, new envelope")
+        hops = row(box("you", 2.2, 0.85, BLUE, size=22), box("gateway", 2.2, 0.85, YELLOW, size=22),
+                   box("server", 2.2, 0.85, GREEN, size=22), buff=3.6)
+        env = Rectangle(width=4.4, height=1.7, color=YELLOW, stroke_width=4)
+        n = row(chip("envelope: hardware address", YELLOW, 23), chip("letter: IP address", BLUE, 23), buff=0.7)
+        fit(stack(hops, env, n, buff=0.6))
+        a1, a2 = arrow(hops[0], hops[1], how="right"), arrow(hops[1], hops[2], how="right")
+        x1, x2 = a1.get_x(), a2.get_x()
+        env.set_x(x1)
+        let = box("letter to: server", 3.4, 0.7, BLUE, size=21).move_to(env).shift(DOWN * 0.25)
+        e1 = T("next: gateway", 20, YELLOW).move_to([x1, env.get_top()[1] - 0.28, 0])
+        env2 = env.copy().set_x(x2).set_stroke(GREEN)
+        e2 = T("next: server", 20, GREEN).move_to([x2, env.get_top()[1] - 0.28, 0])
         self.add(t)
-        self.L(0, 0.4)
-        self.L(1, FadeIn(a), Create(x := hl(a.lines[1], GREEN)))
-        self.L(2, Transform(x, hl(a.lines[2], YELLOW)), FadeIn(rfc))
-        self.L(3, FadeOut(x), FadeIn(b))
-        self.L(4, FadeIn(bars[0], shift=UP * 0.2))
-        self.L(5, FadeIn(bars[1], shift=UP * 0.2))
+        self.L(0, FadeIn(hops))
+        self.L(1, FadeIn(let))
+        self.L(2, Create(env), GrowArrow(a1))
+        self.L(3, FadeIn(e1))
+        self.L(4, [FadeOut(env), FadeOut(e1)], let.animate.set_x(x2), [Create(env2), FadeIn(e2), GrowArrow(a2)])
+        self.L(5)
+        self.L(6, Indicate(let, color=BLUE))
+        self.L(7, up(n[0]))
+        self.L(8, up(n[1]))
 
 
-class PingDf(Sec):
-    SID = "ping_df"
+class Size(Sec):
+    SID = "size"
 
     def body(self):
-        t = title("ping -M do: don't fragment")
-        a = tm(block("ping -c1 -W2 -M do -s 1472 1.1.1.1")[:3] + block("ping -c1 -W2 -M do -s 1473 1.1.1.1")[:3], 18,
-               head=ENV + "  ·  statistics lines left out")
-        b = tm(block("tracepath -n -m 2 1.1.1.1 | python3 mask.py"), 18)
-        fit(a)
-        fit(b)
-        reveal(a)
-        far = chip("this is our own link's limit; a smaller link further on answers differently", YELLOW, 19).move_to([0, -2.1, 0])
+        t = title("How big can a packet be?")
+        m = chip("MTU: 1500 bytes on Ethernet", YELLOW, 26)
+        a = tm(block("ping -c1 -W2 -M do -s 1472 1.1.1.1")[:3], 21, SHORT)
+        b = tm(block("ping -c1 -W2 -M do -s 1473 1.1.1.1")[:3], 21, SHORT)
+        n = T("1472 bytes of data, plus 28 bytes of headers", 19, DIM)
+        fit(stack(m, a, n, b, buff=0.32))
+        hide(a)
+        hide(b)
         self.add(t)
-        self.L(0, FadeIn(a), show(a, 0, 1))
-        self.L(1, show(a, 1, 3), Create(x := hl(a.lines[2], GREEN)))
-        self.L(2, show(a, 3, 6), Transform(x, hl(a.lines[5], RED)))
-        self.L(3, FadeOut(x), FadeIn(far, shift=UP * 0.2))
-        self.L(4, [FadeOut(a), FadeOut(far)], FadeIn(b), Create(y := hl(b.lines[1], GREEN)))
-        self.L(5, Transform(y, hl(VGroup(b.lines[2], b.lines[3], b.lines[4]), BLUE)))
+        self.L(0)
+        self.L(1)
+        self.L(2, up(m))
+        self.L(3)
+        self.L(4, FadeIn(a))
+        self.L(5, show(a, 1), FadeIn(n))
+        self.L(6, show(a, 2), Create(hl(a.lines[2], GREEN)))
+        self.L(7, FadeIn(b), show(b, 1))
+        self.L(8, show(b, 2), Create(hl(b.lines[2], RED)))
+        self.L(9)
+        self.L(10)
 
 
-# ---------------------------------------------------------------- fragmentation
-class Fragmentation(Sec):
-    SID = "fragmentation"
+class Cut(Sec):
+    SID = "cut"
 
     def body(self):
-        t = title("IPv4 fragmentation")
-        fields = VGroup(*[chip(s, c, 20) for s, c in (("identification: same in every fragment", BLUE),
-                                                      ("MF: more fragments", PURPLE),
-                                                      ("offset: in 8-byte units", YELLOW))]).arrange(RIGHT, buff=0.25)
-        a = tm(model("fragment: 4000 bytes of payload, MTU 1500", 4), 18, head=MODEL)
-        b = tm(model("fragment: 4000 bytes of payload, MTU 1400", 4), 18, head=MODEL)
-        frs = VGroup()
-        for n, mf in ((1480, 1), (1480, 1), (1040, 0)):
-            r = Rectangle(width=3.6 * n / 1480, height=0.55, stroke_color=PURPLE if mf else GREEN, stroke_width=2.5,
-                          fill_color=PANEL, fill_opacity=1)
-            frs.add(VGroup(r, T(f"{n} B  MF={mf}", 17, FG).move_to(r)))
-        frs.arrange(RIGHT, buff=0.15)
-        g = VGroup(fields, a, frs).arrange(DOWN, buff=0.35)
-        fit(g)
-        b.move_to(a, aligned_edge=UP)
-        if b.width > 13:
-            b.scale_to_fit_width(13)
-        reveal(a)
+        t = title("Cutting a packet into pieces")
+        big = box("4000 bytes", 10.0, 0.9, BLUE, size=26)
+        ps = row(*[box(s, w, 0.9, BLUE, size=22) for s, w in (("piece 1: 1480", 3.7), ("piece 2: 1480", 3.7), ("piece 3: 1040", 2.6))], buff=0.45)
+        m = T("data bytes per piece, from our model (MTU 1500)", 19, DIM)
+        n = chip("one piece lost: everything lost", RED, 25)
+        fit(stack(big, ps, m, n, buff=0.6))
+        x = Line(ps[1].get_corner(UP + LEFT), ps[1].get_corner(DOWN + RIGHT), color=RED, stroke_width=6)
         self.add(t)
-        self.L(0, 0.4)
-        self.L(1, LaggedStart(*[FadeIn(c, shift=UP * 0.2) for c in fields], lag_ratio=0.3, run_time=1.5))
-        self.L(2, Indicate(fields[2], color=YELLOW))
-        self.L(3, FadeIn(a), show(a, 0, 1))
-        self.L(4, show(a, 1, 5), LaggedStart(*[FadeIn(f, shift=RIGHT * 0.2) for f in frs], lag_ratio=0.4, run_time=1.6))
-        self.L(5, [FadeOut(a), FadeOut(frs)], FadeIn(b))
+        self.L(0, FadeIn(big))
+        self.L(1)
+        self.L(2, FadeIn(ps), FadeIn(m))
+        self.L(3)
+        self.L(4)
+        self.L(5, Create(x))
+        self.L(6, up(n))
+        self.L(7)
+        self.L(8)
 
 
-class FragCost(Sec):
-    SID = "frag_cost"
+def road():
+    """you - router - tunnel - server, with the tunnel drawn as the narrow road."""
+    you = box("you", 2.0, 1.0, BLUE, size=23)
+    rt = box("router", 2.2, 1.0, YELLOW, size=23)
+    tun = Rectangle(width=3.0, height=0.55, color=RED, fill_color=RED, fill_opacity=0.2, stroke_width=3)
+    sv = box("server", 2.0, 1.0, GREEN, size=23)
+    g = row(you, Line(LEFT * 1.3, RIGHT * 1.3, color=DIM, stroke_width=14), rt, tun, sv, buff=0.15)
+    g.move_to([0, 0.75, 0])
+    l1 = T("1500", 24, FG).next_to(g[1], DOWN, buff=0.25)
+    l2 = T("tunnel: 1400", 24, RED).next_to(tun, DOWN, buff=0.35)
+    return g, l1, l2
+
+
+class Narrow(Sec):
+    SID = "narrow"
 
     def body(self):
-        t = title("Why fragmentation is avoided")
-        items = bullets(["only the destination reassembles, holding fragments in memory",
-                         "lose one fragment, lose the whole datagram",
-                         "only the first fragment carries the UDP/TCP ports",
-                         "IPv6: routers never fragment; every link carries >= 1280 bytes"], RED)
-        items[3][0].set_stroke(GREEN)
-        fit(items)
+        t = title("A narrow road on the way")
+        g, l1, l2 = road()
+        pk = box("1500", 1.5, 0.6, BLUE, size=20).move_to([g[1].get_x(), 1.75, 0])
+        no = T("doesn't fit", 24, RED).move_to([g[2].get_x(), -1.5, 0])
         self.add(t)
-        self.L(0, 0.4)
-        for k in range(4):
-            self.L(k + 1, FadeIn(items[k], shift=UP * 0.2))
+        self.L(0)
+        self.L(1, [FadeIn(g[0]), FadeIn(g[1]), FadeIn(l1)])
+        self.L(2, [FadeIn(g[2]), FadeIn(g[4])])
+        self.L(3, FadeIn(g[3]))
+        self.L(4, FadeIn(l2))
+        self.L(5, FadeIn(pk), pk.animate.set_x(g[2].get_x()))
+        self.L(6, FadeIn(no))
+        self.L(7, FadeOut(pk, shift=DOWN * 0.4))
 
 
-UDP = ["setsockopt(s, IPPROTO_IP, IP_MTU_DISCOVER, &mode, sizeof mode);",
-       "connect(s, (struct sockaddr *)&a, sizeof a);   // sends nothing",
-       "getsockopt(s, IPPROTO_IP, IP_MTU, &mtu, &len);",
-       "long before = frag_creates();                  // /proc/net/snmp",
-       "ssize_t n = send(s, buf, size, 0);"]
-
-
-class UdpDemo(Sec):
-    SID = "udp_demo"
+class Message(Sec):
+    SID = "message"
 
     def body(self):
-        t = title("The real kernel: udp_mtu.c")
-        c = code(UDP, 19, language="c", head="demo/udp_mtu.c (excerpt of try_send, declarations omitted)")
-        o = tm(block("./udp_mtu"), 17)
-        fit(VGroup(c, o).arrange(DOWN, buff=0.3))
-        reveal(o, 1)
-        self.add(t)
-        self.L(0, FadeIn(c), FadeIn(o))
-        self.L(1, Create(x := hl(VGroup(c.lines[1], c.lines[2]), BLUE)))
-        self.L(2, FadeOut(x), show(o, 1, 3), Create(y := hl(o.lines[2], RED)))
-        self.L(3, show(o, 3, 5), Transform(y, hl(VGroup(o.lines[3], o.lines[4]), PURPLE)))
-        self.L(4, show(o, 5, 7), Transform(y, hl(VGroup(o.lines[5], o.lines[6]), YELLOW)))
-        self.L(5, show(o, 7, 8), Transform(y, hl(o.lines[7], RED)))
-        self.L(6, FadeOut(y), Indicate(VGroup(*o.lines[1:5]), color=DIM, scale_factor=1.0))
+        t = title("Sorry, too big")
+        g, l1, l2 = road()
+        m = box("too big: 1400", 2.8, 0.6, YELLOW, size=20).move_to([g[2].get_x(), 1.75, 0])
+        note = T("limit: 1400", 22, YELLOW).next_to(g[0], DOWN, buff=0.25)
+        pk = box("1400", 1.4, 0.5, BLUE, size=20).move_to([g[1].get_x(), 1.75, 0])
+        n = chip("path MTU discovery", GREEN, 27).move_to([0, -1.7, 0])
+        self.add(t, g, l1, l2)
+        self.L(0)
+        self.L(1, FadeIn(m), m.animate.set_x(g[0].get_x()))
+        self.L(2)
+        self.L(3, [FadeOut(m), FadeIn(note)], FadeIn(pk))
+        self.L(4, pk.animate(run_time=1.3).set_x(g[4].get_x()))
+        self.L(5)
+        self.L(6, up(n))
+        self.L(7)
 
 
-# ---------------------------------------------------------------- path MTU discovery
-def path_diag():
-    nodes = VGroup(box("host A", 1.8, 0.7, BLUE, size=20), box("R1", 1.3, 0.7, DIM, size=20),
-                   box("R2", 1.3, 0.7, DIM, size=20), box("host B", 1.8, 0.7, BLUE, size=20)).arrange(RIGHT, buff=1.6)
-    links = VGroup()
-    for k, m in enumerate((1500, 1400, 1500)):
-        ln = Line(nodes[k].get_right(), nodes[k + 1].get_left(), color=RED if m == 1400 else DIM, stroke_width=4)
-        links.add(VGroup(ln, T(str(m), 18, RED if m == 1400 else DIM).next_to(ln, UP, buff=0.08)))
-    return VGroup(nodes, links)
-
-
-class Pmtud(Sec):
-    SID = "pmtud"
-
-    def body(self):
-        t = title("Path MTU discovery (RFC 1191)")
-        d = path_diag()
-        o = tm(model("path MTU discovery: A", 5), 17, head=MODEL)
-        s = tm(block("cat /proc/sys/net/ipv4/ip_no_pmtu_disc /proc/sys/net/ipv4/tcp_mtu_probing"), 17)
-        fit(VGroup(d, o).arrange(DOWN, buff=0.5))
-        reveal(o)
-        nodes = d[0]
-        pk = VGroup(Rectangle(width=0.9, height=0.4, fill_color=YELLOW, fill_opacity=0.9, stroke_width=0),
-                    T("1500 DF", 14, "#14161b")).move_to(nodes[0].get_center() + UP * 0.7)
-        pk[1].move_to(pk[0])
-        icmp = T("ICMP: frag needed, MTU 1400", 17, RED).next_to(d, DOWN, buff=0.1)
-        tcp = chip("TCP does this itself and shrinks its segments", GREEN, 20).move_to([0, -2.15, 0])
-        s.move_to(o, aligned_edge=UP)
-        self.add(t)
-        self.L(0, FadeIn(d))
-        self.L(1, Indicate(d[1][1], color=RED), FadeIn(o), show(o, 0, 1))
-        self.L(2, FadeIn(pk), pk.animate.move_to(nodes[1].get_center() + UP * 0.7), FadeIn(icmp), show(o, 1, 2))
-        pk2 = VGroup(Rectangle(width=0.9, height=0.4, fill_color=GREEN, fill_opacity=0.9, stroke_width=0),
-                     T("1400 DF", 14, "#14161b")).move_to(nodes[0].get_center() + UP * 0.7)
-        pk2[1].move_to(pk2[0])
-        self.L(3, [FadeOut(pk), FadeOut(icmp)], show(o, 2, 5), FadeIn(pk2),
-               pk2.animate(run_time=2.0).move_to(nodes[3].get_center() + UP * 0.7))
-        self.L(4, FadeIn(tcp, shift=UP * 0.2))
-        self.L(5, [FadeOut(o), FadeOut(tcp), FadeIn(s)], Create(hl(s.lines[1], GREEN)))
-
-
-class Blackhole(Sec):
+class BlackHole(Sec):
     SID = "blackhole"
 
     def body(self):
-        t = title("The PMTU black hole")
-        d = path_diag()
-        o = tm(model("path MTU discovery with ICMP blocked", 5), 17, head=MODEL)
-        fit(VGroup(d, o).arrange(DOWN, buff=0.5), top=2.4)
-        reveal(o)
-        fw = box("firewall: drop all ICMP", 3.4, 0.6, RED, size=18)
-        fw.next_to(d, DOWN, buff=0.05).align_to(d[0][0], LEFT)
-        nodes = d[0]
-        x = Cross(scale_factor=0.25, stroke_color=RED).move_to(nodes[1].get_center() + DOWN * 0.6)
-        sym = chip("connects, small requests work, the first big response hangs", YELLOW, 19)
-        fixes = bullets(["let ICMP 'fragmentation needed' through",
-                         "clamp the TCP MSS on the tunnel router",
-                         "PLPMTUD (RFC 4821): tcp_mtu_probing"], GREEN, 19)
-        s = tm(block("cat /proc/sys/net/ipv4/ip_no_pmtu_disc /proc/sys/net/ipv4/tcp_mtu_probing"), 16)
-        low = VGroup(fixes, s).arrange(RIGHT, buff=0.5)
-        sym.move_to([0, -2.15, 0])
-        fit(low, top=-0.2)
-        self.add(t)
-        self.L(0, FadeIn(d), FadeIn(fw))
-        self.L(1, Create(x), FadeIn(o), show(o, 0, 2))
-        self.L(2, show(o, 2, 5))
-        self.L(3, FadeIn(sym, shift=UP * 0.2))
-        self.L(4, [FadeOut(o), FadeOut(sym)], FadeIn(fixes, shift=UP * 0.2))
-        self.L(5, FadeIn(s), Create(hl(s.lines[2], YELLOW)))
+        t = title("The black hole")
+        g, l1, l2 = road()
+        fw = Rectangle(width=0.35, height=1.7, color=RED, fill_color=RED, fill_opacity=0.6, stroke_width=2).move_to([g[1].get_x(), 0.75, 0])
+        fl = T("firewall: no ICMP", 22, RED).next_to(fw, UP, buff=0.15)
+        l1.next_to(fw, DOWN, buff=0.2)
+        y = -1.1
+        rx = g[2].get_x()
+
+        def pkt():
+            return box("1500", 1.4, 0.55, BLUE, size=20).move_to([g[0].get_x(), y, 0])
+        p1, p2, p3 = pkt(), pkt(), pkt()
+        m = box("too big", 1.6, 0.55, YELLOW, size=20).move_to([rx, y, 0])
+        n = chip("no error, no answer, just silence", RED, 25).move_to([0, -2.05, 0])
+        self.add(t, g, l1, l2)
+        self.L(0)
+        self.L(1)
+        self.L(2, [FadeIn(fw), FadeIn(fl)])
+        self.L(3)
+        self.L(4, FadeIn(p1, run_time=0.5), p1.animate.set_x(rx), FadeOut(p1, run_time=0.6))
+        self.L(5, FadeIn(m))
+        self.L(6, m.animate(run_time=0.8).set_x(fw.get_x() + 1.0), FadeOut(m, run_time=0.6))
+        self.L(7, up(n))
+        self.L(8, FadeIn(p2, run_time=0.5), p2.animate.set_x(rx), FadeOut(p2, run_time=0.6))
+        self.L(9, FadeIn(p3, run_time=0.4))
+        self.L(10, p3.animate(run_time=0.8).set_x(rx), FadeOut(p3, run_time=0.5))
+        self.L(11)
 
 
-class Ipv6(Sec):
-    SID = "ipv6"
+class Symptom(Sec):
+    SID = "symptom"
 
     def body(self):
-        t = title("IPv6: the same ideas, other messages")
-        a = tm(block("ping -6 -c1 -W2 -M do -s 1453 2606:4700:4700::1111")[:3], 18, head=ENV + "  ·  statistics left out")
-        math_ = layout([("IPv6", 40, BLUE), ("ICMPv6", 8, PURPLE), ("payload", 1453, RED)], total=1501)
-        ml = T("40 + 8 + 1453 = 1501 > 1500", 18, DIM)
-        items = bullets(["on the path: ICMPv6 Packet Too Big, never a fragment",
-                         "blocking ICMPv6 also breaks Neighbor Discovery",
-                         "never drop all ICMP, in either version"], PURPLE, 20)
-        fit(VGroup(a, VGroup(math_, ml).arrange(DOWN, buff=0.1), items).arrange(DOWN, buff=0.35))
+        t = title("Small works, big hangs")
+        g = stack(box("open the connection: small", 8.5, 0.75, GREEN, size=24), box("a short question: small", 8.5, 0.75, GREEN, size=24),
+                  box("the first big answer: gone", 8.5, 0.75, RED, size=24), buff=0.22)
+        f = row(chip("let ICMP through", GREEN, 24), chip("smaller packets at the tunnel", YELLOW, 24), buff=0.6)
+        fit(stack(g, f, buff=0.8))
         self.add(t)
-        self.L(0, 0.4)
-        self.L(1, FadeIn(a), FadeIn(math_), FadeIn(ml), Create(hl(a.lines[2], RED)))
-        self.L(2, FadeIn(items[0], shift=UP * 0.2))
-        self.L(3, FadeIn(items[1], shift=UP * 0.2))
-        self.L(4, FadeIn(items[2], shift=UP * 0.2))
+        self.L(0)
+        self.L(1, up(g[0]))
+        self.L(2, up(g[1]))
+        self.L(3, up(g[2]))
+        self.L(4, Create(hl(g[2], YELLOW)))
+        self.L(5, up(f[0]))
+        self.L(6, up(f[1]))
 
 
 class Recap(Sec):
     SID = "recap"
 
     def body(self):
-        t = title("Recap")
-        items = bullets(["address + prefix length; the longest matching prefix wins",
-                         "directly connected or via a gateway: whose MAC ARP asks for",
-                         "neighbour table: REACHABLE, STALE, FAILED",
-                         "MTU 1500: 1472 bytes of UDP; bigger IPv4 datagrams fragment",
-                         "PMTUD = DF + ICMP; drop the ICMP and get a black hole"], BLUE)
-        nxt = chip("next: net07, UDP broadcast and multicast", GREEN, 22)
-        fit(VGroup(items, nxt).arrange(DOWN, buff=0.4))
+        t = title("What to remember")
+        g = stack(*[box(s, 10.5, 0.75, c, size=24) for s, c in (
+            ("every machine only decides the next step", BLUE),
+            ("the most specific route wins", BLUE),
+            ("ARP finds the neighbor; the envelope changes", YELLOW),
+            ("a packet has a maximum size: the MTU", PURPLE),
+            ("never block all of ICMP", RED))], buff=0.2)
+        n = T("Next: net 07, one sender and many receivers", 22, DIM)
+        fit(stack(g, n, buff=0.35))
         self.add(t)
-        for k in range(5):
-            self.L(k, FadeIn(items[k], shift=UP * 0.2))
-        self.L(5, FadeIn(nxt, shift=UP * 0.2))
+        self.L(0)
+        for i in range(5):
+            self.L(i + 1, up(g[i]))
+        self.L(6)
+        self.L(7, up(n))
+        self.L(8)
