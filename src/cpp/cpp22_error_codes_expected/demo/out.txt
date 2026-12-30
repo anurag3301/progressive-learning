@@ -1,0 +1,63 @@
+$ g++ --version | head -1
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+
+$ echo volume=7 > settings.txt
+
+$ echo secret > locked.txt; chmod 000 locked.txt
+
+--- 1. the old wrapper
+$ g++ -std=c++23 -O2 -Wall -Wextra old.cpp -o old
+
+$ ./old
+file opened, let's read
+read: Bad file descriptor
+
+--- 2. a number, and who it belongs to
+$ g++ -std=c++23 -O2 -Wall -Wextra codes.cpp -o codes
+
+$ ./codes
+2 from system: No such file or directory
+2 from future: Promise already satisfied
+same thing as no_such_file_or_directory
+
+--- 3. a file, or a reason
+$ g++ -std=c++23 -O2 -Wall -Wextra open.cpp -o open
+
+$ ./open
+settings.txt: open
+setings.txt: No such file or directory
+locked.txt: Permission denied
+
+--- 4. forgetting to look
+$ g++ -std=c++23 -O2 -Wall -Wextra forget.cpp -o forget
+forget.cpp: In function ‘int main()’:
+forget.cpp:6:28: warning: ignoring return value of ‘static std::expected<Fd, std::error_code> Fd::open(const char*)’, declared with attribute ‘nodiscard’ [-Wunused-result]
+    6 |     Fd::open("setings.txt");                    // nobody takes the box
+      |                            ^
+In file included from forget.cpp:2:
+fd.hpp:15:61: note: declared here
+   15 |     [[nodiscard]] static std::expected<Fd, std::error_code> open(const char* path) {
+      |                                                             ^~~~
+
+$ ./forget
+stopped: bad access to std::expected without expected value
+
+--- 5. two steps
+$ g++ -std=c++23 -O2 -Wall -Wextra chain.cpp -o chain
+
+$ ./chain
+settings.txt: volume=7
+settings.txt: volume=7
+setings.txt: No such file or directory
+setings.txt: No such file or directory
+/tmp: Is a directory
+/tmp: Is a directory
+volume=5
+
+--- 6. what it costs
+$ g++ -std=c++23 -O2 -Wall -Wextra cost.cpp -o cost
+
+$ ./cost
+      0 bad words:  expected      56 ms   throw      56 ms
+ 500000 bad words:  expected      51 ms   throw    1260 ms
+
