@@ -1,0 +1,11 @@
+TRACE {"op":"link","parent":null,"child":30}
+TRACE {"op":"color","node":30,"to":"Black"}
+TRACE {"op":"cmp","key":20,"at":30}
+TRACE {"op":"link","parent":30,"child":20}
+TRACE {"op":"cmp","key":10,"at":30}
+TRACE {"op":"cmp","key":10,"at":20}
+TRACE {"op":"link","parent":20,"child":10}
+TRACE {"op":"rot","parent":null,"down":30,"top":20,"moved":null}
+TRACE {"op":"color","node":20,"to":"Black"}
+TRACE {"op":"color","node":30,"to":"Red"}
+[30, 20, 10]: 1 rotations, 0 times only paint, 1 black on every way, shortest 2, longest 2

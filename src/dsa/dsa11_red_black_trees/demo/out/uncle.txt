@@ -1,0 +1,14 @@
+TRACE {"op":"link","parent":null,"child":40}
+TRACE {"op":"color","node":40,"to":"Black"}
+TRACE {"op":"cmp","key":20,"at":40}
+TRACE {"op":"link","parent":40,"child":20}
+TRACE {"op":"cmp","key":60,"at":40}
+TRACE {"op":"link","parent":40,"child":60}
+TRACE {"op":"cmp","key":10,"at":40}
+TRACE {"op":"cmp","key":10,"at":20}
+TRACE {"op":"link","parent":20,"child":10}
+TRACE {"op":"color","node":20,"to":"Black"}
+TRACE {"op":"color","node":60,"to":"Black"}
+TRACE {"op":"color","node":40,"to":"Red"}
+TRACE {"op":"color","node":40,"to":"Black"}
+[40, 20, 60, 10]: 0 rotations, 1 times only paint, 2 black on every way, shortest 2, longest 3

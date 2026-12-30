@@ -1,0 +1,65 @@
+$ rustc --version
+rustc 1.75.0 (82e1608df 2023-12-21) (built from a source tarball)
+
+$ rustc -O --edition 2021 rb.rs -o rb
+
+$ ./rb uncle > out/uncle.txt; grep -v TRACE out/uncle.txt
+[40, 20, 60, 10]: 0 rotations, 1 times only paint, 2 black on every way, shortest 2, longest 3
+
+$ ./rb line > out/line.txt; grep -v TRACE out/line.txt
+[30, 20, 10]: 1 rotations, 0 times only paint, 1 black on every way, shortest 2, longest 2
+
+$ ./rb bend > out/bend.txt; grep -v TRACE out/bend.txt
+[30, 10, 20]: 2 rotations, 0 times only paint, 1 black on every way, shortest 2, longest 2
+
+$ ./rb seq > out/seq.txt; grep -v TRACE out/seq.txt
+[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]: 9 rotations, 8 times only paint, 3 black on every way, shortest 3, longest 6
+
+$ cat out/uncle.txt
+TRACE {"op":"link","parent":null,"child":40}
+TRACE {"op":"color","node":40,"to":"Black"}
+TRACE {"op":"cmp","key":20,"at":40}
+TRACE {"op":"link","parent":40,"child":20}
+TRACE {"op":"cmp","key":60,"at":40}
+TRACE {"op":"link","parent":40,"child":60}
+TRACE {"op":"cmp","key":10,"at":40}
+TRACE {"op":"cmp","key":10,"at":20}
+TRACE {"op":"link","parent":20,"child":10}
+TRACE {"op":"color","node":20,"to":"Black"}
+TRACE {"op":"color","node":60,"to":"Black"}
+TRACE {"op":"color","node":40,"to":"Red"}
+TRACE {"op":"color","node":40,"to":"Black"}
+[40, 20, 60, 10]: 0 rotations, 1 times only paint, 2 black on every way, shortest 2, longest 3
+
+$ tail -n 7 out/bend.txt
+TRACE {"op":"cmp","key":20,"at":10}
+TRACE {"op":"link","parent":10,"child":20}
+TRACE {"op":"rot","parent":30,"down":10,"top":20,"moved":null}
+TRACE {"op":"rot","parent":null,"down":30,"top":20,"moved":null}
+TRACE {"op":"color","node":20,"to":"Black"}
+TRACE {"op":"color","node":30,"to":"Red"}
+[30, 10, 20]: 2 rotations, 0 times only paint, 1 black on every way, shortest 2, longest 2
+
+$ ./rb test
+100000 random inserts: order, colours and black counts ok
+
+$ ./rb scale
+        n     input  shortest   longest  rotations/insert   ns/insert
+  1000000    sorted        19        37              1.00         415
+  1000000  shuffled        16        24              0.58         937
+
+--- the AVL tree of dsa10, same numbers, same machine
+$ rustc -O --edition 2021 ../../dsa10_avl_trees/demo/avl.rs -o avl
+
+$ ./avl scale
+        n     input  height  avg depth  rotations/insert
+     1000    sorted      10        9.0              0.99
+     1000  shuffled      12        9.2              0.68
+  1000000    sorted      20       19.0              1.00
+  1000000  shuffled      24       19.3              0.70
+  1000000    no fix      53       26.6                 0
+
+--- who else uses one? (the comment in the C++ library)
+$ grep -n -m 3 -i 'red-black' /usr/include/c++/13/bits/stl_tree.h
+83:  // Red-black tree class, designed for use in implementing STL
+
