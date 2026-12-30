@@ -20,11 +20,11 @@ Totals after this plan: C++ 42, every other track 20.
 
 ## Week 9: every track to 20
 **Mon**
-- [ ] `cpp21_exceptions`: **How exceptions work.** Throwing, unwinding tables (the zero-cost model), exception safety guarantees. Demo: `readelf --debug-dump=frames` and the cost of a throw.
-- [ ] `linux11_threads_futex`: **Threads under the hood.** What a thread is to the kernel: `clone`, a shared address space, its own stack; how a mutex sleeps with `futex`. Demo: strace a two-thread program and find `clone3` and `futex`.
+- [x] `cpp21_exceptions`: **How exceptions work.** Throwing, unwinding tables (the zero-cost model), exception safety guarantees. Demo: `readelf --debug-dump=frames` and the cost of a throw.
+- [x] `linux11_threads_futex`: **Threads under the hood.** What a thread is to the kernel: `clone`, a shared address space, its own stack; how a mutex sleeps with `futex`. Demo: strace a two-thread program and find `clone3` and `futex`.
 
 **Tue**
-- [ ] `rust11_lifetimes_in_apis`: **Lifetimes in real APIs.** Structs that borrow, elision, when to own instead. Demo: a small parser that returns slices of its input, then an owned version.
+- [x] `rust11_lifetimes_in_apis`: **Lifetimes in real APIs.** Structs that borrow, elision, when to own instead. Demo: a small parser that returns slices of its input, then an owned version.
 - [ ] `cpp22_error_codes_expected`: **Errors without exceptions.** `std::error_code`, `std::expected` (C++23), when to use which. Demo: refactor the fd wrapper to return `expected`.
 
 **Wed**
