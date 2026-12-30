@@ -1,0 +1,106 @@
+$ gcc --version | head -1
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+
+--- 1. how long does a compare take?
+$ gcc -O2 -Wall -Wextra timing.c -o timing
+
+$ ./timing
+guess           early   steady
+xxxxxxxxxx     8.0 ns  14.7 ns
+opxxxxxxxx     9.6 ns  14.6 ns
+openxxxxxx    10.5 ns  14.6 ns
+opensexxxx    12.1 ns  14.7 ns
+opensesaxx    13.4 ns  14.6 ns
+opensesame    14.2 ns  14.7 ns
+
+$ ./timing
+guess           early   steady
+xxxxxxxxxx     8.0 ns  14.6 ns
+opxxxxxxxx     9.6 ns  14.6 ns
+openxxxxxx    10.9 ns  14.6 ns
+opensexxxx    12.1 ns  14.6 ns
+opensesaxx    13.4 ns  14.6 ns
+opensesame    14.2 ns  14.6 ns
+
+--- 2. let the clock spell the secret
+$ gcc -O2 -Wall -Wextra guess.c -o guess
+
+$ ./guess
+early exit:
+  o.........
+  op........
+  ope.......
+  open......
+  opens.....
+  opense....
+  openses...
+  opensesa..
+  opensesam.
+  opensesame
+  found after 239 guesses
+steady:
+  a.........
+  af........
+  afa.......
+  afaa......
+  afaat.....
+  afaata....
+  afaataf...
+  afaatafa..
+  afaatafaa.
+  afaatafaad
+  wrong after 260 guesses
+
+--- 3. what the compiler made of it
+$ objdump -d --no-show-raw-insn --no-addresses --disassemble=same_early timing | grep -A 30 "<same_early>:"
+<same_early>:
+	endbr64
+	test   %edx,%edx
+	jle    <same_early+0x28>
+	movslq %edx,%rdx
+	xor    %eax,%eax
+	jmp    <same_early+0x19>
+	nop
+	add    $0x1,%rax
+	cmp    %rax,%rdx
+	je     <same_early+0x28>
+	movzbl (%rsi,%rax,1),%ecx
+	cmp    %cl,(%rdi,%rax,1)
+	je     <same_early+0x10>
+	xor    %eax,%eax
+	ret
+	nopl   (%rax)
+	mov    $0x1,%eax
+	ret
+
+Disassembly of section .fini:
+
+$ objdump -d --no-show-raw-insn --no-addresses --disassemble=same_steady timing | grep -A 40 "<same_steady>:"
+<same_steady>:
+	endbr64
+	test   %edx,%edx
+	jle    <same_steady+0x30>
+	movslq %edx,%rdx
+	xor    %eax,%eax
+	xor    %r8d,%r8d
+	movzbl (%rdi,%rax,1),%ecx
+	xor    (%rsi,%rax,1),%cl
+	add    $0x1,%rax
+	or     %ecx,%r8d
+	cmp    %rdx,%rax
+	jne    <same_steady+0x10>
+	xor    %eax,%eax
+	test   %r8b,%r8b
+	sete   %al
+	ret
+	nopl   0x0(%rax)
+	mov    $0x1,%eax
+	ret
+
+Disassembly of section .fini:
+
+--- 4. the one to use
+$ python3 library.py
+right tag: True
+wrong tag: False
+
