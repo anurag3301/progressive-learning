@@ -79,7 +79,7 @@ class Magic(S):
                 box("-1", 3.4, 1.3, RED, size=34, sub="not found?", subsize=20), buff=1.4)
         n = chip("set_volume(-1)", RED, 26)
         fit(stack(c, r, n, buff=0.65))
-        c.lines[0][-20:].set_opacity(0)
+        c.lines[0][-18:].set_opacity(0)
         self.add(t)
         self.play_all(10, {
             1: [FadeIn(c)],
