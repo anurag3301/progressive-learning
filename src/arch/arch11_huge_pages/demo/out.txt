@@ -1,0 +1,59 @@
+--- 1. what does this machine offer?
+$ getconf PAGESIZE
+4096
+
+$ cat /sys/kernel/mm/transparent_hugepage/enabled
+always [madvise] never
+
+$ cat /sys/kernel/mm/transparent_hugepage/defrag
+always defer defer+madvise [madvise] never
+
+$ cat /sys/kernel/mm/transparent_hugepage/hpage_pmd_size
+2097152
+
+$ lscpu | grep -E 'Model name|Hypervisor|L[123]'
+Model name:                           Intel(R) Xeon(R) CPU E5-2680 v4 @ 2.40GHz
+Hypervisor vendor:                    KVM
+L1d cache:                            64 KiB (2 instances)
+L1i cache:                            64 KiB (2 instances)
+L2 cache:                             8 MiB (2 instances)
+L3 cache:                             16 MiB (1 instance)
+Vulnerability L1tf:                   Mitigation; PTE Inversion; VMX flush not necessary, SMT disabled
+
+--- 2. one stop per page, with small pages and with huge pages
+$ gcc -O2 -Wall -Wextra walk.c -o walk
+
+$ ./walk 16 small
+ 16 MB small  huge:   0 MB  faults:   4099  first touch:   28 ms  one hop:  59.1 ns
+
+$ ./walk 16 huge
+ 16 MB huge   huge:  16 MB  faults:     11  first touch:   17 ms  one hop:  33.5 ns
+
+$ for i in 1 2 3; do ./walk 16 small; ./walk 16 huge; done
+ 16 MB small  huge:   0 MB  faults:   4099  first touch:   21 ms  one hop:  62.1 ns
+ 16 MB huge   huge:  16 MB  faults:     11  first touch:    6 ms  one hop:  31.0 ns
+ 16 MB small  huge:   0 MB  faults:   4099  first touch:   13 ms  one hop:  54.5 ns
+ 16 MB huge   huge:  16 MB  faults:     11  first touch:    6 ms  one hop:  30.8 ns
+ 16 MB small  huge:   0 MB  faults:   4099  first touch:   14 ms  one hop:  49.4 ns
+ 16 MB huge   huge:  16 MB  faults:     11  first touch:   10 ms  one hop:  29.1 ns
+
+--- 3. from little memory to more
+$ for mb in 1 4 8 16; do ./walk $mb small; done
+  1 MB small  huge:   0 MB  faults:    259  first touch:    1 ms  one hop:   4.9 ns
+  4 MB small  huge:   0 MB  faults:   1027  first touch:    3 ms  one hop:   7.5 ns
+  8 MB small  huge:   0 MB  faults:   2051  first touch:    6 ms  one hop:  22.3 ns
+ 16 MB small  huge:   0 MB  faults:   4099  first touch:   15 ms  one hop:  49.4 ns
+
+$ for mb in 2 4 8 16; do ./walk $mb huge; done
+  2 MB huge   huge:   2 MB  faults:      4  first touch:    1 ms  one hop:   5.5 ns
+  4 MB huge   huge:   4 MB  faults:      5  first touch:    1 ms  one hop:   8.5 ns
+  8 MB huge   huge:   8 MB  faults:      7  first touch:    3 ms  one hop:  16.0 ns
+ 16 MB huge   huge:  16 MB  faults:     11  first touch:    6 ms  one hop:  29.3 ns
+
+--- 4. asking is not getting
+$ ./walk 128 small all
+128 MB small  huge:   0 MB  faults:  32771  first touch:  150 ms  one hop: 144.0 ns
+
+$ ./walk 128 huge all
+128 MB huge   huge:  32 MB  faults:  24595  first touch:  108 ms  one hop: 136.4 ns
+
