@@ -1,0 +1,96 @@
+$ g++ --version | head -1
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+
+--- 1. a value, or nothing
+$ g++ -std=c++20 -O2 -Wall -Wextra maybe.cpp -o maybe
+
+$ ./maybe
+the volume is 0
+nobody set a volume
+with a default: 5
+
+--- 2. one of four states
+$ g++ -std=c++20 -O2 -Wall -Wextra look.cpp -o look
+
+$ ./look
+idle
+connected, session 7
+the session is 7
+stopped: std::get: wrong index for variant
+
+--- 3. the whole connection
+$ g++ -std=c++20 -O2 -Wall -Wextra machine.cpp -o machine
+
+$ ./machine
+idle
+connecting, attempt 1
+connecting, attempt 2
+connected, session 7
+closed
+
+--- 4. a new state, but nobody told describe()
+$ g++ -std=c++20 -DDRAINING look.cpp -o look2 2>&1 | wc -l
+47
+
+$ g++ -std=c++20 -DDRAINING look.cpp -o look2 2>&1 | grep -o "const Draining&" | uniq -c
+      5 const Draining&
+
+$ g++ -std=c++20 -DDRAINING look.cpp -o look2
+In file included from /usr/include/c++/13/bits/char_traits.h:50,
+                 from /usr/include/c++/13/string:42,
+                 from states.hpp:3,
+                 from look.cpp:2:
+/usr/include/c++/13/type_traits: In substitution of ‘template<class _Fn, class ... _Args> using std::invoke_result_t = typename std::invoke_result::type [with _Fn = overloaded<describe(const State&)::<lambda(const Idle&)>, describe(const State&)::<lambda(const Connecting&)>, describe(const State&)::<lambda(const Connected&)>, describe(const State&)::<lambda(const Closed&)> >; _Args = {const Draining&}]’:
+/usr/include/c++/13/variant:1131:14:   required from ‘constexpr bool std::__detail::__variant::__check_visitor_results(std::index_sequence<_Idx ...>) [with _Visitor = overloaded<describe(const State&)::<lambda(const Idle&)>, describe(const State&)::<lambda(const Connecting&)>, describe(const State&)::<lambda(const Connected&)>, describe(const State&)::<lambda(const Closed&)> >; _Variant = const std::variant<Idle, Connecting, Connected, Draining, Closed>&; long unsigned int ..._Idxs = {0, 1, 2, 3, 4}; std::index_sequence<_Idx ...> = std::integer_sequence<long unsigned int, 0, 1, 2, 3, 4>]’
+/usr/include/c++/13/variant:1868:44:   required from ‘constexpr std::__detail::__variant::__visit_result_t<_Visitor, _Variants ...> std::visit(_Visitor&&, _Variants&& ...) [with _Visitor = overloaded<describe(const State&)::<lambda(const Idle&)>, describe(const State&)::<lambda(const Connecting&)>, describe(const State&)::<lambda(const Connected&)>, describe(const State&)::<lambda(const Closed&)> >; _Variants = {const variant<Idle, Connecting, Connected, Draining, Closed>&}; __detail::__variant::__visit_result_t<_Visitor, _Variants ...> = __cxx11::basic_string<char>]’
+states.hpp:23:22:   required from here
+/usr/include/c++/13/type_traits:3073:11: error: no type named ‘type’ in ‘struct std::invoke_result<overloaded<describe(const State&)::<lambda(const Idle&)>, describe(const State&)::<lambda(const Connecting&)>, describe(const State&)::<lambda(const Connected&)>, describe(const State&)::<lambda(const Closed&)> >, const Draining&>’
+ 3073 |     using invoke_result_t = typename invoke_result<_Fn, _Args...>::type;
+      |           ^~~~~~~~~~~~~~~
+In file included from states.hpp:4:
+/usr/include/c++/13/variant: In instantiation of ‘constexpr std::__detail::__variant::__visit_result_t<_Visitor, _Variants ...> std::visit(_Visitor&&, _Variants&& ...) [with _Visitor = overloaded<describe(const State&)::<lambda(const Idle&)>, describe(const State&)::<lambda(const Connecting&)>, describe(const State&)::<lambda(const Connected&)>, describe(const State&)::<lambda(const Closed&)> >; _Variants = {const variant<Idle, Connecting, Connected, Draining, Closed>&}; __detail::__variant::__visit_result_t<_Visitor, _Variants ...> = __cxx11::basic_string<char>]’:
+states.hpp:23:22:   required from here
+/usr/include/c++/13/variant:1868:44:   in ‘constexpr’ expansion of ‘std::__detail::__variant::__check_visitor_results<overloaded<describe(const State&)::<lambda(const Idle&)>, describe(const State&)::<lambda(const Connecting&)>, describe(const State&)::<lambda(const Connected&)>, describe(const State&)::<lambda(const Closed&)> >, const std::variant<Idle, Connecting, Connected, Draining, Closed>&, 0, 1, 2, 3, 4>((std::make_index_sequence<5>(), std::make_index_sequence<5>()))’
+/usr/include/c++/13/variant:1867:26: error: ‘constexpr’ call flows off the end of the function
+ 1867 |           constexpr bool __visit_rettypes_match = __detail::__variant::
+      |                          ^~~~~~~~~~~~~~~~~~~~~~
+/usr/include/c++/13/variant:1872:29: error: non-constant condition for static assertion
+ 1872 |               static_assert(__visit_rettypes_match,
+      |                             ^~~~~~~~~~~~~~~~~~~~~~
+/usr/include/c++/13/variant:1875:15: error: return-statement with no value, in function returning ‘std::__detail::__variant::__visit_result_t<overloaded<describe(const State&)::<lambda(const Idle&)>, describe(const State&)::<lambda(const Connecting&)>, describe(const State&)::<lambda(const Connected&)>, describe(const State&)::<lambda(const Closed&)> >, const std::variant<Idle, Connecting, Connected, Draining, Closed>&>’ {aka ‘std::__cxx11::basic_string<char>’} [-fpermissive]
+ 1875 |               return;
+      |               ^~~~~~
+/usr/include/c++/13/variant: In instantiation of ‘static constexpr decltype(auto) std::__detail::__variant::__gen_vtable_impl<std::__detail::__variant::_Multi_array<_Result_type (*)(_Visitor, _Variants ...)>, std::integer_sequence<long unsigned int, __indices ...> >::__visit_invoke(_Visitor&&, _Variants ...) [with _Result_type = std::__detail::__variant::__deduce_visit_result<std::__cxx11::basic_string<char> >; _Visitor = overloaded<describe(const State&)::<lambda(const Idle&)>, describe(const State&)::<lambda(const Connecting&)>, describe(const State&)::<lambda(const Connected&)>, describe(const State&)::<lambda(const Closed&)> >&&; _Variants = {const std::variant<Idle, Connecting, Connected, Draining, Closed>&}; long unsigned int ...__indices = {3}]’:
+/usr/include/c++/13/variant:1818:5:   required from ‘constexpr decltype(auto) std::__do_visit(_Visitor&&, _Variants&& ...) [with _Result_type = __detail::__variant::__deduce_visit_result<__cxx11::basic_string<char> >; _Visitor = overloaded<describe(const State&)::<lambda(const Idle&)>, describe(const State&)::<lambda(const Connecting&)>, describe(const State&)::<lambda(const Connected&)>, describe(const State&)::<lambda(const Closed&)> >; _Variants = {const variant<Idle, Connecting, Connected, Draining, Closed>&}]’
+/usr/include/c++/13/variant:1878:34:   required from ‘constexpr std::__detail::__variant::__visit_result_t<_Visitor, _Variants ...> std::visit(_Visitor&&, _Variants&& ...) [with _Visitor = overloaded<describe(const State&)::<lambda(const Idle&)>, describe(const State&)::<lambda(const Connecting&)>, describe(const State&)::<lambda(const Connected&)>, describe(const State&)::<lambda(const Closed&)> >; _Variants = {const variant<Idle, Connecting, Connected, Draining, Closed>&}; __detail::__variant::__visit_result_t<_Visitor, _Variants ...> = __cxx11::basic_string<char>]’
+states.hpp:23:22:   required from here
+/usr/include/c++/13/variant:1060:31: error: no matching function for call to ‘__invoke(overloaded<describe(const State&)::<lambda(const Idle&)>, describe(const State&)::<lambda(const Connecting&)>, describe(const State&)::<lambda(const Connected&)>, describe(const State&)::<lambda(const Closed&)> >, const Draining&)’
+ 1060 |           return std::__invoke(std::forward<_Visitor>(__visitor),
+      |                  ~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ 1061 |               __element_by_index_or_cookie<__indices>(
+      |               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ 1062 |                 std::forward<_Variants>(__vars))...);
+      |                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from /usr/include/c++/13/bits/refwrap.h:38,
+                 from /usr/include/c++/13/string:52:
+/usr/include/c++/13/bits/invoke.h:90:5: note: candidate: ‘template<class _Callable, class ... _Args> constexpr typename std::__invoke_result<_Functor, _ArgTypes>::type std::__invoke(_Callable&&, _Args&& ...)’
+   90 |     __invoke(_Callable&& __fn, _Args&&... __args)
+      |     ^~~~~~~~
+/usr/include/c++/13/bits/invoke.h:90:5: note:   template argument deduction/substitution failed:
+/usr/include/c++/13/bits/invoke.h: In substitution of ‘template<class _Callable, class ... _Args> constexpr typename std::__invoke_result<_Functor, _ArgTypes>::type std::__invoke(_Callable&&, _Args&& ...) [with _Callable = overloaded<describe(const State&)::<lambda(const Idle&)>, describe(const State&)::<lambda(const Connecting&)>, describe(const State&)::<lambda(const Connected&)>, describe(const State&)::<lambda(const Closed&)> >; _Args = {const Draining&}]’:
+/usr/include/c++/13/variant:1060:24:   required from ‘static constexpr decltype(auto) std::__detail::__variant::__gen_vtable_impl<std::__detail::__variant::_Multi_array<_Result_type (*)(_Visitor, _Variants ...)>, std::integer_sequence<long unsigned int, __indices ...> >::__visit_invoke(_Visitor&&, _Variants ...) [with _Result_type = std::__detail::__variant::__deduce_visit_result<std::__cxx11::basic_string<char> >; _Visitor = overloaded<describe(const State&)::<lambda(const Idle&)>, describe(const State&)::<lambda(const Connecting&)>, describe(const State&)::<lambda(const Connected&)>, describe(const State&)::<lambda(const Closed&)> >&&; _Variants = {const std::variant<Idle, Connecting, Connected, Draining, Closed>&}; long unsigned int ...__indices = {3}]’
+/usr/include/c++/13/variant:1818:5:   required from ‘constexpr decltype(auto) std::__do_visit(_Visitor&&, _Variants&& ...) [with _Result_type = __detail::__variant::__deduce_visit_result<__cxx11::basic_string<char> >; _Visitor = overloaded<describe(const State&)::<lambda(const Idle&)>, describe(const State&)::<lambda(const Connecting&)>, describe(const State&)::<lambda(const Connected&)>, describe(const State&)::<lambda(const Closed&)> >; _Variants = {const variant<Idle, Connecting, Connected, Draining, Closed>&}]’
+/usr/include/c++/13/variant:1878:34:   required from ‘constexpr std::__detail::__variant::__visit_result_t<_Visitor, _Variants ...> std::visit(_Visitor&&, _Variants&& ...) [with _Visitor = overloaded<describe(const State&)::<lambda(const Idle&)>, describe(const State&)::<lambda(const Connecting&)>, describe(const State&)::<lambda(const Connected&)>, describe(const State&)::<lambda(const Closed&)> >; _Variants = {const variant<Idle, Connecting, Connected, Draining, Closed>&}; __detail::__variant::__visit_result_t<_Visitor, _Variants ...> = __cxx11::basic_string<char>]’
+states.hpp:23:22:   required from here
+/usr/include/c++/13/bits/invoke.h:90:5: error: no type named ‘type’ in ‘struct std::__invoke_result<overloaded<describe(const State&)::<lambda(const Idle&)>, describe(const State&)::<lambda(const Connecting&)>, describe(const State&)::<lambda(const Connected&)>, describe(const State&)::<lambda(const Closed&)> >, const Draining&>’
+
+--- 5. what the boxes weigh
+$ g++ -std=c++20 -O2 -Wall -Wextra sizes.cpp -o sizes
+
+$ ./sizes
+int                  4
+optional<int>        8
+State                8
+string               32
+variant<int, string> 40
+
