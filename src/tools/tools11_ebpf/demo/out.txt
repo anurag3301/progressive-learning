@@ -1,0 +1,112 @@
+$ clang --version | head -1
+Ubuntu clang version 18.1.3 (1ubuntu1)
+
+$ uname -r
+6.8.0-31-generic
+
+--- 1. bytecode for something tiny
+$ clang -O2 -target bpf -c tiny.c -o tiny.o
+
+$ llvm-objdump-18 -d --no-show-raw-insn tiny.o
+
+tiny.o:	file format elf64-bpf
+
+Disassembly of section .text:
+
+0000000000000000 <bigger>:
+       0:	r0 = r1
+       1:	if r0 s> r2 goto +0x1 <LBB0_2>
+       2:	r0 = r2
+
+0000000000000018 <LBB0_2>:
+       3:	exit
+
+--- 2. count the open calls
+$ clang -O2 -g -Wall -target bpf -I/usr/include/x86_64-linux-gnu -c count.c -o count.o
+
+$ file count.o
+count.o: ELF 64-bit LSB relocatable, eBPF, version 1 (SYSV), with debug_info, not stripped
+
+$ llvm-objdump-18 -d -r --no-show-raw-insn count.o
+
+count.o:	file format elf64-bpf
+
+Disassembly of section tracepoint/syscalls/sys_enter_openat:
+
+0000000000000000 <count_open>:
+       0:	call 0xe
+       1:	r0 >>= 0x20
+       2:	*(u32 *)(r10 - 0x4) = r0
+       3:	r2 = r10
+       4:	r2 += -0x4
+       5:	r1 = 0x0 ll
+		0000000000000028:  R_BPF_64_64	opens
+       7:	call 0x1
+       8:	if r0 != 0x0 goto +0xb <LBB0_2>
+       9:	r1 = 0x1
+      10:	*(u64 *)(r10 - 0x10) = r1
+      11:	r2 = r10
+      12:	r2 += -0x4
+      13:	r3 = r10
+      14:	r3 += -0x10
+      15:	r1 = 0x0 ll
+		0000000000000078:  R_BPF_64_64	opens
+      17:	r4 = 0x0
+      18:	call 0x2
+      19:	goto +0x2 <LBB0_3>
+
+00000000000000a0 <LBB0_2>:
+      20:	r1 = 0x1
+      21:	lock *(u64 *)(r0 + 0x0) += r1
+
+00000000000000b0 <LBB0_3>:
+      22:	r0 = 0x0
+      23:	exit
+
+$ llvm-objdump-18 -h count.o | grep -E "Name|tracepoint|maps|license|BTF"
+Idx Name                                     Size     VMA              Type
+  3 tracepoint/syscalls/sys_enter_openat     000000c0 0000000000000000 TEXT
+  4 .reltracepoint/syscalls/sys_enter_openat 00000020 0000000000000000 
+  5 .maps                                    00000020 0000000000000000 DATA
+  6 license                                  00000004 0000000000000000 DATA
+ 16 .BTF                                     000003e5 0000000000000000 
+ 17 .rel.BTF                                 00000020 0000000000000000 
+ 18 .BTF.ext                                 000000e0 0000000000000000 
+ 19 .rel.BTF.ext                             000000b0 0000000000000000 
+
+--- 3. the careless version compiles too
+$ clang -O2 -g -Wall -DCARELESS -target bpf -I/usr/include/x86_64-linux-gnu -c count.c -o careless.o
+
+$ llvm-objdump-18 -d -r --no-show-raw-insn careless.o
+
+careless.o:	file format elf64-bpf
+
+Disassembly of section tracepoint/syscalls/sys_enter_openat:
+
+0000000000000000 <count_open>:
+       0:	call 0xe
+       1:	r0 >>= 0x20
+       2:	*(u32 *)(r10 - 0x4) = r0
+       3:	r2 = r10
+       4:	r2 += -0x4
+       5:	r1 = 0x0 ll
+		0000000000000028:  R_BPF_64_64	opens
+       7:	call 0x1
+       8:	r1 = 0x1
+       9:	lock *(u64 *)(r0 + 0x0) += r1
+      10:	r0 = 0x0
+      11:	exit
+
+--- 4. loading it needs root
+$ cat /proc/sys/kernel/unprivileged_bpf_disabled
+2
+
+$ bpftool prog load count.o /sys/fs/bpf/count
+libbpf: Failed to bump RLIMIT_MEMLOCK (err = -1), you might need to do it explicitly!
+libbpf: Error in bpf_object__probe_loading():Operation not permitted(1). Couldn't load trivial BPF program. Make sure your kernel supports BPF (CONFIG_BPF_SYSCALL=y) and/or that RLIMIT_MEMLOCK is set to big enough value.
+libbpf: failed to load object 'count.o'
+Error: failed to load object file
+
+$ bpftool prog list
+Error: can't get next program: Operation not permitted
+
