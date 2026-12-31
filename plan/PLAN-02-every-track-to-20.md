@@ -25,11 +25,11 @@ Totals after this plan: C++ 42, every other track 20.
 
 **Tue**
 - [x] `rust11_lifetimes_in_apis`: **Lifetimes in real APIs.** Structs that borrow, elision, when to own instead. Demo: a small parser that returns slices of its input, then an owned version.
-- [ ] `cpp22_error_codes_expected`: **Errors without exceptions.** `std::error_code`, `std::expected` (C++23), when to use which. Demo: refactor the fd wrapper to return `expected`.
+- [x] `cpp22_error_codes_expected`: **Errors without exceptions.** `std::error_code`, `std::expected` (C++23), when to use which. Demo: refactor the fd wrapper to return `expected`.
 
 **Wed**
-- [ ] `crypto11_constant_time`: **Timing leaks.** How the time a comparison takes can give away a secret; constant-time code. Demo: time an early-exit compare against a constant-time one on our own function.
-- [ ] `dsa11_red_black_trees`: **Red-black trees.** Balance with one colour bit, the rules, recolour or rotate; compared with AVL. Demo: (Rust) inserts replayed from a real trace.
+- [x] `crypto11_constant_time`: **Timing leaks.** How the time a comparison takes can give away a secret; constant-time code. Demo: time an early-exit compare against a constant-time one on our own function.
+- [x] `dsa11_red_black_trees`: **Red-black trees.** Balance with one colour bit, the rules, recolour or rotate; compared with AVL. Demo: (Rust) inserts replayed from a real trace.
 
 **Thu**
 - [ ] `cpp23_optional_variant`: **`optional`, `variant` and `visit`.** Sum types in C++, the overload pattern, costs. Demo: the protocol state machine from rust03, rewritten in C++.
