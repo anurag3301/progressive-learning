@@ -1,0 +1,53 @@
+$ python3 --version
+Python 3.12.3
+
+--- 1. two hand-made frames
+$ python3 make_frames.py
+
+$ xxd -g1 -l 24 plain.bin
+00000000: 02 00 00 00 00 0b 02 00 00 00 00 0a 08 00 68 65  ..............he
+00000010: 6c 6c 6f 00 00 00 00 00                          llo.....
+
+$ python3 frame.py plain.bin
+to:      02:00:00:00:00:0b
+from:    02:00:00:00:00:0a
+inside:  IPv4
+data:    hello
+
+--- 2. the same frame with a VLAN tag
+$ xxd -g1 -l 24 tagged.bin
+00000000: 02 00 00 00 00 0b 02 00 00 00 00 0a 81 00 00 14  ................
+00000010: 08 00 68 65 6c 6c 6f 00                          ..hello.
+
+$ python3 frame.py tagged.bin
+to:      02:00:00:00:00:0b
+from:    02:00:00:00:00:0a
+vlan:    20
+inside:  IPv4
+data:    hello
+
+$ ls -l plain.bin tagged.bin | awk "{print \$5, \$9}"
+60 plain.bin
+64 tagged.bin
+
+--- 3. a toy switch
+$ python3 switch.py
+one network
+anna -> ben: unknown, so ports [2, 3, 4]
+ben -> anna: port 1
+anna -> ben: port 2
+two VLANs
+anna -> ben: unknown, so ports [2]
+camera -> anna: unknown, so ports [4]
+
+--- 4. the numbers, as the Linux headers know them
+$ grep -E "define ETH_(ALEN|HLEN|ZLEN|DATA_LEN|P_IP|P_ARP|P_8021Q|P_IPV6)\s" /usr/include/linux/if_ether.h
+#define ETH_ALEN	6		/* Octets in one ethernet addr	 */
+#define ETH_HLEN	14		/* Total octets in header.	 */
+#define ETH_ZLEN	60		/* Min. octets in frame sans FCS */
+#define ETH_DATA_LEN	1500		/* Max. octets in payload	 */
+#define ETH_P_IP	0x0800		/* Internet Protocol packet	*/
+#define ETH_P_ARP	0x0806		/* Address Resolution packet	*/
+#define ETH_P_8021Q	0x8100          /* 802.1Q VLAN Extended Header  */
+#define ETH_P_IPV6	0x86DD		/* IPv6 over bluebook		*/
+
