@@ -1,0 +1,71 @@
+$ g++ --version | head -1
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+
+--- 1. a view looks at text that somebody else owns
+$ g++ -std=c++20 -O2 -Wall -Wextra look.cpp -o look
+
+$ ./look
+the word:  hello
+same text? true
+a view is  16 bytes
+now it is: Jello
+
+--- 2. looking should not need memory
+$ g++ -std=c++20 -O2 -Wall -Wextra copies.cpp -o copies
+
+$ ./copies
+const string&  1000 allocations
+string_view       0 allocations
+
+--- 3. span: the same for a row of things
+$ g++ -std=c++20 -O2 -Wall -Wextra span.cpp -o span
+
+$ ./span
+plain array:  6
+std::array:   60
+vector:       21
+middle of it: 7
+vec[0] is     100
+
+--- 4. the owner is gone
+$ g++ -std=c++20 -Wall -Wextra dangle.cpp -o dangle
+
+$ g++ -std=c++20 -g -fsanitize=address dangle.cpp -o dangle_asan
+
+$ ./dangle_asan 2>&1 | grep -E "ERROR|^READ|freed by|in main" | sed "s# /.*/# #"
+==1098354==ERROR: AddressSanitizer: heap-use-after-free on address 0x503000000040 at pc 0x710454c7f05f bp 0x7ffc3d9b2740 sp 0x7ffc3d9b1ee8
+READ of size 31 at 0x503000000040 thread T0
+    #3 0x5d4ddb4fc782 in main dangle.cpp:12
+freed by thread T0 here:
+    #7 0x5d4ddb4fc6eb in main dangle.cpp:11
+    #10 0x5d4ddb4fc6a0 in main dangle.cpp:11
+
+$ g++ -std=c++20 -g -fsanitize=address dangle_fixed.cpp -o dangle_fixed
+
+$ ./dangle_fixed
+a very warm welcome to you, Ada
+
+--- 5. the owner moved
+$ g++ -std=c++20 -g -Wall -Wextra -fsanitize=address grow.cpp -o grow
+
+$ ./grow 2>&1 | grep -E "ERROR|^READ|freed by|in main" | sed "s# /.*/# #"
+==1098374==ERROR: AddressSanitizer: heap-use-after-free on address 0x502000000010 at pc 0x5b8c480136e3 bp 0x7fffa8528330 sp 0x7fffa8528320
+READ of size 4 at 0x502000000010 thread T0
+    #0 0x5b8c480136e2 in main grow.cpp:10
+freed by thread T0 here:
+    #8 0x5b8c48013680 in main grow.cpp:9
+    #7 0x5b8c480135c6 in main grow.cpp:7
+SUMMARY: AddressSanitizer: heap-use-after-free grow.cpp:10 in main
+
+--- 6. does clang warn us?
+$ clang++ --version | head -1
+Ubuntu clang version 18.1.3 (1ubuntu1)
+
+$ clang++ -std=c++20 -fsyntax-only dangle.cpp
+dangle.cpp:11:26: warning: object backing the pointer will be destroyed at the end of the full-expression [-Wdangling-gsl]
+   11 |     std::string_view v = make_greeting("Ada");  // the string dies on this line
+      |                          ^~~~~~~~~~~~~~~~~~~~
+1 warning generated.
+
+$ clang++ -std=c++20 -Wall -Wextra -fsyntax-only grow.cpp
+
