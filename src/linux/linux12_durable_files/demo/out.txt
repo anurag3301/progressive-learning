@@ -1,0 +1,70 @@
+$ uname -r
+6.8.0-31-generic
+
+$ df --output=fstype . | tail -1
+ext4
+
+$ gcc -O2 -Wall -Wextra timing.c -o timing
+
+$ gcc -O2 -Wall -Wextra dirty.c -o dirty
+
+$ gcc -O2 -Wall -Wextra save.c -o save
+
+--- 1. how much is still waiting?
+$ ./dirty
+before        Dirty:               264 kB
+after write   Dirty:             36848 kB
+after fsync   Dirty:               112 kB
+
+--- 2. what does waiting cost?
+$ ./timing
+write only:        0.001 ms per note
+write + fsync:     1.162 ms per note
+
+$ ./timing
+write only:        0.001 ms per note
+write + fsync:     1.160 ms per note
+
+$ ./timing
+write only:        0.001 ms per note
+write + fsync:     1.248 ms per note
+
+--- 3. saving the simple way, and a crash in the middle
+$ ./save naive volume=5
+
+$ cat settings.txt
+volume=5
+
+$ ./save naive volume=7 crash
+crash!
+
+$ wc -c settings.txt
+0 settings.txt
+
+--- 4. saving the safe way, and the same crash
+$ ./save safe volume=5
+
+$ cat settings.txt
+volume=5
+
+$ ./save safe volume=7 crash
+crash!
+
+$ cat settings.txt
+volume=5
+
+$ ./save safe volume=7
+
+$ cat settings.txt
+volume=7
+
+--- 5. the four steps, seen by strace
+$ strace -e trace=openat,write,fsync,rename ./save safe volume=8 2>&1 | grep -A9 settings.tmp
+openat(AT_FDCWD, "settings.tmp", O_WRONLY|O_CREAT|O_TRUNC, 0644) = 3
+write(3, "volume=8\n", 9)               = 9
+fsync(3)                                = 0
+rename("settings.tmp", "settings.txt")  = 0
+openat(AT_FDCWD, ".", O_RDONLY|O_DIRECTORY) = 3
+fsync(3)                                = 0
++++ exited with 0 +++
+
