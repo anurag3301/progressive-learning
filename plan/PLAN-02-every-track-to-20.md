@@ -32,11 +32,11 @@ Totals after this plan: C++ 42, every other track 20.
 - [x] `dsa11_red_black_trees`: **Red-black trees.** Balance with one colour bit, the rules, recolour or rotate; compared with AVL. Demo: (Rust) inserts replayed from a real trace.
 
 **Thu**
-- [ ] `cpp23_optional_variant`: **`optional`, `variant` and `visit`.** Sum types in C++, the overload pattern, costs. Demo: the protocol state machine from rust03, rewritten in C++.
-- [ ] `arch11_huge_pages`: **The TLB and huge pages.** Why address translation costs time, and what bigger pages change. Demo: the same memory walk with and without `madvise(MADV_HUGEPAGE)`, timed.
+- [x] `cpp23_optional_variant`: **`optional`, `variant` and `visit`.** Sum types in C++, the overload pattern, costs. Demo: the protocol state machine from rust03, rewritten in C++.
+- [x] `arch11_huge_pages`: **The TLB and huge pages.** Why address translation costs time, and what bigger pages change. Demo: the same memory walk with and without `madvise(MADV_HUGEPAGE)`, timed.
 
 **Fri**
-- [ ] `tools11_ebpf`: **eBPF: small programs in the kernel.** What runs where, the verifier, maps, and what people build with it. Demo: compile a small BPF program with clang and read its bytecode; loading needs root and is only explained.
+- [x] `tools11_ebpf`: **eBPF: small programs in the kernel.** What runs where, the verifier, maps, and what people build with it. Demo: compile a small BPF program with clang and read its bytecode; loading needs root and is only explained.
 - [ ] `cpp24_views_span_string_view`: **Non-owning views.** `string_view` and `span`, lifetime pitfalls. Demo: a dangling `string_view` that ASan catches.
 
 **Sat**
