@@ -40,8 +40,8 @@ Totals after this plan: C++ 42, every other track 20.
 - [ ] `cpp24_views_span_string_view`: **Non-owning views.** `string_view` and `span`, lifetime pitfalls. Demo: a dangling `string_view` that ASan catches.
 
 **Sat**
-- [ ] `net11_ethernet_vlan`: **Ethernet and VLANs.** Frames, MAC addresses, switches, and one cable carrying several networks. Demo: decode a hand-made frame byte by byte, with and without a VLAN tag.
-- [ ] `linux12_durable_files`: **Is my file really saved?.** The page cache, why `write` returns early, `fsync`, and the write-then-rename pattern. Demo: time `write` with and without `fsync`, then replace a file atomically.
+- [x] `net11_ethernet_vlan`: **Ethernet and VLANs.** Frames, MAC addresses, switches, and one cable carrying several networks. Demo: decode a hand-made frame byte by byte, with and without a VLAN tag.
+- [x] `linux12_durable_files`: **Is my file really saved?.** The page cache, why `write` returns early, `fsync`, and the write-then-rename pattern. Demo: time `write` with and without `fsync`, then replace a file atomically.
 
 **Sun**
 - [ ] `cpp25_lambdas`: **Lambdas under the hood.** Closure types, captures by value and by reference, `mutable`, generic lambdas. Demo: the compiler-generated class in C++ Insights.
